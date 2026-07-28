@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout
 
 from controllers.auth_controller import AuthController
 from views.main_window import MainWindow
+from utils.tema_ventana import aplicar_barra_titulo_azul
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "assets" / "web"
 ICONO_PATH = Path(__file__).resolve().parent.parent / "assets" / "icono.ico"
@@ -41,10 +42,11 @@ class AuthBridge(QObject):
 class LoginWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Bluss - Iniciar sesión")
+        self.setWindowTitle("Bluss")
         self.setWindowIcon(QIcon(str(ICONO_PATH)))
         self.resize(980, 640)
         self.setMinimumSize(820, 560)
+        aplicar_barra_titulo_azul(self)
 
         self.main_window: MainWindow | None = None
 
