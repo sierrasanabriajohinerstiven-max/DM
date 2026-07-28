@@ -17,7 +17,7 @@ class MainWindow(QMainWindow):
     def __init__(self, usuario):
         super().__init__()
         self.usuario = usuario
-        self.setWindowTitle(f"Bluss - {usuario.identificacion} ({usuario.rol.value})")
+        self.setWindowTitle("Bluss")
         self.setWindowIcon(QIcon(str(ICONO_PATH)))
         self.resize(1280, 800)
         self.setMinimumSize(1024, 680)
