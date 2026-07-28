@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QTableWidget, Q
 
 from controllers.producto_controller import ProductoController
 from views.widgets.producto_form import ProductoForm
+from utils.tema_ventana import aplicar_barra_titulo_azul
 
 ICONO_PATH = Path(__file__).resolve().parent.parent / "assets" / "icono.ico"
 
@@ -16,6 +17,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"Bluss - {usuario.identificacion} ({usuario.rol.value})")
         self.setWindowIcon(QIcon(str(ICONO_PATH)))
         self.resize(700, 450)
+        aplicar_barra_titulo_azul(self)
 
         self.controller = ProductoController()
 
