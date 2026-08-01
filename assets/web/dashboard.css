@@ -86,17 +86,123 @@ body {
 }
 
 .btn-icon-topbar {
+    position: relative;
     background: transparent;
     border: none;
-    color: rgba(255, 255, 255, 0.65);
-    cursor: not-allowed;
-    opacity: 0.85;
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 8px;
     border-radius: 50%;
     margin-left: 4px;
+}
+
+.btn-icon-topbar:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+}
+
+.badge-notificaciones {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--rojo);
+    color: white;
+    font-size: 9.5px;
+    font-weight: 700;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--sidebar-bg-oscuro);
+}
+
+.topbar-notificaciones-contenedor {
+    position: relative;
+}
+
+.menu-notificaciones {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(16, 24, 40, 0.16);
+    padding: 6px;
+    width: 280px;
+    max-height: 320px;
+    overflow-y: auto;
+    display: none;
+    z-index: 50;
+}
+
+.topbar-notificaciones-contenedor.abierto .menu-notificaciones {
+    display: block;
+}
+
+.menu-notificaciones-cabecera {
+    padding: 8px 10px 10px;
+    border-bottom: 1px solid var(--borde);
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--texto-principal);
+}
+
+.lista-notificaciones {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.item-notificacion {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: 7px;
+}
+
+.item-notificacion:hover {
+    background: var(--bg-card-hover);
+}
+
+.item-notificacion .icono-notificacion {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #fef3c7;
+    color: var(--naranja);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.item-notificacion .mensaje {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--texto-principal);
+    line-height: 1.35;
+}
+
+.item-notificacion .detalle {
+    font-size: 11px;
+    color: var(--texto-terciario);
+    margin-top: 2px;
+}
+
+.notificaciones-vacio {
+    padding: 22px 10px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--texto-terciario);
+    display: none;
 }
 
 .topbar-usuario-contenedor {
@@ -656,6 +762,37 @@ table.tabla-dashboard tr:last-child td {
     color: var(--azul-oscuro);
 }
 
+.acciones-encabezado-seccion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.campo-busqueda {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-card);
+    border: 1.5px solid var(--borde);
+    border-radius: 9px;
+    padding: 0 12px;
+    height: 38px;
+    color: var(--texto-terciario);
+}
+
+.campo-busqueda:focus-within {
+    border-color: var(--azul-claro);
+}
+
+.campo-busqueda input {
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 13px;
+    color: var(--texto-principal);
+    width: 200px;
+}
+
 .boton-primario {
     background: var(--azul-medio);
     color: white;
@@ -717,6 +854,13 @@ table.tabla-inventario tr:last-child td {
     font-weight: 600;
 }
 
+.acciones-fila-tabla {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.btn-icono-editar,
 .btn-icono-eliminar {
     background: transparent;
     border: none;
@@ -725,6 +869,11 @@ table.tabla-inventario tr:last-child td {
     padding: 6px;
     border-radius: 6px;
     display: flex;
+}
+
+.btn-icono-editar:hover {
+    background: #dbeafe;
+    color: var(--azul-medio);
 }
 
 .btn-icono-eliminar:hover {
@@ -775,7 +924,8 @@ table.tabla-inventario tr:last-child td {
     margin-bottom: 5px;
 }
 
-.campo-modal input {
+.campo-modal input,
+.campo-modal select {
     width: 100%;
     padding: 9px 12px;
     border: 1.5px solid var(--borde);
@@ -784,9 +934,11 @@ table.tabla-inventario tr:last-child td {
     outline: none;
     background: white;
     color: var(--texto-principal);
+    font-family: inherit;
 }
 
-.campo-modal input:focus {
+.campo-modal input:focus,
+.campo-modal select:focus {
     border-color: var(--azul-claro);
 }
 
