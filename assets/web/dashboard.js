@@ -3,6 +3,9 @@
 
     let bridge = null;
 
+    const STOCK_MINIMO_ALERTA = 15;
+    const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
+
     function formatoMoneda(valor) {
         const n = Math.round(Number(valor) || 0);
         return "$" + n.toLocaleString("es-CO");
@@ -45,6 +48,7 @@
         if (SECCIONES_ACTIVAS.has(nombre)) {
             document.getElementById(`seccion-${nombre}`).classList.add("activa");
             if (nombre === "inventario") cargarInventario();
+            if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
             document.getElementById("seccion-placeholder").classList.add("activa");
@@ -64,9 +68,56 @@
     const contenedorUsuario = document.querySelector(".topbar-usuario-contenedor");
     document.getElementById("btn-usuario-menu").addEventListener("click", (e) => {
         e.stopPropagation();
+        contenedorNotificaciones.classList.remove("abierto");
         contenedorUsuario.classList.toggle("abierto");
     });
-    document.addEventListener("click", () => contenedorUsuario.classList.remove("abierto"));
+
+    // ---------- Notificaciones ----------
+    const contenedorNotificaciones = document.getElementById("notificaciones-contenedor");
+    document.getElementById("btn-notificaciones").addEventListener("click", (e) => {
+        e.stopPropagation();
+        contenedorUsuario.classList.remove("abierto");
+        contenedorNotificaciones.classList.toggle("abierto");
+    });
+
+    document.addEventListener("click", () => {
+        contenedorUsuario.classList.remove("abierto");
+        contenedorNotificaciones.classList.remove("abierto");
+    });
+
+    function cargarNotificaciones() {
+        bridge.obtenerProductosBajoStock((json) => {
+            const items = JSON.parse(json);
+            const lista = document.getElementById("lista-notificaciones");
+            const vacio = document.getElementById("notificaciones-vacio");
+            const badge = document.getElementById("badge-notificaciones");
+
+            lista.innerHTML = "";
+
+            if (items.length === 0) {
+                vacio.style.display = "block";
+                badge.style.display = "none";
+            } else {
+                vacio.style.display = "none";
+                badge.textContent = items.length;
+                badge.style.display = "flex";
+                items.forEach((p) => {
+                    const li = document.createElement("li");
+                    li.className = "item-notificacion";
+                    li.innerHTML = `
+                        <div class="icono-notificacion">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+                        </div>
+                        <div class="info">
+                            <div class="mensaje">${p.mensaje}</div>
+                            <div class="detalle">Quedan ${p.stock_actual} unidades</div>
+                        </div>
+                    `;
+                    lista.appendChild(li);
+                });
+            }
+        });
+    }
 
     function cerrarSesion() {
         bridge.solicitarCerrarSesion();
@@ -108,11 +159,13 @@
                         <div class="nombre">${p.nombre}</div>
                         <div class="stock-actual">Stock actual: ${p.stock_actual}</div>
                     </div>
-                    <div class="minimo">Mínimo: ${p.stock_minimo}</div>
+                    <div class="minimo">Próximo a agotarse</div>
                 `;
                 lista.appendChild(li);
             });
         });
+
+        cargarNotificaciones();
 
         bridge.obtenerUltimasAsignaciones((json) => {
             const items = JSON.parse(json);
@@ -156,72 +209,124 @@
     }
 
     // ---------- Inventario ----------
-    function cargarInventario() {
-        bridge.listarProductos((json) => {
-            const productos = JSON.parse(json);
-            const tbody = document.getElementById("tabla-inventario-body");
-            const vacio = document.getElementById("vacio-inventario");
-            tbody.innerHTML = "";
-            if (productos.length === 0) {
-                vacio.style.display = "block";
-                return;
-            }
-            vacio.style.display = "none";
-            productos.forEach((p) => {
-                const bajo = p.stock <= p.stock_minimo;
-                const tr = document.createElement("tr");
-                tr.innerHTML = `
-                    <td>${p.nombre}</td>
-                    <td>${formatoMoneda(p.precio)}</td>
-                    <td class="${bajo ? "badge-stock-bajo" : ""}">${p.stock}</td>
-                    <td>${p.stock_minimo}</td>
-                    <td>${p.peso_neto_gramos} g</td>
-                    <td>
+    let productosInventario = [];
+
+    function renderizarInventario() {
+        const filtro = document.getElementById("input-buscar-producto").value.trim().toLowerCase();
+        const productos = filtro
+            ? productosInventario.filter((p) => p.nombre.toLowerCase().includes(filtro))
+            : productosInventario;
+
+        const tbody = document.getElementById("tabla-inventario-body");
+        const vacio = document.getElementById("vacio-inventario");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-inventario");
+        tbody.innerHTML = "";
+
+        if (productosInventario.length === 0) {
+            vacio.style.display = "block";
+            vacioBusqueda.style.display = "none";
+            return;
+        }
+        vacio.style.display = "none";
+
+        if (productos.length === 0) {
+            vacioBusqueda.style.display = "block";
+            return;
+        }
+        vacioBusqueda.style.display = "none";
+
+        productos.forEach((p) => {
+            const bajo = p.stock < STOCK_MINIMO_ALERTA;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${p.nombre}</td>
+                <td>${formatoMoneda(p.precio)}</td>
+                <td class="${bajo ? "badge-stock-bajo" : ""}">${p.stock}</td>
+                <td>${p.cantidad_medida} ${ETIQUETAS_UNIDAD[p.unidad_medida] || p.unidad_medida}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar" data-id="${p.id}" title="Editar">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
+                        </button>
                         <button class="btn-icono-eliminar" data-id="${p.id}" title="Eliminar">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
 
-            tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    bridge.eliminarProducto(parseInt(btn.dataset.id, 10), () => cargarInventario());
+        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const producto = productosInventario.find((p) => p.id === parseInt(btn.dataset.id, 10));
+                if (producto) abrirModal(producto);
+            });
+        });
+
+        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.eliminarProducto(parseInt(btn.dataset.id, 10), () => {
+                    cargarInventario();
+                    cargarNotificaciones();
                 });
             });
         });
     }
 
-    // ---------- Modal nuevo producto ----------
+    function cargarInventario() {
+        bridge.listarProductos((json) => {
+            productosInventario = JSON.parse(json);
+            renderizarInventario();
+        });
+    }
+
+    document.getElementById("input-buscar-producto").addEventListener("input", renderizarInventario);
+
+    // ---------- Modal nuevo / editar producto ----------
     const overlay = document.getElementById("overlay-producto");
-    const abrirModal = () => {
+    let productoEditandoId = null;
+
+    const abrirModal = (producto) => {
+        productoEditandoId = producto ? producto.id : null;
+        document.getElementById("titulo-modal-producto").textContent = producto ? "Editar producto" : "Nuevo producto";
+        document.getElementById("label-stock-producto").textContent = producto ? "Stock" : "Stock inicial";
+        document.getElementById("btn-guardar-producto").textContent = producto ? "Guardar cambios" : "Guardar";
+
+        document.getElementById("input-nombre-producto").value = producto ? producto.nombre : "";
+        document.getElementById("input-precio-producto").value = producto ? producto.precio : "";
+        document.getElementById("input-stock-producto").value = producto ? producto.stock : "";
+        document.getElementById("input-cantidad-producto").value = producto ? producto.cantidad_medida : "";
+        document.getElementById("input-unidad-producto").value = producto ? producto.unidad_medida : "g";
+
         overlay.classList.add("abierto");
-        document.getElementById("input-nombre-producto").value = "";
-        document.getElementById("input-precio-producto").value = "";
-        document.getElementById("input-peso-producto").value = "";
-        document.getElementById("input-stock-producto").value = "";
-        document.getElementById("input-stock-minimo-producto").value = "10";
     };
     const cerrarModal = () => overlay.classList.remove("abierto");
 
-    document.getElementById("btn-nuevo-producto").addEventListener("click", abrirModal);
+    document.getElementById("btn-nuevo-producto").addEventListener("click", () => abrirModal(null));
     document.getElementById("btn-cancelar-producto").addEventListener("click", cerrarModal);
     overlay.addEventListener("click", (e) => { if (e.target === overlay) cerrarModal(); });
 
     document.getElementById("btn-guardar-producto").addEventListener("click", () => {
         const nombre = document.getElementById("input-nombre-producto").value.trim();
         const precio = parseFloat(document.getElementById("input-precio-producto").value) || 0;
-        const peso = parseFloat(document.getElementById("input-peso-producto").value) || 0;
         const stock = parseInt(document.getElementById("input-stock-producto").value, 10) || 0;
-        const stockMinimo = parseInt(document.getElementById("input-stock-minimo-producto").value, 10) || 0;
+        const cantidad = parseFloat(document.getElementById("input-cantidad-producto").value) || 0;
+        const unidad = document.getElementById("input-unidad-producto").value;
 
         if (!nombre) return;
 
-        bridge.crearProducto(nombre, precio, stock, peso, stockMinimo, () => {
+        const alTerminar = () => {
             cerrarModal();
             cargarInventario();
-        });
+            cargarNotificaciones();
+        };
+
+        if (productoEditandoId !== null) {
+            bridge.editarProducto(productoEditandoId, nombre, precio, stock, cantidad, unidad, alTerminar);
+        } else {
+            bridge.crearProducto(nombre, precio, stock, cantidad, unidad, alTerminar);
+        }
     });
 
     // ---------- Conexion con Python ----------

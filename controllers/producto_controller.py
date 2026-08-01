@@ -1,5 +1,7 @@
 from database.db import SessionLocal
-from models.producto import Producto
+from models.producto import Producto, UnidadMedida
+
+STOCK_MINIMO_ALERTA = 15
 
 
 class ProductoController:
@@ -8,17 +10,39 @@ class ProductoController:
             return list(session.query(Producto).order_by(Producto.nombre).all())
 
     def crear(
-        self, nombre: str, precio: float, stock: int, peso_neto_gramos: float, stock_minimo: int = 10
+        self, nombre: str, precio: float, stock: int, cantidad_medida: float, unidad_medida: str
     ) -> Producto:
         with SessionLocal() as session:
             producto = Producto(
                 nombre=nombre,
                 precio=precio,
                 stock=stock,
-                peso_neto_gramos=peso_neto_gramos,
-                stock_minimo=stock_minimo,
+                cantidad_medida=cantidad_medida,
+                unidad_medida=UnidadMedida(unidad_medida),
             )
             session.add(producto)
+            session.commit()
+            session.refresh(producto)
+            return producto
+
+    def editar(
+        self,
+        producto_id: int,
+        nombre: str,
+        precio: float,
+        stock: int,
+        cantidad_medida: float,
+        unidad_medida: str,
+    ) -> Producto | None:
+        with SessionLocal() as session:
+            producto = session.get(Producto, producto_id)
+            if producto is None:
+                return None
+            producto.nombre = nombre
+            producto.precio = precio
+            producto.stock = stock
+            producto.cantidad_medida = cantidad_medida
+            producto.unidad_medida = UnidadMedida(unidad_medida)
             session.commit()
             session.refresh(producto)
             return producto
@@ -34,7 +58,7 @@ class ProductoController:
         with SessionLocal() as session:
             return list(
                 session.query(Producto)
-                .filter(Producto.stock <= Producto.stock_minimo)
+                .filter(Producto.stock < STOCK_MINIMO_ALERTA)
                 .order_by(Producto.stock)
                 .all()
             )

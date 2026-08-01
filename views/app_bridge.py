@@ -60,16 +60,22 @@ class AppBridge(QObject):
                     "nombre": p.nombre,
                     "precio": p.precio,
                     "stock": p.stock,
-                    "stock_minimo": p.stock_minimo,
-                    "peso_neto_gramos": p.peso_neto_gramos,
+                    "cantidad_medida": p.cantidad_medida,
+                    "unidad_medida": p.unidad_medida.value,
                 }
                 for p in productos
             ]
         )
 
-    @Slot(str, float, int, float, int)
-    def crearProducto(self, nombre, precio, stock, peso_neto_gramos, stock_minimo):
-        self.producto_controller.crear(nombre, precio, stock, peso_neto_gramos, stock_minimo)
+    @Slot(str, float, int, float, str)
+    def crearProducto(self, nombre, precio, stock, cantidad_medida, unidad_medida):
+        self.producto_controller.crear(nombre, precio, stock, cantidad_medida, unidad_medida)
+
+    @Slot(int, str, float, int, float, str)
+    def editarProducto(self, producto_id, nombre, precio, stock, cantidad_medida, unidad_medida):
+        self.producto_controller.editar(
+            producto_id, nombre, precio, stock, cantidad_medida, unidad_medida
+        )
 
     @Slot(int)
     def eliminarProducto(self, producto_id):

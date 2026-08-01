@@ -13,9 +13,19 @@
         <span class="topbar-titulo-app" id="topbar-titulo-app">BLUSS (ADMIN)</span>
     </div>
     <div class="topbar-derecha">
-        <button class="btn-icon-topbar" disabled title="Próximamente">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        </button>
+        <div class="topbar-notificaciones-contenedor" id="notificaciones-contenedor">
+            <button class="btn-icon-topbar" id="btn-notificaciones" title="Notificaciones">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span class="badge-notificaciones" id="badge-notificaciones" style="display:none;">0</span>
+            </button>
+            <div class="menu-notificaciones" id="menu-notificaciones">
+                <div class="menu-notificaciones-cabecera">Notificaciones</div>
+                <ul class="lista-notificaciones" id="lista-notificaciones"></ul>
+                <div class="notificaciones-vacio" id="notificaciones-vacio">
+                    No tienes notificaciones nuevas.
+                </div>
+            </div>
+        </div>
         <div class="topbar-usuario-contenedor">
             <button class="topbar-usuario-circulo" id="btn-usuario-menu">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -242,20 +252,29 @@
             <section class="seccion" id="seccion-inventario">
                 <div class="encabezado-seccion">
                     <h2>Inventario</h2>
-                    <button class="boton-primario" id="btn-nuevo-producto">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Nuevo producto
-                    </button>
+                    <div class="acciones-encabezado-seccion">
+                        <div class="campo-busqueda">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="input-buscar-producto" placeholder="Buscar producto..." />
+                        </div>
+                        <button class="boton-primario" id="btn-nuevo-producto">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Nuevo producto
+                        </button>
+                    </div>
                 </div>
                 <div class="tabla-inventario-contenedor">
                     <table class="tabla-inventario">
                         <thead>
                             <tr>
-                                <th>Nombre</th><th>Precio</th><th>Stock</th><th>Stock mínimo</th><th>Peso neto</th><th></th>
+                                <th>Nombre</th><th>Precio</th><th>Stock</th><th>Cantidad</th><th></th>
                             </tr>
                         </thead>
                         <tbody id="tabla-inventario-body"></tbody>
                     </table>
+                    <div class="estado-vacio" id="vacio-busqueda-inventario" style="display:none; padding:40px;">
+                        <p>No se encontraron productos que coincidan con la búsqueda.</p>
+                    </div>
                     <div class="estado-vacio" id="vacio-inventario" style="display:none; padding:40px;">
                         <p>No hay productos registrados todavía.</p>
                     </div>
@@ -278,7 +297,7 @@
 <!-- ---------- Modal nuevo producto ---------- -->
 <div class="overlay-modal" id="overlay-producto">
     <div class="modal">
-        <h3>Nuevo producto</h3>
+        <h3 id="titulo-modal-producto">Nuevo producto</h3>
         <div class="campo-modal">
             <label>Nombre</label>
             <input type="text" id="input-nombre-producto" placeholder="Ej. Jabón Lavanda" />
@@ -289,18 +308,23 @@
                 <input type="number" id="input-precio-producto" min="0" step="1" />
             </div>
             <div class="campo-modal">
-                <label>Peso neto (g)</label>
-                <input type="number" id="input-peso-producto" min="0" step="1" />
+                <label id="label-stock-producto">Stock inicial</label>
+                <input type="number" id="input-stock-producto" min="0" step="1" />
             </div>
         </div>
         <div class="fila-dos-campos">
             <div class="campo-modal">
-                <label>Stock inicial</label>
-                <input type="number" id="input-stock-producto" min="0" step="1" />
+                <label>Cantidad</label>
+                <input type="number" id="input-cantidad-producto" min="0" step="0.01" />
             </div>
             <div class="campo-modal">
-                <label>Stock mínimo</label>
-                <input type="number" id="input-stock-minimo-producto" min="0" step="1" value="10" />
+                <label>Unidad</label>
+                <select id="input-unidad-producto">
+                    <option value="g">Gramos</option>
+                    <option value="kg">Kilos</option>
+                    <option value="l">Litros</option>
+                    <option value="gal">Galones</option>
+                </select>
             </div>
         </div>
         <div class="modal-acciones">

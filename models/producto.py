@@ -1,7 +1,16 @@
-from sqlalchemy import Integer, String, Float
+import enum
+
+from sqlalchemy import Integer, String, Float, Enum
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.base import Base
+
+
+class UnidadMedida(enum.Enum):
+    GRAMOS = "g"
+    KILOGRAMOS = "kg"
+    LITROS = "l"
+    GALONES = "gal"
 
 
 class Producto(Base):
@@ -11,5 +20,7 @@ class Producto(Base):
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
     precio: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    stock_minimo: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
-    peso_neto_gramos: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cantidad_medida: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    unidad_medida: Mapped[UnidadMedida] = mapped_column(
+        Enum(UnidadMedida), nullable=False, default=UnidadMedida.GRAMOS
+    )
