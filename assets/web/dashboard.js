@@ -32,16 +32,13 @@
     };
 
     const navItems = document.querySelectorAll(".nav-item");
-    const tituloPagina = document.getElementById("titulo-pagina");
-    const subtituloPagina = document.getElementById("subtitulo-pagina");
+    const tituloBienvenida = document.getElementById("titulo-bienvenida");
     const placeholderTitulo = document.getElementById("placeholder-titulo");
 
     function mostrarSeccion(nombre) {
         navItems.forEach((item) => item.classList.toggle("activo", item.dataset.seccion === nombre));
 
         const info = TITULOS[nombre] || { titulo: "Bluss", subtitulo: "" };
-        tituloPagina.textContent = nombre === "dashboard" ? `¡Bienvenido, ${window.__usuarioRol || ""}!` : info.titulo;
-        subtituloPagina.textContent = info.subtitulo;
 
         document.querySelectorAll(".seccion").forEach((s) => s.classList.remove("activa"));
 
@@ -58,10 +55,24 @@
         item.addEventListener("click", () => mostrarSeccion(item.dataset.seccion));
     });
 
-    // ---------- Colapsar sidebar ----------
+    // ---------- Colapsar / expandir sidebar ----------
     document.getElementById("btn-menu").addEventListener("click", () => {
         document.getElementById("sidebar").classList.toggle("colapsado");
     });
+
+    // ---------- Menu de usuario / cerrar sesion ----------
+    const contenedorUsuario = document.querySelector(".topbar-usuario-contenedor");
+    document.getElementById("btn-usuario-menu").addEventListener("click", (e) => {
+        e.stopPropagation();
+        contenedorUsuario.classList.toggle("abierto");
+    });
+    document.addEventListener("click", () => contenedorUsuario.classList.remove("abierto"));
+
+    function cerrarSesion() {
+        bridge.solicitarCerrarSesion();
+    }
+    document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSesion);
+    document.getElementById("btn-logout-sidebar").addEventListener("click", cerrarSesion);
 
     // ---------- Carga del dashboard ----------
     function cargarDashboard() {
@@ -220,12 +231,18 @@
         bridge.obtenerUsuario((json) => {
             const u = JSON.parse(json);
             const rolCapitalizado = u.rol.charAt(0).toUpperCase() + u.rol.slice(1);
-            window.__usuarioRol = rolCapitalizado;
+            const inicial = u.identificacion.charAt(0).toUpperCase();
+
             document.getElementById("sidebar-nombre-usuario").textContent = u.identificacion;
             document.getElementById("sidebar-rol-usuario").textContent = rolCapitalizado;
-            document.getElementById("topbar-nombre-usuario").textContent = u.identificacion;
-            document.getElementById("avatar-usuario").textContent = u.identificacion.charAt(0).toUpperCase();
-            tituloPagina.textContent = `¡Bienvenido, ${rolCapitalizado}!`;
+            document.getElementById("avatar-usuario").textContent = inicial;
+
+            document.getElementById("btn-usuario-menu").textContent = inicial;
+            document.getElementById("menu-nombre-usuario").textContent = u.identificacion;
+            document.getElementById("menu-rol-usuario").textContent = rolCapitalizado;
+
+            document.getElementById("topbar-titulo-app").textContent = `BLUSS (${rolCapitalizado.toUpperCase()})`;
+            tituloBienvenida.textContent = `¡Bienvenido, ${rolCapitalizado}!`;
         });
         cargarDashboard();
     });
