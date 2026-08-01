@@ -285,6 +285,21 @@ body {
     background: #fee2e2;
 }
 
+.menu-usuario-item.menu-item-neutro {
+    color: var(--texto-principal);
+}
+
+.menu-usuario-item.menu-item-neutro:hover {
+    background: var(--bg-card-hover);
+    color: var(--azul-medio);
+}
+
+.menu-nuevo-cliente {
+    width: 210px;
+    max-height: none;
+    overflow: visible;
+}
+
 /* ---------- Layout principal (sidebar + contenido) ---------- */
 
 .shell {
@@ -854,6 +869,25 @@ table.tabla-inventario tr:last-child td {
     font-weight: 600;
 }
 
+.badge-tipo-cliente {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.badge-tipo-cliente.natural {
+    background: #dbeafe;
+    color: var(--azul-medio);
+}
+
+.badge-tipo-cliente.empresa {
+    background: #ede9fe;
+    color: var(--purpura);
+}
+
 .acciones-fila-tabla {
     display: flex;
     align-items: center;
@@ -901,7 +935,9 @@ table.tabla-inventario tr:last-child td {
     background: white;
     border-radius: 16px;
     padding: 26px;
-    width: min(420px, 90vw);
+    width: min(460px, 92vw);
+    max-height: 88vh;
+    overflow-y: auto;
     box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
 }
 
@@ -910,6 +946,19 @@ table.tabla-inventario tr:last-child td {
     font-size: 16px;
     font-weight: 600;
     color: var(--texto-principal);
+}
+
+.modal-subtitulo {
+    margin: 18px 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--texto-terciario);
+}
+
+.modal-subtitulo:first-of-type {
+    margin-top: 0;
 }
 
 .campo-modal {
