@@ -1,12 +1,12 @@
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QEvent, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
-from utils.tema_ventana import aplicar_barra_titulo_azul
+from utils.tema_ventana import aplicar_barra_titulo_azul, forzar_repintado_webview
 from views.app_bridge import AppBridge
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "assets" / "web"
@@ -17,13 +17,14 @@ class MainWindow(QMainWindow):
     def __init__(self, usuario):
         super().__init__()
         self.usuario = usuario
-        self.setWindowTitle(f"Bluss - {usuario.identificacion} ({usuario.rol.value})")
+        self.setWindowTitle("Bluss")
         self.setWindowIcon(QIcon(str(ICONO_PATH)))
         self.resize(1280, 800)
         self.setMinimumSize(1024, 680)
         aplicar_barra_titulo_azul(self)
 
         self.bridge = AppBridge(usuario)
+        self.bridge.cerrarSesion.connect(self._cerrar_sesion)
         self.channel = QWebChannel()
         self.channel.registerObject("bridge", self.bridge)
 
@@ -36,3 +37,17 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.view)
         self.setCentralWidget(contenedor)
+
+        self.login_window = None
+
+    def _cerrar_sesion(self):
+        from views.login_window import LoginWindow
+
+        self.login_window = LoginWindow()
+        self.login_window.show()
+        self.close()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            forzar_repintado_webview(self.view)
