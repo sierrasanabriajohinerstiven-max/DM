@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal, Slot, QUrl
+from PySide6.QtCore import QEvent, QObject, Signal, Slot, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout
 
 from controllers.auth_controller import AuthController
 from views.main_window import MainWindow
-from utils.tema_ventana import aplicar_barra_titulo_azul
+from utils.tema_ventana import aplicar_barra_titulo_azul, forzar_repintado_webview
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "assets" / "web"
 ICONO_PATH = Path(__file__).resolve().parent.parent / "assets" / "icono.ico"
@@ -68,3 +68,8 @@ class LoginWindow(QWidget):
         self.main_window = MainWindow(usuario)
         self.main_window.show()
         self.close()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            forzar_repintado_webview(self.view)
