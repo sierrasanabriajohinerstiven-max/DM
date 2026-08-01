@@ -4,6 +4,7 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
+from controllers.cliente_controller import ClienteController
 
 
 class AppBridge(QObject):
@@ -16,6 +17,7 @@ class AppBridge(QObject):
         self.usuario = usuario
         self.dashboard_controller = DashboardController()
         self.producto_controller = ProductoController()
+        self.cliente_controller = ClienteController()
 
     @Slot()
     def solicitarCerrarSesion(self):
@@ -80,3 +82,39 @@ class AppBridge(QObject):
     @Slot(int)
     def eliminarProducto(self, producto_id):
         self.producto_controller.eliminar(producto_id)
+
+    @Slot(result=str)
+    def listarClientes(self):
+        clientes = self.cliente_controller.listar()
+        return json.dumps(
+            [
+                {
+                    "id": c.id,
+                    "tipo": c.tipo.value,
+                    "nombre": c.nombre,
+                    "tipo_documento": c.tipo_documento.value,
+                    "identificacion": c.identificacion,
+                    "telefono": c.telefono,
+                    "telefono_alterno": c.telefono_alterno,
+                    "representante": c.representante,
+                    "correo": c.correo,
+                    "departamento": c.departamento,
+                    "municipio": c.municipio,
+                    "direccion": c.direccion,
+                    "zona": c.zona.nombre,
+                }
+                for c in clientes
+            ]
+        )
+
+    @Slot(str)
+    def crearCliente(self, datos_json):
+        self.cliente_controller.crear(json.loads(datos_json))
+
+    @Slot(int, str)
+    def editarCliente(self, cliente_id, datos_json):
+        self.cliente_controller.editar(cliente_id, json.loads(datos_json))
+
+    @Slot(int)
+    def eliminarCliente(self, cliente_id):
+        self.cliente_controller.eliminar(cliente_id)

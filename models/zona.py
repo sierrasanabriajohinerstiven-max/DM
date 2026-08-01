@@ -10,4 +10,4 @@ class Zona(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     nombre: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
 
-    barrios: Mapped[list["Barrio"]] = relationship(back_populates="zona")
+    clientes: Mapped[list["Cliente"]] = relationship(back_populates="zona")
