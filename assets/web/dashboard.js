@@ -71,7 +71,6 @@
     function cerrarSesion() {
         bridge.solicitarCerrarSesion();
     }
-    document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSesion);
     document.getElementById("btn-logout-sidebar").addEventListener("click", cerrarSesion);
 
     // ---------- Carga del dashboard ----------
@@ -231,11 +230,9 @@
         bridge.obtenerUsuario((json) => {
             const u = JSON.parse(json);
             const rolCapitalizado = u.rol.charAt(0).toUpperCase() + u.rol.slice(1);
-            const inicial = u.identificacion.charAt(0).toUpperCase();
 
             document.getElementById("sidebar-nombre-usuario").textContent = u.identificacion;
             document.getElementById("sidebar-rol-usuario").textContent = rolCapitalizado;
-            document.getElementById("btn-usuario-menu").textContent = inicial;
             document.getElementById("menu-nombre-usuario").textContent = u.identificacion;
             document.getElementById("menu-rol-usuario").textContent = rolCapitalizado;
 
