@@ -58,6 +58,14 @@ html, body {
     display: none;
 }
 
+.sidebar.colapsado .sidebar-logo,
+.sidebar.colapsado .nav-item,
+.sidebar.colapsado .sidebar-usuario {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+}
+
 .sidebar-logo {
     display: flex;
     align-items: center;

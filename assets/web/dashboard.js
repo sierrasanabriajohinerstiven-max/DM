@@ -224,7 +224,6 @@
             document.getElementById("sidebar-nombre-usuario").textContent = u.identificacion;
             document.getElementById("sidebar-rol-usuario").textContent = rolCapitalizado;
             document.getElementById("topbar-nombre-usuario").textContent = u.identificacion;
-            document.getElementById("avatar-usuario").textContent = u.identificacion.charAt(0).toUpperCase();
             tituloPagina.textContent = `¡Bienvenido, ${rolCapitalizado}!`;
         });
         cargarDashboard();
