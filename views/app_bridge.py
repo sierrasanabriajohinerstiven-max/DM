@@ -1,6 +1,6 @@
 import json
 
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, Signal, Slot
 
 from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
@@ -9,11 +9,17 @@ from controllers.producto_controller import ProductoController
 class AppBridge(QObject):
     """Puente entre el shell de la aplicación (HTML/JS) y los controllers de Python."""
 
+    cerrarSesion = Signal()
+
     def __init__(self, usuario):
         super().__init__()
         self.usuario = usuario
         self.dashboard_controller = DashboardController()
         self.producto_controller = ProductoController()
+
+    @Slot()
+    def solicitarCerrarSesion(self):
+        self.cerrarSesion.emit()
 
     @Slot(result=str)
     def obtenerUsuario(self):
