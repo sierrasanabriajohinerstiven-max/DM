@@ -208,6 +208,14 @@ body {
     display: none;
 }
 
+.sidebar.colapsado .sidebar-toggle-container,
+.sidebar.colapsado .nav-item,
+.sidebar.colapsado .sidebar-usuario {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+}
+
 .sidebar-toggle-container {
     display: flex;
     align-items: center;

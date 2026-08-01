@@ -235,8 +235,6 @@
 
             document.getElementById("sidebar-nombre-usuario").textContent = u.identificacion;
             document.getElementById("sidebar-rol-usuario").textContent = rolCapitalizado;
-            document.getElementById("avatar-usuario").textContent = inicial;
-
             document.getElementById("btn-usuario-menu").textContent = inicial;
             document.getElementById("menu-nombre-usuario").textContent = u.identificacion;
             document.getElementById("menu-rol-usuario").textContent = rolCapitalizado;
