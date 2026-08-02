@@ -21,13 +21,13 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
         clientes: { titulo: "Clientes", subtitulo: "Administra tus clientes naturales y empresas" },
         ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
-        vendedores: { titulo: "Vendedores", subtitulo: "" },
+        vendedores: { titulo: "Vendedores", subtitulo: "Administra tu equipo de distribuidores" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "" },
         deudas: { titulo: "Deudas y pagos", subtitulo: "" },
         cierre: { titulo: "Cierre de jornada", subtitulo: "" },
@@ -53,6 +53,7 @@
             if (nombre === "inventario") cargarInventario();
             if (nombre === "clientes") cargarClientes();
             if (nombre === "ubicaciones") cargarUbicaciones();
+            if (nombre === "vendedores") cargarVendedores();
             if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
@@ -69,36 +70,37 @@
         document.getElementById("sidebar").classList.toggle("colapsado");
     });
 
-    // ---------- Menu de usuario / cerrar sesion ----------
-    const contenedorUsuario = document.querySelector(".topbar-usuario-contenedor");
-    document.getElementById("btn-usuario-menu").addEventListener("click", (e) => {
-        e.stopPropagation();
-        contenedorNotificaciones.classList.remove("abierto");
-        contenedorUsuario.classList.toggle("abierto");
-    });
+    // ---------- Menus desplegables (usuario, notificaciones, nuevo cliente, filtros) ----------
+    const contenedoresMenu = [];
 
-    // ---------- Notificaciones ----------
-    const contenedorNotificaciones = document.getElementById("notificaciones-contenedor");
-    document.getElementById("btn-notificaciones").addEventListener("click", (e) => {
-        e.stopPropagation();
-        contenedorUsuario.classList.remove("abierto");
-        contenedorNotificaciones.classList.toggle("abierto");
-    });
-
-    // ---------- Menu "Nuevo cliente" ----------
-    const contenedorNuevoCliente = document.getElementById("nuevo-cliente-contenedor");
-    document.getElementById("btn-nuevo-cliente").addEventListener("click", (e) => {
-        e.stopPropagation();
-        contenedorUsuario.classList.remove("abierto");
-        contenedorNotificaciones.classList.remove("abierto");
-        contenedorNuevoCliente.classList.toggle("abierto");
-    });
+    function registrarMenuDesplegable(contenedor, boton) {
+        contenedoresMenu.push(contenedor);
+        boton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const yaAbierto = contenedor.classList.contains("abierto");
+            contenedoresMenu.forEach((c) => c.classList.remove("abierto"));
+            if (!yaAbierto) contenedor.classList.add("abierto");
+        });
+    }
 
     document.addEventListener("click", () => {
-        contenedorUsuario.classList.remove("abierto");
-        contenedorNotificaciones.classList.remove("abierto");
-        contenedorNuevoCliente.classList.remove("abierto");
+        contenedoresMenu.forEach((c) => c.classList.remove("abierto"));
     });
+
+    const contenedorUsuario = document.querySelector(".topbar-usuario-contenedor");
+    registrarMenuDesplegable(contenedorUsuario, document.getElementById("btn-usuario-menu"));
+
+    const contenedorNotificaciones = document.getElementById("notificaciones-contenedor");
+    registrarMenuDesplegable(contenedorNotificaciones, document.getElementById("btn-notificaciones"));
+
+    const contenedorNuevoCliente = document.getElementById("nuevo-cliente-contenedor");
+    registrarMenuDesplegable(contenedorNuevoCliente, document.getElementById("btn-nuevo-cliente"));
+
+    const contenedorFiltrosCliente = document.getElementById("filtros-cliente-contenedor");
+    registrarMenuDesplegable(contenedorFiltrosCliente, document.getElementById("btn-filtros-cliente"));
+
+    const contenedorFiltrosVendedor = document.getElementById("filtros-vendedor-contenedor");
+    registrarMenuDesplegable(contenedorFiltrosVendedor, document.getElementById("btn-filtros-vendedor"));
 
     function cargarNotificaciones() {
         bridge.obtenerProductosBajoStock((json) => {
@@ -381,7 +383,7 @@
             .classList.toggle("visible", ubicacionesData.length === 0);
     }
 
-    ["natural", "empresa"].forEach((prefix) => {
+    ["natural", "empresa", "vendedor"].forEach((prefix) => {
         document.getElementById(`${prefix}-departamento`).addEventListener("change", (e) => {
             llenarSelect(document.getElementById(`${prefix}-municipio`), municipiosDe(e.target.value), null);
         });
@@ -455,6 +457,8 @@
         bridge.listarUbicaciones((json) => {
             ubicacionesData = JSON.parse(json);
             renderizarUbicaciones();
+            poblarFiltroUbicacion("cliente");
+            poblarFiltroUbicacion("vendedor");
         });
     }
 
@@ -513,11 +517,10 @@
 
     function renderizarClientes() {
         const filtro = document.getElementById("input-buscar-cliente").value.trim().toLowerCase();
-        const clientes = filtro
-            ? clientesData.filter(
-                  (c) => c.nombre.toLowerCase().includes(filtro) || c.identificacion.toLowerCase().includes(filtro)
-              )
-            : clientesData;
+        const filtroUbicacion = leerFiltroUbicacion("cliente");
+        const clientes = clientesData
+            .filter((c) => !filtro || c.nombre.toLowerCase().includes(filtro) || c.identificacion.toLowerCase().includes(filtro))
+            .filter((c) => coincideFiltroUbicacion(c, filtroUbicacion));
 
         const tbody = document.getElementById("tabla-clientes-body");
         const vacio = document.getElementById("vacio-clientes");
@@ -725,6 +728,211 @@
         btn.addEventListener("click", () => {
             cerrarModalNatural();
             cerrarModalEmpresa();
+        });
+    });
+
+    // ---------- Vendedores ----------
+    let vendedoresData = [];
+    let vendedorEditandoId = null;
+
+    function renderizarVendedores() {
+        const filtro = document.getElementById("input-buscar-vendedor").value.trim().toLowerCase();
+        const filtroUbicacion = leerFiltroUbicacion("vendedor");
+        const vendedores = vendedoresData
+            .filter((v) => !filtro || v.nombre.toLowerCase().includes(filtro) || v.identificacion.toLowerCase().includes(filtro))
+            .filter((v) => coincideFiltroUbicacion(v, filtroUbicacion));
+
+        const tbody = document.getElementById("tabla-vendedores-body");
+        const vacio = document.getElementById("vacio-vendedores-tabla");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-vendedores");
+        tbody.innerHTML = "";
+
+        if (vendedoresData.length === 0) {
+            vacio.style.display = "block";
+            vacioBusqueda.style.display = "none";
+            return;
+        }
+        vacio.style.display = "none";
+
+        if (vendedores.length === 0) {
+            vacioBusqueda.style.display = "block";
+            return;
+        }
+        vacioBusqueda.style.display = "none";
+
+        vendedores.forEach((v) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${v.nombre}</td>
+                <td>${v.identificacion}</td>
+                <td>${v.telefono || "-"}</td>
+                <td>${v.correo}</td>
+                <td>${v.tipo_sangre || "-"}</td>
+                <td>${v.municipio}, ${v.departamento}</td>
+                <td>${v.zona}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar" data-id="${v.id}" title="Editar">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
+                        </button>
+                        <button class="btn-icono-eliminar" data-id="${v.id}" title="Eliminar">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const vendedor = vendedoresData.find((v) => v.id === parseInt(btn.dataset.id, 10));
+                if (vendedor) abrirModalVendedor(vendedor);
+            });
+        });
+
+        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.eliminarEmpleado(parseInt(btn.dataset.id, 10), () => cargarVendedores());
+            });
+        });
+    }
+
+    function cargarVendedores() {
+        bridge.listarEmpleados((json) => {
+            vendedoresData = JSON.parse(json);
+            renderizarVendedores();
+        });
+    }
+
+    document.getElementById("input-buscar-vendedor").addEventListener("input", renderizarVendedores);
+
+    const overlayVendedor = document.getElementById("overlay-vendedor");
+
+    function abrirModalVendedor(vendedor) {
+        vendedorEditandoId = vendedor ? vendedor.id : null;
+        document.getElementById("titulo-modal-vendedor").textContent = vendedor ? "Editar vendedor" : "Nuevo vendedor";
+        document.getElementById("btn-guardar-vendedor").textContent = vendedor ? "Guardar cambios" : "Guardar";
+
+        document.getElementById("vendedor-nombre").value = vendedor ? vendedor.nombre : "";
+        document.getElementById("vendedor-identificacion").value = vendedor ? vendedor.identificacion : "";
+        document.getElementById("vendedor-telefono").value = vendedor ? vendedor.telefono || "" : "";
+        document.getElementById("vendedor-correo").value = vendedor ? vendedor.correo : "";
+        document.getElementById("vendedor-tipo-sangre").value = vendedor ? vendedor.tipo_sangre || "" : "";
+        refrescarSelectoresUbicacionCliente("vendedor", vendedor ? vendedor.departamento : "", vendedor ? vendedor.municipio : "");
+        document.getElementById("vendedor-centro-poblado").value = vendedor ? vendedor.centro_poblado || "" : "";
+        document.getElementById("vendedor-corregimiento").value = vendedor ? vendedor.corregimiento || "" : "";
+        document.getElementById("vendedor-barrio").value = vendedor ? vendedor.barrio || "" : "";
+        document.getElementById("vendedor-zona").value = vendedor ? vendedor.zona : "";
+        document.getElementById("vendedor-direccion").value = vendedor ? vendedor.direccion : "";
+        document.getElementById("vendedor-referencia").value = vendedor ? vendedor.referencia || "" : "";
+
+        overlayVendedor.classList.add("abierto");
+    }
+    const cerrarModalVendedor = () => overlayVendedor.classList.remove("abierto");
+
+    document.getElementById("btn-nuevo-vendedor").addEventListener("click", () => abrirModalVendedor(null));
+    document.getElementById("btn-cancelar-vendedor").addEventListener("click", cerrarModalVendedor);
+    overlayVendedor.addEventListener("click", (e) => { if (e.target === overlayVendedor) cerrarModalVendedor(); });
+
+    document.getElementById("btn-guardar-vendedor").addEventListener("click", () => {
+        const nombre = document.getElementById("vendedor-nombre").value.trim();
+        const identificacion = document.getElementById("vendedor-identificacion").value.trim();
+        const correo = document.getElementById("vendedor-correo").value.trim();
+
+        if (!nombre || !identificacion || !correo) return;
+
+        const datos = {
+            nombre,
+            identificacion,
+            telefono: document.getElementById("vendedor-telefono").value.trim(),
+            correo,
+            tipo_sangre: document.getElementById("vendedor-tipo-sangre").value,
+            departamento: document.getElementById("vendedor-departamento").value,
+            municipio: document.getElementById("vendedor-municipio").value,
+            centro_poblado: document.getElementById("vendedor-centro-poblado").value.trim(),
+            corregimiento: document.getElementById("vendedor-corregimiento").value.trim(),
+            barrio: document.getElementById("vendedor-barrio").value.trim(),
+            zona: document.getElementById("vendedor-zona").value.trim(),
+            direccion: document.getElementById("vendedor-direccion").value.trim(),
+            referencia: document.getElementById("vendedor-referencia").value.trim(),
+        };
+
+        const alTerminar = () => {
+            cerrarModalVendedor();
+            cargarVendedores();
+        };
+
+        if (vendedorEditandoId !== null) {
+            bridge.editarEmpleado(vendedorEditandoId, JSON.stringify(datos), alTerminar);
+        } else {
+            bridge.crearEmpleado(JSON.stringify(datos), alTerminar);
+        }
+    });
+
+    // ---------- Filtros de ubicación (Clientes y Vendedores) ----------
+    // Las opciones salen siempre del catálogo de Ubicaciones (ubicacionesData),
+    // no de los clientes/vendedores ya cargados, para que aparezcan apenas se
+    // registre una ubicación aunque todavía nadie la esté usando.
+    function poblarFiltroUbicacion(prefix) {
+        const deptoSelect = document.getElementById(`filtro-${prefix}-departamento`);
+        const muniSelect = document.getElementById(`filtro-${prefix}-municipio`);
+        const corSelect = document.getElementById(`filtro-${prefix}-corregimiento`);
+
+        const deptoActual = deptoSelect.value;
+        const muniActual = muniSelect.value;
+        const corActual = corSelect.value;
+
+        const departamentos = departamentosUnicos();
+        const baseMunicipios = deptoActual ? ubicacionesData.filter((u) => u.departamento === deptoActual) : ubicacionesData;
+        const municipios = opcionesOrdenadas(baseMunicipios.map((u) => u.municipio));
+        const baseCorregimientos = muniActual ? baseMunicipios.filter((u) => u.municipio === muniActual) : baseMunicipios;
+        const corregimientos = opcionesOrdenadas(baseCorregimientos.map((u) => u.corregimiento).filter(Boolean));
+
+        const construirOpciones = (lista) =>
+            `<option value="">Todos</option>` + lista.map((v) => `<option value="${v}">${v}</option>`).join("");
+
+        deptoSelect.innerHTML = construirOpciones(departamentos);
+        muniSelect.innerHTML = construirOpciones(municipios);
+        corSelect.innerHTML = construirOpciones(corregimientos);
+
+        deptoSelect.value = departamentos.includes(deptoActual) ? deptoActual : "";
+        muniSelect.value = municipios.includes(muniActual) ? muniActual : "";
+        corSelect.value = corregimientos.includes(corActual) ? corActual : "";
+    }
+
+    function leerFiltroUbicacion(prefix) {
+        return {
+            departamento: document.getElementById(`filtro-${prefix}-departamento`).value,
+            municipio: document.getElementById(`filtro-${prefix}-municipio`).value,
+            corregimiento: document.getElementById(`filtro-${prefix}-corregimiento`).value,
+        };
+    }
+
+    function coincideFiltroUbicacion(item, filtro) {
+        if (filtro.departamento && item.departamento !== filtro.departamento) return false;
+        if (filtro.municipio && item.municipio !== filtro.municipio) return false;
+        if (filtro.corregimiento && item.corregimiento !== filtro.corregimiento) return false;
+        return true;
+    }
+
+    [
+        { prefix: "cliente", renderizar: () => renderizarClientes() },
+        { prefix: "vendedor", renderizar: () => renderizarVendedores() },
+    ].forEach(({ prefix, renderizar }) => {
+        ["departamento", "municipio", "corregimiento"].forEach((campo) => {
+            document.getElementById(`filtro-${prefix}-${campo}`).addEventListener("change", () => {
+                poblarFiltroUbicacion(prefix);
+                renderizar();
+            });
+        });
+
+        document.getElementById(`btn-limpiar-filtros-${prefix}`).addEventListener("click", () => {
+            document.getElementById(`filtro-${prefix}-departamento`).value = "";
+            document.getElementById(`filtro-${prefix}-municipio`).value = "";
+            document.getElementById(`filtro-${prefix}-corregimiento`).value = "";
+            poblarFiltroUbicacion(prefix);
+            renderizar();
         });
     });
 

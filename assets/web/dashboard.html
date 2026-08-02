@@ -66,7 +66,7 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                 <span class="texto-oculto">Ubicaciones</span>
             </li>
-            <li class="nav-item deshabilitado" data-seccion="vendedores" title="Vendedores">
+            <li class="nav-item" data-seccion="vendedores" title="Vendedores">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 <span class="texto-oculto">Vendedores</span>
             </li>
@@ -294,6 +294,28 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-cliente" placeholder="Buscar cliente..." />
                         </div>
+                        <div class="topbar-notificaciones-contenedor" id="filtros-cliente-contenedor">
+                            <button class="boton-secundario boton-filtro" id="btn-filtros-cliente">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                                Filtros
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <div class="menu-notificaciones menu-filtros" id="menu-filtros-cliente">
+                                <div class="campo-modal">
+                                    <label>Departamento</label>
+                                    <select id="filtro-cliente-departamento"><option value="">Todos</option></select>
+                                </div>
+                                <div class="campo-modal">
+                                    <label>Municipio</label>
+                                    <select id="filtro-cliente-municipio"><option value="">Todos</option></select>
+                                </div>
+                                <div class="campo-modal">
+                                    <label>Corregimiento</label>
+                                    <select id="filtro-cliente-corregimiento"><option value="">Todos</option></select>
+                                </div>
+                                <button class="boton-secundario boton-limpiar-filtros" id="btn-limpiar-filtros-cliente">Limpiar filtros</button>
+                            </div>
+                        </div>
                         <div class="topbar-notificaciones-contenedor" id="nuevo-cliente-contenedor">
                             <button class="boton-primario" id="btn-nuevo-cliente">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -360,6 +382,61 @@
                     </div>
                     <div class="estado-vacio" id="vacio-ubicaciones" style="display:none; padding:40px;">
                         <p>No hay ubicaciones registradas todavía.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ---------- Seccion Vendedores ---------- -->
+            <section class="seccion" id="seccion-vendedores">
+                <div class="encabezado-seccion">
+                    <h2>Vendedores</h2>
+                    <div class="acciones-encabezado-seccion">
+                        <div class="campo-busqueda">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="input-buscar-vendedor" placeholder="Buscar vendedor..." />
+                        </div>
+                        <div class="topbar-notificaciones-contenedor" id="filtros-vendedor-contenedor">
+                            <button class="boton-secundario boton-filtro" id="btn-filtros-vendedor">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                                Filtros
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            </button>
+                            <div class="menu-notificaciones menu-filtros" id="menu-filtros-vendedor">
+                                <div class="campo-modal">
+                                    <label>Departamento</label>
+                                    <select id="filtro-vendedor-departamento"><option value="">Todos</option></select>
+                                </div>
+                                <div class="campo-modal">
+                                    <label>Municipio</label>
+                                    <select id="filtro-vendedor-municipio"><option value="">Todos</option></select>
+                                </div>
+                                <div class="campo-modal">
+                                    <label>Corregimiento</label>
+                                    <select id="filtro-vendedor-corregimiento"><option value="">Todos</option></select>
+                                </div>
+                                <button class="boton-secundario boton-limpiar-filtros" id="btn-limpiar-filtros-vendedor">Limpiar filtros</button>
+                            </div>
+                        </div>
+                        <button class="boton-primario" id="btn-nuevo-vendedor">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Nuevo vendedor
+                        </button>
+                    </div>
+                </div>
+                <div class="tabla-inventario-contenedor">
+                    <table class="tabla-inventario">
+                        <thead>
+                            <tr>
+                                <th>Nombre completo</th><th>Documento</th><th>Teléfono</th><th>Correo</th><th>Tipo de sangre</th><th>Ubicación</th><th>Zona</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-vendedores-body"></tbody>
+                    </table>
+                    <div class="estado-vacio" id="vacio-busqueda-vendedores" style="display:none; padding:40px;">
+                        <p>No se encontraron vendedores que coincidan con la búsqueda.</p>
+                    </div>
+                    <div class="estado-vacio" id="vacio-vendedores-tabla" style="display:none; padding:40px;">
+                        <p>No hay vendedores registrados todavía.</p>
                     </div>
                 </div>
             </section>
@@ -621,6 +698,98 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-ubicacion">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-ubicacion">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal nuevo vendedor ---------- -->
+<div class="overlay-modal" id="overlay-vendedor">
+    <div class="modal">
+        <h3 id="titulo-modal-vendedor">Nuevo vendedor</h3>
+
+        <div class="campo-modal">
+            <label>Nombre completo</label>
+            <input type="text" id="vendedor-nombre" placeholder="Ej. Carlos Ruiz" />
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Número de documento</label>
+                <input type="text" id="vendedor-identificacion" />
+            </div>
+            <div class="campo-modal">
+                <label>Número telefónico</label>
+                <input type="text" id="vendedor-telefono" />
+            </div>
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Correo electrónico</label>
+                <input type="email" id="vendedor-correo" />
+            </div>
+            <div class="campo-modal">
+                <label>Tipo de sangre (opcional)</label>
+                <select id="vendedor-tipo-sangre">
+                    <option value="">Sin especificar</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                </select>
+            </div>
+        </div>
+
+        <p class="modal-subtitulo">Ubicación</p>
+        <p class="modal-nota" id="vendedor-sin-ubicaciones">
+            Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
+        </p>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Departamento</label>
+                <select id="vendedor-departamento"></select>
+            </div>
+            <div class="campo-modal">
+                <label>Municipio</label>
+                <select id="vendedor-municipio"></select>
+            </div>
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Centro poblado (opcional)</label>
+                <input type="text" id="vendedor-centro-poblado" />
+            </div>
+            <div class="campo-modal">
+                <label>Corregimiento (opcional)</label>
+                <input type="text" id="vendedor-corregimiento" />
+            </div>
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Barrio (opcional)</label>
+                <input type="text" id="vendedor-barrio" />
+            </div>
+            <div class="campo-modal">
+                <label>Zona</label>
+                <input type="text" id="vendedor-zona" placeholder="Ej. Zona norte" />
+            </div>
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Dirección</label>
+                <input type="text" id="vendedor-direccion" />
+            </div>
+            <div class="campo-modal">
+                <label>Referencia (opcional)</label>
+                <input type="text" id="vendedor-referencia" />
+            </div>
+        </div>
+
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-vendedor">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-vendedor">Guardar</button>
         </div>
     </div>
 </div>

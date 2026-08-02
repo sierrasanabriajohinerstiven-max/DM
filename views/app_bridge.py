@@ -6,6 +6,7 @@ from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
 from controllers.ubicacion_controller import UbicacionController
+from controllers.empleado_controller import EmpleadoController
 
 
 class AppBridge(QObject):
@@ -20,6 +21,7 @@ class AppBridge(QObject):
         self.producto_controller = ProductoController()
         self.cliente_controller = ClienteController()
         self.ubicacion_controller = UbicacionController()
+        self.empleado_controller = EmpleadoController()
 
     @Slot()
     def solicitarCerrarSesion(self):
@@ -153,3 +155,41 @@ class AppBridge(QObject):
     @Slot(int)
     def eliminarUbicacion(self, ubicacion_id):
         self.ubicacion_controller.eliminar(ubicacion_id)
+
+    @Slot(result=str)
+    def listarEmpleados(self):
+        empleados = self.empleado_controller.listar()
+        return json.dumps(
+            [
+                {
+                    "id": e.id,
+                    "nombre": e.nombre,
+                    "identificacion": e.identificacion,
+                    "telefono": e.telefono,
+                    "correo": e.correo,
+                    "tipo_sangre": e.tipo_sangre,
+                    "activo": e.activo,
+                    "departamento": e.departamento,
+                    "municipio": e.municipio,
+                    "centro_poblado": e.centro_poblado,
+                    "corregimiento": e.corregimiento,
+                    "barrio": e.barrio,
+                    "direccion": e.direccion,
+                    "referencia": e.referencia,
+                    "zona": e.zona.nombre,
+                }
+                for e in empleados
+            ]
+        )
+
+    @Slot(str)
+    def crearEmpleado(self, datos_json):
+        self.empleado_controller.crear(json.loads(datos_json))
+
+    @Slot(int, str)
+    def editarEmpleado(self, empleado_id, datos_json):
+        self.empleado_controller.editar(empleado_id, json.loads(datos_json))
+
+    @Slot(int)
+    def eliminarEmpleado(self, empleado_id):
+        self.empleado_controller.eliminar(empleado_id)

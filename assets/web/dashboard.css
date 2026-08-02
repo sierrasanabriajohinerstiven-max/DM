@@ -300,6 +300,35 @@ body {
     overflow: visible;
 }
 
+.boton-filtro {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+}
+
+.menu-filtros {
+    width: 230px;
+    max-height: none;
+    overflow: visible;
+    padding: 12px;
+}
+
+.menu-filtros .campo-modal {
+    margin-bottom: 10px;
+}
+
+.menu-filtros .campo-modal:last-of-type {
+    margin-bottom: 0;
+}
+
+.boton-limpiar-filtros {
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+}
+
 /* ---------- Layout principal (sidebar + contenido) ---------- */
 
 .shell {

@@ -11,3 +11,4 @@ class Zona(Base):
     nombre: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
 
     clientes: Mapped[list["Cliente"]] = relationship(back_populates="zona")
+    empleados: Mapped[list["Empleado"]] = relationship(back_populates="zona")
