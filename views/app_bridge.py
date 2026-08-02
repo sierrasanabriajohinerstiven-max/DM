@@ -1,12 +1,18 @@
 import json
 
 from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtPrintSupport import QPrinter, QPrintDialog
+from PySide6.QtWidgets import QFileDialog
 
 from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
 from controllers.ubicacion_controller import UbicacionController
 from controllers.empleado_controller import EmpleadoController
+from controllers.asignacion_controller import AsignacionController
+from controllers.venta_controller import VentaController
+from controllers.cierre_controller import CierreController
+from controllers.calendario_controller import CalendarioController
 
 
 class AppBridge(QObject):
@@ -17,11 +23,19 @@ class AppBridge(QObject):
     def __init__(self, usuario):
         super().__init__()
         self.usuario = usuario
+        self.view = None  # se asigna desde MainWindow una vez creada la vista
         self.dashboard_controller = DashboardController()
         self.producto_controller = ProductoController()
         self.cliente_controller = ClienteController()
         self.ubicacion_controller = UbicacionController()
         self.empleado_controller = EmpleadoController()
+        self.asignacion_controller = AsignacionController()
+        self.venta_controller = VentaController()
+        self.cierre_controller = CierreController()
+        self.calendario_controller = CalendarioController()
+
+    def set_view(self, view):
+        self.view = view
 
     @Slot()
     def solicitarCerrarSesion(self):
@@ -193,3 +207,95 @@ class AppBridge(QObject):
     @Slot(int)
     def eliminarEmpleado(self, empleado_id):
         self.empleado_controller.eliminar(empleado_id)
+
+    @Slot(result=str)
+    def obtenerResumenAsignaciones(self):
+        return json.dumps(self.asignacion_controller.resumen_por_empleado())
+
+    @Slot(int, result=str)
+    def obtenerAsignacion(self, empleado_id):
+        return json.dumps(self.asignacion_controller.obtener_asignacion(empleado_id))
+
+    @Slot(int, str, str, result=str)
+    def guardarListaAsignacion(self, empleado_id, fecha_limite, items_json):
+        fecha = fecha_limite or None
+        return json.dumps(
+            self.asignacion_controller.guardar_lista(empleado_id, fecha, json.loads(items_json))
+        )
+
+    @Slot(int)
+    def eliminarDetalleAsignacion(self, detalle_id):
+        self.asignacion_controller.eliminar_detalle(detalle_id)
+
+    @Slot(int, str, result=str)
+    def exportarAsignacionExcel(self, empleado_id, nombre_sugerido):
+        if self.view is None:
+            return json.dumps({"ok": False, "error": "La ventana no está lista."})
+        ruta, _ = QFileDialog.getSaveFileName(
+            self.view, "Exportar a Excel", nombre_sugerido, "Libro de Excel (*.xlsx)"
+        )
+        if not ruta:
+            return json.dumps({"ok": False, "error": "cancelado"})
+        if not ruta.lower().endswith(".xlsx"):
+            ruta += ".xlsx"
+        return json.dumps(self.asignacion_controller.exportar_excel(empleado_id, ruta))
+
+    @Slot()
+    def imprimirVista(self):
+        if self.view is None:
+            return
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        dialogo = QPrintDialog(printer, self.view)
+        if dialogo.exec() == QPrintDialog.DialogCode.Accepted:
+            self.view.page().print(printer, lambda ok: None)
+
+    @Slot(str)
+    def exportarVistaPdf(self, nombre_sugerido):
+        if self.view is None:
+            return
+        ruta, _ = QFileDialog.getSaveFileName(
+            self.view, "Exportar a PDF", nombre_sugerido, "Documento PDF (*.pdf)"
+        )
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".pdf"):
+            ruta += ".pdf"
+        self.view.page().printToPdf(ruta)
+
+    @Slot(int, result=str)
+    def obtenerProductosDisponiblesVenta(self, empleado_id):
+        return json.dumps(self.venta_controller.productos_disponibles(empleado_id))
+
+    @Slot(int, int, str, str, result=str)
+    def crearVenta(self, empleado_id, cliente_id, tipo_pago, items_json):
+        return json.dumps(
+            self.venta_controller.crear(empleado_id, cliente_id, tipo_pago, json.loads(items_json))
+        )
+
+    @Slot(int, result=str)
+    def listarRecibos(self, empleado_id):
+        return json.dumps(self.venta_controller.listar_recibos(empleado_id))
+
+    @Slot(int, result=str)
+    def obtenerResumenCierre(self, empleado_id):
+        return json.dumps(self.cierre_controller.obtener_resumen(empleado_id))
+
+    @Slot(int, str, result=str)
+    def guardarCierre(self, empleado_id, datos_json):
+        return json.dumps(self.cierre_controller.guardar_cierre(empleado_id, json.loads(datos_json)))
+
+    @Slot(int, int, result=str)
+    def obtenerResumenCalendario(self, anio, mes):
+        return json.dumps(self.calendario_controller.resumen_mes(anio, mes))
+
+    @Slot(str, result=str)
+    def obtenerDetalleDia(self, fecha_iso):
+        return json.dumps(self.calendario_controller.detalle_dia(fecha_iso))
+
+    @Slot(int, int, int, result=str)
+    def obtenerResumenCalendarioVendedor(self, empleado_id, anio, mes):
+        return json.dumps(self.calendario_controller.resumen_mes(anio, mes, empleado_id))
+
+    @Slot(int, str, result=str)
+    def obtenerDetalleDiaVendedor(self, empleado_id, fecha_iso):
+        return json.dumps(self.calendario_controller.detalle_dia(fecha_iso, empleado_id))

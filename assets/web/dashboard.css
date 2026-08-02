@@ -635,6 +635,7 @@ body {
 .stat-card--purpura { --acento: var(--purpura); }
 .stat-card--naranja { --acento: var(--naranja); }
 .stat-card--navy { --acento: var(--azul-oscuro); }
+.stat-card--rojo { --acento: var(--rojo); }
 
 /* ---------- Paneles ---------- */
 
@@ -923,6 +924,7 @@ table.tabla-inventario tr:last-child td {
     gap: 4px;
 }
 
+.btn-icono-ver,
 .btn-icono-editar,
 .btn-icono-eliminar {
     background: transparent;
@@ -934,6 +936,7 @@ table.tabla-inventario tr:last-child td {
     display: flex;
 }
 
+.btn-icono-ver:hover,
 .btn-icono-editar:hover {
     background: #dbeafe;
     color: var(--azul-medio);
@@ -1061,6 +1064,687 @@ table.tabla-inventario tr:last-child td {
 
 .boton-secundario:hover {
     background: #e5e7eb;
+}
+
+/* ---------- Asignacion de mercancia ---------- */
+
+.grid-tarjetas-vendedores {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.tarjeta-vendedor {
+    background: var(--bg-card);
+    border: 1px solid var(--borde);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.tarjeta-vendedor-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.avatar-vendedor {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--azul-claro), var(--azul-oscuro));
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.tarjeta-vendedor-header .nombre {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--texto-principal);
+}
+
+.tarjeta-vendedor-header .documento {
+    font-size: 12px;
+    color: var(--texto-terciario);
+    margin-top: 1px;
+}
+
+.tarjeta-vendedor-info {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 12px;
+    border-top: 1px solid var(--borde);
+}
+
+.tarjeta-vendedor-info div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--texto-secundario);
+}
+
+.tarjeta-vendedor-info svg {
+    flex-shrink: 0;
+    color: var(--texto-terciario);
+}
+
+.tarjeta-vendedor-info .valor-mercancia {
+    color: var(--verde);
+    font-weight: 600;
+}
+
+.cuenta-regresiva-mini {
+    margin-top: 2px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    width: fit-content;
+}
+
+.cuenta-regresiva-mini.ok {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.cuenta-regresiva-mini.pronto {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.cuenta-regresiva-mini.vencido {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.grid-asignacion {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 16px;
+    align-items: start;
+}
+
+@media (max-width: 950px) {
+    .grid-asignacion {
+        grid-template-columns: 1fr;
+    }
+}
+
+.campo-busqueda-panel {
+    margin-bottom: 12px;
+}
+
+.tabla-scroll {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.tabla-scroll-modal {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-bottom: 14px;
+}
+
+.modal-ancho {
+    width: min(640px, 94vw);
+}
+
+.grid-cierre {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+}
+
+@media (max-width: 950px) {
+    .grid-cierre {
+        grid-template-columns: 1fr;
+    }
+}
+
+.columna-cierre {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.tabla-resumen-cierre {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.tabla-resumen-cierre td {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--borde);
+    color: var(--texto-secundario);
+}
+
+.tabla-resumen-cierre tr:last-child td {
+    border-bottom: none;
+}
+
+.tabla-resumen-cierre td:last-child {
+    text-align: right;
+    font-weight: 600;
+    color: var(--texto-principal);
+}
+
+.valor-solo-lectura {
+    padding: 9px 12px;
+    border: 1.5px solid var(--borde);
+    border-radius: 8px;
+    font-size: 13px;
+    background: var(--bg-card-hover);
+    color: var(--texto-principal);
+}
+
+.textarea-observaciones {
+    width: 100%;
+    min-height: 90px;
+    padding: 10px 12px;
+    border: 1.5px solid var(--borde);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    resize: vertical;
+    color: var(--texto-principal);
+}
+
+.textarea-observaciones:focus {
+    border-color: var(--azul-claro);
+}
+
+.textarea-observaciones:disabled {
+    background: var(--bg-card-hover);
+    color: var(--texto-secundario);
+}
+
+/* ---------- Calendario ---------- */
+
+.panel-calendario {
+    padding: 18px;
+}
+
+.panel-calendario-completo {
+    max-width: 560px;
+    margin: 0 auto;
+}
+
+.calendario-grid-completo .calendario-dia {
+    font-size: 14px;
+    gap: 5px;
+}
+
+.calendario-grid-completo .calendario-dia-puntos .punto {
+    width: 6px;
+    height: 6px;
+}
+
+.calendario-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.calendario-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--azul-oscuro);
+    text-transform: capitalize;
+}
+
+.boton-icono-calendario {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: none;
+    background: var(--bg-card-hover);
+    color: var(--texto-secundario);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.boton-icono-calendario:hover {
+    background: var(--azul-claro);
+    color: white;
+}
+
+.calendario-dias-semana {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 4px;
+}
+
+.calendario-dias-semana span {
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--texto-terciario);
+    text-transform: uppercase;
+    padding: 4px 0;
+}
+
+.calendario-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+}
+
+.calendario-dia {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--texto-principal);
+    padding: 2px;
+}
+
+.calendario-dia:hover {
+    background: var(--bg-card-hover);
+}
+
+.calendario-dia.fuera-de-mes {
+    color: var(--texto-terciario);
+    opacity: 0.45;
+}
+
+.calendario-dia.hoy {
+    font-weight: 700;
+    color: var(--azul-medio);
+    box-shadow: inset 0 0 0 1.5px var(--azul-claro);
+}
+
+.calendario-dia.seleccionado {
+    background: var(--azul-medio);
+    color: white;
+}
+
+.calendario-dia.seleccionado:hover {
+    background: var(--azul-oscuro);
+}
+
+.calendario-dia-puntos {
+    display: flex;
+    gap: 2px;
+    height: 5px;
+}
+
+.calendario-dia-puntos .punto {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+}
+
+.punto-asignacion { background: var(--azul-claro); }
+.punto-recibo { background: var(--verde); }
+.punto-cierre { background: var(--purpura); }
+
+.calendario-dia.seleccionado .punto-asignacion,
+.calendario-dia.seleccionado .punto-recibo,
+.calendario-dia.seleccionado .punto-cierre {
+    background: white;
+}
+
+.calendario-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+    font-size: 11px;
+    color: var(--texto-secundario);
+}
+
+.calendario-leyenda span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.punto-leyenda {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.grid-stats-calendario {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 18px;
+}
+
+/* ---------- Panel flotante (info / calendario / dia de un vendedor) ---------- */
+
+.overlay-panel {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 70;
+}
+
+.overlay-panel.abierto {
+    display: flex;
+}
+
+.panel-flotante {
+    width: min(560px, 94vw);
+    max-height: min(760px, 92vh);
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: panel-entrada 0.16s ease;
+}
+
+@keyframes panel-entrada {
+    from { transform: scale(0.96); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+.panel-flotante-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--borde);
+    flex-shrink: 0;
+}
+
+.panel-flotante-header h3 {
+    flex: 1;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--azul-oscuro);
+}
+
+.boton-icono-panel {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    background: var(--bg-card-hover);
+    color: var(--texto-secundario);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.boton-icono-panel:hover {
+    background: var(--azul-claro);
+    color: white;
+}
+
+.boton-cerrar-panel:hover {
+    background: #fee2e2;
+    color: var(--rojo);
+}
+
+.panel-flotante-cuerpo {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px;
+}
+
+.panel-vendedor-avatar-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.avatar-vendedor-grande {
+    width: 52px;
+    height: 52px;
+    font-size: 17px;
+}
+
+.panel-vendedor-nombre {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
+
+.panel-vendedor-documento {
+    font-size: 12.5px;
+    color: var(--texto-terciario);
+    margin-top: 2px;
+}
+
+.panel-vendedor-datos {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.panel-vendedor-datos > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--borde);
+    font-size: 12.5px;
+}
+
+.panel-vendedor-datos span {
+    color: var(--texto-terciario);
+    flex-shrink: 0;
+}
+
+.panel-vendedor-datos strong {
+    color: var(--texto-principal);
+    font-weight: 600;
+    text-align: right;
+}
+
+.panel-dia-titulo {
+    margin: 0 0 14px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--azul-oscuro);
+    text-transform: capitalize;
+}
+
+.input-cantidad-asignar {
+    width: 70px;
+    padding: 6px 8px;
+    border: 1.5px solid var(--borde);
+    border-radius: 7px;
+    font-size: 13px;
+    outline: none;
+}
+
+.input-cantidad-asignar:focus {
+    border-color: var(--azul-claro);
+}
+
+.texto-error {
+    color: var(--rojo);
+    font-size: 12px;
+    margin: 0 0 10px;
+}
+
+.resumen-asignacion {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-top: 4px;
+    border-top: 1px solid var(--borde);
+}
+
+.resumen-asignacion-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.resumen-asignacion-item span {
+    font-size: 11px;
+    color: var(--texto-terciario);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.resumen-asignacion-item strong {
+    font-size: 16px;
+    color: var(--azul-oscuro);
+}
+
+.campo-fecha-limite {
+    padding: 14px 16px 0;
+    margin-bottom: 0;
+}
+
+.boton-guardar-lista {
+    width: calc(100% - 32px);
+    margin: 14px 16px 16px;
+    justify-content: center;
+}
+
+.aviso-vencimiento {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.aviso-vencimiento.ok {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.aviso-vencimiento.pronto {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.aviso-vencimiento.vencido {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.aviso-vencimiento.sin-fecha {
+    background: var(--bg-card-hover);
+    color: var(--texto-secundario);
+}
+
+/* ---------- Areas imprimibles (ocultas en pantalla, se activa una sola al imprimir) ---------- */
+
+.area-imprimible {
+    display: none;
+}
+
+@media print {
+    body > *:not(.area-imprimible) {
+        display: none !important;
+    }
+
+    .area-imprimible {
+        display: none !important;
+        padding: 20px;
+        color: #111827;
+        font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    }
+
+    .area-imprimible.activa {
+        display: block !important;
+    }
+
+    .area-imprimible h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+    }
+
+    .area-imprimible h2 {
+        font-size: 13px;
+        margin: 16px 0 6px;
+        color: #1e3a8a;
+    }
+
+    .area-imprimible p {
+        font-size: 12px;
+        color: #374151;
+        margin: 0 0 14px;
+    }
+
+    #imprimible-tabla {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+
+    #imprimible-tabla th,
+    #imprimible-tabla td {
+        border: 1px solid #d1d5db;
+        padding: 6px 10px;
+        text-align: left;
+    }
+
+    #imprimible-tabla th {
+        background: #f3f4f6;
+    }
+
+    #imprimible-totales {
+        margin-top: 14px;
+        font-weight: 700;
+        font-size: 13px;
+    }
+
+    .imprimible-tabla-kv {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        margin-bottom: 4px;
+    }
+
+    .imprimible-tabla-kv td {
+        border: 1px solid #d1d5db;
+        padding: 5px 10px;
+    }
+
+    .imprimible-tabla-kv td:first-child {
+        color: #374151;
+    }
+
+    .imprimible-tabla-kv td:last-child {
+        font-weight: 700;
+        text-align: right;
+    }
 }
 
 /* ---------- Placeholder "proximamente" ---------- */
