@@ -58,9 +58,13 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
                 <span class="texto-oculto">Inventario</span>
             </li>
-            <li class="nav-item deshabilitado" data-seccion="clientes" title="Clientes">
+            <li class="nav-item" data-seccion="clientes" title="Clientes">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span class="texto-oculto">Clientes</span>
+            </li>
+            <li class="nav-item" data-seccion="ubicaciones" title="Ubicaciones">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span class="texto-oculto">Ubicaciones</span>
             </li>
             <li class="nav-item deshabilitado" data-seccion="vendedores" title="Vendedores">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -327,6 +331,39 @@
                 </div>
             </section>
 
+            <!-- ---------- Seccion Ubicaciones ---------- -->
+            <section class="seccion" id="seccion-ubicaciones">
+                <div class="encabezado-seccion">
+                    <h2>Ubicaciones</h2>
+                    <div class="acciones-encabezado-seccion">
+                        <div class="campo-busqueda">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="input-buscar-ubicacion" placeholder="Buscar ubicación..." />
+                        </div>
+                        <button class="boton-primario" id="btn-nueva-ubicacion">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Nueva ubicación
+                        </button>
+                    </div>
+                </div>
+                <div class="tabla-inventario-contenedor">
+                    <table class="tabla-inventario">
+                        <thead>
+                            <tr>
+                                <th>Departamento</th><th>Municipio</th><th>Centro poblado</th><th>Corregimiento</th><th>Barrio</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-ubicaciones-body"></tbody>
+                    </table>
+                    <div class="estado-vacio" id="vacio-busqueda-ubicaciones" style="display:none; padding:40px;">
+                        <p>No se encontraron ubicaciones que coincidan con la búsqueda.</p>
+                    </div>
+                    <div class="estado-vacio" id="vacio-ubicaciones" style="display:none; padding:40px;">
+                        <p>No hay ubicaciones registradas todavía.</p>
+                    </div>
+                </div>
+            </section>
+
             <!-- ---------- Secciones placeholder ---------- -->
             <section class="seccion" id="seccion-placeholder">
                 <div class="placeholder-proximamente">
@@ -417,6 +454,9 @@
         </div>
 
         <p class="modal-subtitulo">Ubicación</p>
+        <p class="modal-nota" id="natural-sin-ubicaciones">
+            Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
+        </p>
         <div class="fila-dos-campos">
             <div class="campo-modal">
                 <label>Departamento</label>
@@ -424,17 +464,37 @@
             </div>
             <div class="campo-modal">
                 <label>Municipio</label>
-                <input type="text" id="natural-municipio" />
+                <select id="natural-municipio"></select>
             </div>
         </div>
         <div class="fila-dos-campos">
             <div class="campo-modal">
+                <label>Centro poblado (opcional)</label>
+                <input type="text" id="natural-centro-poblado" />
+            </div>
+            <div class="campo-modal">
+                <label>Corregimiento (opcional)</label>
+                <input type="text" id="natural-corregimiento" />
+            </div>
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Barrio (opcional)</label>
+                <input type="text" id="natural-barrio" />
+            </div>
+            <div class="campo-modal">
                 <label>Zona</label>
                 <input type="text" id="natural-zona" placeholder="Ej. Zona norte" />
             </div>
+        </div>
+        <div class="fila-dos-campos">
             <div class="campo-modal">
                 <label>Dirección</label>
                 <input type="text" id="natural-direccion" />
+            </div>
+            <div class="campo-modal">
+                <label>Referencia (opcional)</label>
+                <input type="text" id="natural-referencia" />
             </div>
         </div>
 
@@ -477,6 +537,9 @@
         </div>
 
         <p class="modal-subtitulo">Ubicación</p>
+        <p class="modal-nota" id="empresa-sin-ubicaciones">
+            Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
+        </p>
         <div class="fila-dos-campos">
             <div class="campo-modal">
                 <label>Departamento</label>
@@ -484,23 +547,80 @@
             </div>
             <div class="campo-modal">
                 <label>Municipio</label>
-                <input type="text" id="empresa-municipio" />
+                <select id="empresa-municipio"></select>
             </div>
         </div>
         <div class="fila-dos-campos">
             <div class="campo-modal">
+                <label>Centro poblado (opcional)</label>
+                <input type="text" id="empresa-centro-poblado" />
+            </div>
+            <div class="campo-modal">
+                <label>Corregimiento (opcional)</label>
+                <input type="text" id="empresa-corregimiento" />
+            </div>
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Barrio (opcional)</label>
+                <input type="text" id="empresa-barrio" />
+            </div>
+            <div class="campo-modal">
                 <label>Zona</label>
                 <input type="text" id="empresa-zona" placeholder="Ej. Zona norte" />
             </div>
+        </div>
+        <div class="fila-dos-campos">
             <div class="campo-modal">
                 <label>Dirección</label>
                 <input type="text" id="empresa-direccion" />
+            </div>
+            <div class="campo-modal">
+                <label>Referencia (opcional)</label>
+                <input type="text" id="empresa-referencia" />
             </div>
         </div>
 
         <div class="modal-acciones">
             <button class="boton-secundario btn-cancelar-cliente">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-cliente-empresa">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal nueva ubicación ---------- -->
+<div class="overlay-modal" id="overlay-ubicacion">
+    <div class="modal">
+        <h3 id="titulo-modal-ubicacion">Nueva ubicación</h3>
+
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Departamento / Estado</label>
+                <input type="text" id="ubicacion-departamento" placeholder="Ej. Antioquia" />
+            </div>
+            <div class="campo-modal">
+                <label>Municipio / Ciudad</label>
+                <input type="text" id="ubicacion-municipio" placeholder="Ej. Medellín" />
+            </div>
+        </div>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Centro poblado (opcional)</label>
+                <input type="text" id="ubicacion-centro-poblado" />
+            </div>
+            <div class="campo-modal">
+                <label>Corregimiento (opcional)</label>
+                <input type="text" id="ubicacion-corregimiento" />
+            </div>
+        </div>
+        <div class="campo-modal">
+            <label>Barrio (opcional)</label>
+            <input type="text" id="ubicacion-barrio" />
+        </div>
+
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-ubicacion">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-ubicacion">Guardar</button>
         </div>
     </div>
 </div>

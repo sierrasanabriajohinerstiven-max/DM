@@ -61,17 +61,9 @@
         iconoOjo.innerHTML = oculto ? OJO_CERRADO : OJO_ABIERTO;
     });
 
-    // ---------- Recordarme (guarda solo el documento, nunca la contraseña) ----------
+    // ---------- Recordarme ----------
     const documentoInput = document.getElementById("documento");
     const recordarmeCheck = document.getElementById("recordarme");
-    try {
-        const ultimoDocumento = localStorage.getItem("bluss_ultimo_documento");
-        if (ultimoDocumento) {
-            documentoInput.value = ultimoDocumento;
-        }
-    } catch (e) {
-        // localStorage puede no estar disponible bajo file://.
-    }
 
     // ---------- Puente con Python (QWebChannel) ----------
     const mensajeError = document.getElementById("mensaje-error");
@@ -104,18 +96,8 @@
             return;
         }
 
-        try {
-            if (recordarmeCheck.checked) {
-                localStorage.setItem("bluss_ultimo_documento", documento);
-            } else {
-                localStorage.removeItem("bluss_ultimo_documento");
-            }
-        } catch (e) {
-            // localStorage puede no estar disponible bajo file://; no debe bloquear el login.
-        }
-
         establecerCargando(true);
-        bridge.iniciarSesion(documento, password);
+        bridge.iniciarSesion(documento, password, recordarmeCheck.checked);
     }
 
     botonLogin.addEventListener("click", intentarLogin);
@@ -130,5 +112,14 @@
         bridge = channel.objects.bridge;
         bridge.loginFallido.connect((msg) => mostrarError(msg));
         // loginExitoso lo maneja Python directamente (cierra esta ventana y abre la principal).
+
+        bridge.obtenerCredencialesGuardadas((json) => {
+            const datos = JSON.parse(json);
+            if (datos) {
+                documentoInput.value = datos.identificacion;
+                passwordInput.value = datos.password;
+                recordarmeCheck.checked = true;
+            }
+        });
     });
 })();
