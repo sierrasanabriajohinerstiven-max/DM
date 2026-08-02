@@ -27,6 +27,8 @@ def init_db():
     import models.asignacion  # noqa: F401
     import models.asignacion_detalle  # noqa: F401
     import models.deuda  # noqa: F401
+    import models.venta  # noqa: F401
+    import models.cierre  # noqa: F401
     import models.usuario  # noqa: F401
 
     Base.metadata.create_all(engine)

@@ -1,0 +1,41 @@
+import enum
+from datetime import datetime
+
+from sqlalchemy import Integer, Float, ForeignKey, DateTime, Enum
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from models.base import Base
+
+
+class TipoPago(enum.Enum):
+    CONTADO = "contado"
+    CREDITO = "credito"
+
+
+class Venta(Base):
+    """Un recibo: la venta de uno o mas productos de un vendedor a un cliente."""
+
+    __tablename__ = "ventas"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    empleado_id: Mapped[int] = mapped_column(ForeignKey("empleados.id"), nullable=False)
+    cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id"), nullable=False)
+    fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    tipo_pago: Mapped[TipoPago] = mapped_column(Enum(TipoPago), nullable=False)
+
+    empleado: Mapped["Empleado"] = relationship()
+    cliente: Mapped["Cliente"] = relationship()
+    detalles: Mapped[list["VentaDetalle"]] = relationship(back_populates="venta")
+
+
+class VentaDetalle(Base):
+    __tablename__ = "venta_detalle"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    venta_id: Mapped[int] = mapped_column(ForeignKey("ventas.id"), nullable=False)
+    producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), nullable=False)
+    cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
+    precio_unitario: Mapped[float] = mapped_column(Float, nullable=False)
+
+    venta: Mapped["Venta"] = relationship(back_populates="detalles")
+    producto: Mapped["Producto"] = relationship()

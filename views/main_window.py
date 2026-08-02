@@ -31,6 +31,7 @@ class MainWindow(QMainWindow):
         self.view = QWebEngineView()
         self.view.page().setWebChannel(self.channel)
         self.view.load(QUrl.fromLocalFile(str(WEB_DIR / "dashboard.html")))
+        self.bridge.set_view(self.view)
 
         contenedor = QWidget()
         layout = QVBoxLayout(contenedor)
