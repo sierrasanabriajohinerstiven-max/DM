@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, Signal, Slot, QUrl
@@ -9,6 +10,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout
 from controllers.auth_controller import AuthController
 from views.main_window import MainWindow
 from utils.tema_ventana import aplicar_barra_titulo_azul, forzar_repintado_webview
+from utils.credenciales_guardadas import guardar_credenciales, cargar_credenciales, borrar_credenciales
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "assets" / "web"
 ICONO_PATH = Path(__file__).resolve().parent.parent / "assets" / "icono.ico"
@@ -24,8 +26,13 @@ class AuthBridge(QObject):
         super().__init__()
         self.auth_controller = auth_controller
 
-    @Slot(str, str)
-    def iniciarSesion(self, identificacion: str, password: str):
+    @Slot(result=str)
+    def obtenerCredencialesGuardadas(self):
+        datos = cargar_credenciales()
+        return json.dumps(datos)
+
+    @Slot(str, str, bool)
+    def iniciarSesion(self, identificacion: str, password: str, recordar: bool):
         identificacion = identificacion.strip()
         if not identificacion or not password:
             self.loginFallido.emit("Ingresa tu documento y tu contraseña.")
@@ -35,6 +42,11 @@ class AuthBridge(QObject):
         if usuario is None:
             self.loginFallido.emit("Documento o contraseña incorrectos.")
             return
+
+        if recordar:
+            guardar_credenciales(identificacion, password)
+        else:
+            borrar_credenciales()
 
         self.loginExitoso.emit(usuario)
 

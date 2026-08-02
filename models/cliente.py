@@ -40,7 +40,11 @@ class Cliente(Base):
     # Ubicacion
     departamento: Mapped[str] = mapped_column(String(100), nullable=False)
     municipio: Mapped[str] = mapped_column(String(100), nullable=False)
+    centro_poblado: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    corregimiento: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    barrio: Mapped[str | None] = mapped_column(String(150), nullable=True)
     direccion: Mapped[str] = mapped_column(String(200), nullable=False)
+    referencia: Mapped[str | None] = mapped_column(String(200), nullable=True)
     zona_id: Mapped[int] = mapped_column(ForeignKey("zonas.id"), nullable=False)
 
     zona: Mapped["Zona"] = relationship(back_populates="clientes")

@@ -42,7 +42,11 @@ class ClienteController:
                 correo=datos.get("correo") or None,
                 departamento=datos["departamento"],
                 municipio=datos["municipio"],
+                centro_poblado=datos.get("centro_poblado") or None,
+                corregimiento=datos.get("corregimiento") or None,
+                barrio=datos.get("barrio") or None,
                 direccion=datos["direccion"],
+                referencia=datos.get("referencia") or None,
                 zona_id=zona.id,
             )
             session.add(cliente)
@@ -69,7 +73,11 @@ class ClienteController:
             cliente.correo = datos.get("correo") or None
             cliente.departamento = datos["departamento"]
             cliente.municipio = datos["municipio"]
+            cliente.centro_poblado = datos.get("centro_poblado") or None
+            cliente.corregimiento = datos.get("corregimiento") or None
+            cliente.barrio = datos.get("barrio") or None
             cliente.direccion = datos["direccion"]
+            cliente.referencia = datos.get("referencia") or None
             cliente.zona_id = zona.id
 
             session.commit()

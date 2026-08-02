@@ -21,6 +21,7 @@ def init_db():
     from models.base import Base
     import models.producto  # noqa: F401 (registra los modelos en Base.metadata)
     import models.zona  # noqa: F401
+    import models.ubicacion  # noqa: F401
     import models.cliente  # noqa: F401
     import models.empleado  # noqa: F401
     import models.asignacion  # noqa: F401

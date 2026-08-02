@@ -5,6 +5,7 @@ from PySide6.QtCore import QObject, Signal, Slot
 from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
+from controllers.ubicacion_controller import UbicacionController
 
 
 class AppBridge(QObject):
@@ -18,6 +19,7 @@ class AppBridge(QObject):
         self.dashboard_controller = DashboardController()
         self.producto_controller = ProductoController()
         self.cliente_controller = ClienteController()
+        self.ubicacion_controller = UbicacionController()
 
     @Slot()
     def solicitarCerrarSesion(self):
@@ -100,7 +102,11 @@ class AppBridge(QObject):
                     "correo": c.correo,
                     "departamento": c.departamento,
                     "municipio": c.municipio,
+                    "centro_poblado": c.centro_poblado,
+                    "corregimiento": c.corregimiento,
+                    "barrio": c.barrio,
                     "direccion": c.direccion,
+                    "referencia": c.referencia,
                     "zona": c.zona.nombre,
                 }
                 for c in clientes
@@ -118,3 +124,32 @@ class AppBridge(QObject):
     @Slot(int)
     def eliminarCliente(self, cliente_id):
         self.cliente_controller.eliminar(cliente_id)
+
+    @Slot(result=str)
+    def listarUbicaciones(self):
+        ubicaciones = self.ubicacion_controller.listar()
+        return json.dumps(
+            [
+                {
+                    "id": u.id,
+                    "departamento": u.departamento,
+                    "municipio": u.municipio,
+                    "centro_poblado": u.centro_poblado,
+                    "corregimiento": u.corregimiento,
+                    "barrio": u.barrio,
+                }
+                for u in ubicaciones
+            ]
+        )
+
+    @Slot(str)
+    def crearUbicacion(self, datos_json):
+        self.ubicacion_controller.crear(json.loads(datos_json))
+
+    @Slot(int, str)
+    def editarUbicacion(self, ubicacion_id, datos_json):
+        self.ubicacion_controller.editar(ubicacion_id, json.loads(datos_json))
+
+    @Slot(int)
+    def eliminarUbicacion(self, ubicacion_id):
+        self.ubicacion_controller.eliminar(ubicacion_id)

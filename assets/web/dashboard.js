@@ -6,13 +6,6 @@
     const STOCK_MINIMO_ALERTA = 15;
     const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
 
-    const DEPARTAMENTOS = [
-        "Amazonas", "Antioquia", "Arauca", "Atlántico", "Bogotá D.C.", "Bolívar", "Boyacá",
-        "Caldas", "Caquetá", "Casanare", "Cauca", "Cesar", "Chocó", "Córdoba", "Cundinamarca",
-        "Guainía", "Guaviare", "Huila", "La Guajira", "Magdalena", "Meta", "Nariño",
-        "Norte de Santander", "Putumayo", "Quindío", "Risaralda", "San Andrés y Providencia",
-        "Santander", "Sucre", "Tolima", "Valle del Cauca", "Vaupés", "Vichada",
-    ];
     const ETIQUETAS_TIPO_DOCUMENTO = { CC: "CC", CE: "CE", TI: "TI", PA: "Pasaporte", NIT: "NIT" };
 
     function formatoMoneda(valor) {
@@ -28,11 +21,12 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
         clientes: { titulo: "Clientes", subtitulo: "Administra tus clientes naturales y empresas" },
+        ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
         vendedores: { titulo: "Vendedores", subtitulo: "" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "" },
         deudas: { titulo: "Deudas y pagos", subtitulo: "" },
@@ -58,6 +52,7 @@
             document.getElementById(`seccion-${nombre}`).classList.add("activa");
             if (nombre === "inventario") cargarInventario();
             if (nombre === "clientes") cargarClientes();
+            if (nombre === "ubicaciones") cargarUbicaciones();
             if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
@@ -349,17 +344,172 @@
         }
     });
 
+    // ---------- Ubicaciones (catálogo compartido) ----------
+    let ubicacionesData = [];
+    let ubicacionEditandoId = null;
+
+    function opcionesOrdenadas(lista) {
+        return [...new Set(lista)].sort((a, b) => a.localeCompare(b, "es"));
+    }
+
+    function departamentosUnicos() {
+        return opcionesOrdenadas(ubicacionesData.map((u) => u.departamento));
+    }
+
+    function municipiosDe(departamento) {
+        return opcionesOrdenadas(
+            ubicacionesData.filter((u) => u.departamento === departamento).map((u) => u.municipio)
+        );
+    }
+
+    function llenarSelect(select, opciones, valorActual) {
+        const valores = valorActual && !opciones.includes(valorActual) ? [valorActual, ...opciones] : opciones;
+        select.innerHTML = valores.map((v) => `<option value="${v}">${v}</option>`).join("");
+        if (valorActual) select.value = valorActual;
+    }
+
+    function refrescarSelectoresUbicacionCliente(prefix, departamentoActual, municipioActual) {
+        const selectDepto = document.getElementById(`${prefix}-departamento`);
+        const selectMuni = document.getElementById(`${prefix}-municipio`);
+        const departamentos = departamentosUnicos();
+
+        llenarSelect(selectDepto, departamentos, departamentoActual || departamentos[0] || "");
+        llenarSelect(selectMuni, municipiosDe(selectDepto.value), municipioActual);
+
+        document
+            .getElementById(`${prefix}-sin-ubicaciones`)
+            .classList.toggle("visible", ubicacionesData.length === 0);
+    }
+
+    ["natural", "empresa"].forEach((prefix) => {
+        document.getElementById(`${prefix}-departamento`).addEventListener("change", (e) => {
+            llenarSelect(document.getElementById(`${prefix}-municipio`), municipiosDe(e.target.value), null);
+        });
+    });
+
+    function renderizarUbicaciones() {
+        const filtro = document.getElementById("input-buscar-ubicacion").value.trim().toLowerCase();
+        const ubicaciones = filtro
+            ? ubicacionesData.filter((u) =>
+                  [u.departamento, u.municipio, u.centro_poblado, u.corregimiento, u.barrio]
+                      .filter(Boolean)
+                      .some((v) => v.toLowerCase().includes(filtro))
+              )
+            : ubicacionesData;
+
+        const tbody = document.getElementById("tabla-ubicaciones-body");
+        const vacio = document.getElementById("vacio-ubicaciones");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-ubicaciones");
+        tbody.innerHTML = "";
+
+        if (ubicacionesData.length === 0) {
+            vacio.style.display = "block";
+            vacioBusqueda.style.display = "none";
+            return;
+        }
+        vacio.style.display = "none";
+
+        if (ubicaciones.length === 0) {
+            vacioBusqueda.style.display = "block";
+            return;
+        }
+        vacioBusqueda.style.display = "none";
+
+        ubicaciones.forEach((u) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${u.departamento}</td>
+                <td>${u.municipio}</td>
+                <td>${u.centro_poblado || "-"}</td>
+                <td>${u.corregimiento || "-"}</td>
+                <td>${u.barrio || "-"}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar" data-id="${u.id}" title="Editar">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
+                        </button>
+                        <button class="btn-icono-eliminar" data-id="${u.id}" title="Eliminar">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const ubicacion = ubicacionesData.find((u) => u.id === parseInt(btn.dataset.id, 10));
+                if (ubicacion) abrirModalUbicacion(ubicacion);
+            });
+        });
+
+        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.eliminarUbicacion(parseInt(btn.dataset.id, 10), () => cargarUbicaciones());
+            });
+        });
+    }
+
+    function cargarUbicaciones() {
+        bridge.listarUbicaciones((json) => {
+            ubicacionesData = JSON.parse(json);
+            renderizarUbicaciones();
+        });
+    }
+
+    document.getElementById("input-buscar-ubicacion").addEventListener("input", renderizarUbicaciones);
+
+    const overlayUbicacion = document.getElementById("overlay-ubicacion");
+
+    function abrirModalUbicacion(ubicacion) {
+        ubicacionEditandoId = ubicacion ? ubicacion.id : null;
+        document.getElementById("titulo-modal-ubicacion").textContent = ubicacion ? "Editar ubicación" : "Nueva ubicación";
+        document.getElementById("btn-guardar-ubicacion").textContent = ubicacion ? "Guardar cambios" : "Guardar";
+
+        document.getElementById("ubicacion-departamento").value = ubicacion ? ubicacion.departamento : "";
+        document.getElementById("ubicacion-municipio").value = ubicacion ? ubicacion.municipio : "";
+        document.getElementById("ubicacion-centro-poblado").value = ubicacion ? ubicacion.centro_poblado || "" : "";
+        document.getElementById("ubicacion-corregimiento").value = ubicacion ? ubicacion.corregimiento || "" : "";
+        document.getElementById("ubicacion-barrio").value = ubicacion ? ubicacion.barrio || "" : "";
+
+        overlayUbicacion.classList.add("abierto");
+    }
+    const cerrarModalUbicacion = () => overlayUbicacion.classList.remove("abierto");
+
+    document.getElementById("btn-nueva-ubicacion").addEventListener("click", () => abrirModalUbicacion(null));
+    document.getElementById("btn-cancelar-ubicacion").addEventListener("click", cerrarModalUbicacion);
+    overlayUbicacion.addEventListener("click", (e) => { if (e.target === overlayUbicacion) cerrarModalUbicacion(); });
+
+    document.getElementById("btn-guardar-ubicacion").addEventListener("click", () => {
+        const departamento = document.getElementById("ubicacion-departamento").value.trim();
+        const municipio = document.getElementById("ubicacion-municipio").value.trim();
+
+        if (!departamento || !municipio) return;
+
+        const datos = {
+            departamento,
+            municipio,
+            centro_poblado: document.getElementById("ubicacion-centro-poblado").value.trim(),
+            corregimiento: document.getElementById("ubicacion-corregimiento").value.trim(),
+            barrio: document.getElementById("ubicacion-barrio").value.trim(),
+        };
+
+        const alTerminar = () => {
+            cerrarModalUbicacion();
+            cargarUbicaciones();
+        };
+
+        if (ubicacionEditandoId !== null) {
+            bridge.editarUbicacion(ubicacionEditandoId, JSON.stringify(datos), alTerminar);
+        } else {
+            bridge.crearUbicacion(JSON.stringify(datos), alTerminar);
+        }
+    });
+
     // ---------- Clientes ----------
     let clientesData = [];
     let clienteEditandoId = null;
-
-    function poblarDepartamentos(selectId) {
-        document.getElementById(selectId).innerHTML = DEPARTAMENTOS.map(
-            (d) => `<option value="${d}">${d}</option>`
-        ).join("");
-    }
-    poblarDepartamentos("natural-departamento");
-    poblarDepartamentos("empresa-departamento");
 
     function renderizarClientes() {
         const filtro = document.getElementById("input-buscar-cliente").value.trim().toLowerCase();
@@ -460,10 +610,13 @@
         document.getElementById("natural-identificacion").value = cliente ? cliente.identificacion : "";
         document.getElementById("natural-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("natural-telefono-alterno").value = cliente ? cliente.telefono_alterno || "" : "";
-        document.getElementById("natural-departamento").value = cliente ? cliente.departamento : DEPARTAMENTOS[0];
-        document.getElementById("natural-municipio").value = cliente ? cliente.municipio : "";
+        refrescarSelectoresUbicacionCliente("natural", cliente ? cliente.departamento : "", cliente ? cliente.municipio : "");
+        document.getElementById("natural-centro-poblado").value = cliente ? cliente.centro_poblado || "" : "";
+        document.getElementById("natural-corregimiento").value = cliente ? cliente.corregimiento || "" : "";
+        document.getElementById("natural-barrio").value = cliente ? cliente.barrio || "" : "";
         document.getElementById("natural-zona").value = cliente ? cliente.zona : "";
         document.getElementById("natural-direccion").value = cliente ? cliente.direccion : "";
+        document.getElementById("natural-referencia").value = cliente ? cliente.referencia || "" : "";
 
         overlayNatural.classList.add("abierto");
     }
@@ -483,9 +636,13 @@
             telefono: document.getElementById("natural-telefono").value.trim(),
             telefono_alterno: document.getElementById("natural-telefono-alterno").value.trim(),
             departamento: document.getElementById("natural-departamento").value,
-            municipio: document.getElementById("natural-municipio").value.trim(),
+            municipio: document.getElementById("natural-municipio").value,
+            centro_poblado: document.getElementById("natural-centro-poblado").value.trim(),
+            corregimiento: document.getElementById("natural-corregimiento").value.trim(),
+            barrio: document.getElementById("natural-barrio").value.trim(),
             zona: document.getElementById("natural-zona").value.trim(),
             direccion: document.getElementById("natural-direccion").value.trim(),
+            referencia: document.getElementById("natural-referencia").value.trim(),
         };
 
         const alTerminar = () => {
@@ -515,10 +672,13 @@
         document.getElementById("empresa-representante").value = cliente ? cliente.representante || "" : "";
         document.getElementById("empresa-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("empresa-correo").value = cliente ? cliente.correo || "" : "";
-        document.getElementById("empresa-departamento").value = cliente ? cliente.departamento : DEPARTAMENTOS[0];
-        document.getElementById("empresa-municipio").value = cliente ? cliente.municipio : "";
+        refrescarSelectoresUbicacionCliente("empresa", cliente ? cliente.departamento : "", cliente ? cliente.municipio : "");
+        document.getElementById("empresa-centro-poblado").value = cliente ? cliente.centro_poblado || "" : "";
+        document.getElementById("empresa-corregimiento").value = cliente ? cliente.corregimiento || "" : "";
+        document.getElementById("empresa-barrio").value = cliente ? cliente.barrio || "" : "";
         document.getElementById("empresa-zona").value = cliente ? cliente.zona : "";
         document.getElementById("empresa-direccion").value = cliente ? cliente.direccion : "";
+        document.getElementById("empresa-referencia").value = cliente ? cliente.referencia || "" : "";
 
         overlayEmpresa.classList.add("abierto");
     }
@@ -540,9 +700,13 @@
             representante: document.getElementById("empresa-representante").value.trim(),
             correo: document.getElementById("empresa-correo").value.trim(),
             departamento: document.getElementById("empresa-departamento").value,
-            municipio: document.getElementById("empresa-municipio").value.trim(),
+            municipio: document.getElementById("empresa-municipio").value,
+            centro_poblado: document.getElementById("empresa-centro-poblado").value.trim(),
+            corregimiento: document.getElementById("empresa-corregimiento").value.trim(),
+            barrio: document.getElementById("empresa-barrio").value.trim(),
             zona: document.getElementById("empresa-zona").value.trim(),
             direccion: document.getElementById("empresa-direccion").value.trim(),
+            referencia: document.getElementById("empresa-referencia").value.trim(),
         };
 
         const alTerminar = () => {
@@ -580,5 +744,6 @@
             tituloBienvenida.textContent = `¡Bienvenido, ${rolCapitalizado}!`;
         });
         cargarDashboard();
+        cargarUbicaciones();
     });
 })();

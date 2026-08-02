@@ -961,6 +961,21 @@ table.tabla-inventario tr:last-child td {
     margin-top: 0;
 }
 
+.modal-nota {
+    margin: -4px 0 12px;
+    padding: 8px 10px;
+    background: #fef3c7;
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: #92400e;
+    line-height: 1.4;
+    display: none;
+}
+
+.modal-nota.visible {
+    display: block;
+}
+
 .campo-modal {
     margin-bottom: 12px;
 }
