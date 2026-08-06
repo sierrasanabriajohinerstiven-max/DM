@@ -5,6 +5,24 @@
 
     const STOCK_MINIMO_ALERTA = 15;
     const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
+    const ETIQUETAS_UNIDAD_SINGULAR = { l: "Litro", gal: "Galón" };
+    const ETIQUETAS_RECIPIENTE = {
+        pimpina: "Pimpina",
+        tarro: "Tarro",
+        bolsa: "Bolsa",
+        unidad: "Unidad",
+    };
+
+    // Misma regla que Producto.descripcion en Python: recipiente y, si se cargó, el peso.
+    function descripcionProducto(recipiente, cantidad, unidad) {
+        const base = ETIQUETAS_RECIPIENTE[recipiente] || "Unidad";
+        if (!cantidad) return base;
+        const medida =
+            cantidad === 1 && ETIQUETAS_UNIDAD_SINGULAR[unidad]
+                ? ETIQUETAS_UNIDAD_SINGULAR[unidad]
+                : `${cantidad} ${ETIQUETAS_UNIDAD[unidad] || unidad}`;
+        return `${base} (${medida})`;
+    }
 
     const ETIQUETAS_TIPO_DOCUMENTO = { CC: "CC", CE: "CE", TI: "TI", PA: "Pasaporte", NIT: "NIT" };
 
@@ -235,7 +253,11 @@
     function renderizarInventario() {
         const filtro = document.getElementById("input-buscar-producto").value.trim().toLowerCase();
         const productos = filtro
-            ? productosInventario.filter((p) => p.nombre.toLowerCase().includes(filtro))
+            ? productosInventario.filter(
+                  (p) =>
+                      p.nombre.toLowerCase().includes(filtro) ||
+                      (p.codigo || "").toLowerCase().includes(filtro)
+              )
             : productosInventario;
 
         const tbody = document.getElementById("tabla-inventario-body");
@@ -260,10 +282,11 @@
             const bajo = p.stock < STOCK_MINIMO_ALERTA;
             const tr = document.createElement("tr");
             tr.innerHTML = `
+                <td>${p.codigo || ""}</td>
                 <td>${p.nombre}</td>
                 <td>${formatoMoneda(p.precio)}</td>
                 <td class="${bajo ? "badge-stock-bajo" : ""}">${p.stock}</td>
-                <td>${p.cantidad_medida} ${ETIQUETAS_UNIDAD[p.unidad_medida] || p.unidad_medida}</td>
+                <td>${p.descripcion || ""}</td>
                 <td>
                     <div class="acciones-fila-tabla">
                         <button class="btn-icono-editar" data-id="${p.id}" title="Editar">
@@ -314,14 +337,45 @@
         document.getElementById("label-stock-producto").textContent = producto ? "Stock" : "Stock inicial";
         document.getElementById("btn-guardar-producto").textContent = producto ? "Guardar cambios" : "Guardar";
 
+        document.getElementById("input-codigo-producto").value = producto ? producto.codigo : "";
         document.getElementById("input-nombre-producto").value = producto ? producto.nombre : "";
         document.getElementById("input-precio-producto").value = producto ? producto.precio : "";
         document.getElementById("input-stock-producto").value = producto ? producto.stock : "";
-        document.getElementById("input-cantidad-producto").value = producto ? producto.cantidad_medida : "";
+        document.getElementById("input-recipiente-producto").value = producto ? producto.recipiente : "unidad";
+        // El peso es opcional: 0 significa que no se cargó, así que el campo va vacío.
+        document.getElementById("input-cantidad-producto").value =
+            producto && producto.cantidad_medida ? producto.cantidad_medida : "";
         document.getElementById("input-unidad-producto").value = producto ? producto.unidad_medida : "g";
 
+        ocultarErrorProducto();
+        actualizarVistaPreviaDescripcion();
         overlay.classList.add("abierto");
     };
+
+    function actualizarVistaPreviaDescripcion() {
+        const recipiente = document.getElementById("input-recipiente-producto").value;
+        const cantidad = parseFloat(document.getElementById("input-cantidad-producto").value) || 0;
+        const unidad = document.getElementById("input-unidad-producto").value;
+        document.getElementById("vista-previa-descripcion").textContent = descripcionProducto(
+            recipiente,
+            cantidad,
+            unidad
+        );
+    }
+
+    function mostrarErrorProducto(mensaje) {
+        const p = document.getElementById("error-producto");
+        p.textContent = mensaje;
+        p.style.display = "block";
+    }
+
+    function ocultarErrorProducto() {
+        document.getElementById("error-producto").style.display = "none";
+    }
+
+    ["input-recipiente-producto", "input-cantidad-producto", "input-unidad-producto"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", actualizarVistaPreviaDescripcion);
+    });
     const cerrarModal = () => overlay.classList.remove("abierto");
 
     document.getElementById("btn-nuevo-producto").addEventListener("click", () => abrirModal(null));
@@ -329,24 +383,31 @@
     overlay.addEventListener("click", (e) => { if (e.target === overlay) cerrarModal(); });
 
     document.getElementById("btn-guardar-producto").addEventListener("click", () => {
+        const codigo = document.getElementById("input-codigo-producto").value.trim();
         const nombre = document.getElementById("input-nombre-producto").value.trim();
         const precio = parseFloat(document.getElementById("input-precio-producto").value) || 0;
         const stock = parseInt(document.getElementById("input-stock-producto").value, 10) || 0;
+        const recipiente = document.getElementById("input-recipiente-producto").value;
         const cantidad = parseFloat(document.getElementById("input-cantidad-producto").value) || 0;
         const unidad = document.getElementById("input-unidad-producto").value;
 
-        if (!nombre) return;
+        if (!codigo) return mostrarErrorProducto("El código del producto es obligatorio.");
+        if (!nombre) return mostrarErrorProducto("El nombre del producto es obligatorio.");
 
-        const alTerminar = () => {
+        const alTerminar = (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) return mostrarErrorProducto(res.error);
             cerrarModal();
             cargarInventario();
             cargarNotificaciones();
         };
 
         if (productoEditandoId !== null) {
-            bridge.editarProducto(productoEditandoId, nombre, precio, stock, cantidad, unidad, alTerminar);
+            bridge.editarProducto(
+                productoEditandoId, codigo, nombre, precio, stock, recipiente, cantidad, unidad, alTerminar
+            );
         } else {
-            bridge.crearProducto(nombre, precio, stock, cantidad, unidad, alTerminar);
+            bridge.crearProducto(codigo, nombre, precio, stock, recipiente, cantidad, unidad, alTerminar);
         }
     });
 
@@ -1728,8 +1789,256 @@
                     return;
                 }
                 document.getElementById("overlay-venta").classList.remove("abierto");
+                mostrarModalFactura(resultado.venta_id, resultado.consecutivo);
             }
         );
+    });
+
+    // ---------- Factura de venta ----------
+    // La hoja carta tiene sitio para 20 filas. Hasta 24 productos se comprimen las
+    // filas para no mandar 3 items solos a una segunda hoja; de ahi en adelante se pagina.
+    const FACTURA_FILAS_POR_HOJA = 20;
+    const FACTURA_MAX_COMPRIMIDO = 24;
+    const FACTURA_ALTO_TABLA_CM = 9.2; // 20 filas x 0.46cm
+
+    function esc(valor) {
+        return String(valor === null || valor === undefined ? "" : valor)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    // Sin simbolo: en la tabla los valores van pelados y el $ solo va en el total.
+    function moneda(valor) {
+        return Math.round(Number(valor) || 0).toLocaleString("es-CO");
+    }
+
+    function repartirEnHojas(items) {
+        if (items.length <= FACTURA_MAX_COMPRIMIDO) return [items];
+        const hojas = [];
+        for (let i = 0; i < items.length; i += FACTURA_FILAS_POR_HOJA) {
+            hojas.push(items.slice(i, i + FACTURA_FILAS_POR_HOJA));
+        }
+        return hojas;
+    }
+
+    function filasFactura(items, filasVisibles) {
+        let html = "";
+        for (let i = 0; i < filasVisibles; i++) {
+            const it = items[i];
+            html += it
+                ? `<tr>
+                       <td>${esc(it.codigo)}</td>
+                       <td class="nombre">${esc(it.nombre)}</td>
+                       <td class="desc">${esc(it.descripcion)}</td>
+                       <td>${esc(it.cantidad)}</td>
+                       <td>${moneda(it.precio_unitario)}</td>
+                       <td>${moneda(it.total)}</td>
+                   </tr>`
+                : `<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+        }
+        return html;
+    }
+
+    function hojaFactura(datos, itemsHoja, indice, totalHojas) {
+        const esUltima = indice === totalHojas - 1;
+        const empresa = datos.empresa;
+
+        // Con una sola hoja siempre se dibujan 20 filas (aunque sobren vacias), salvo
+        // que haya 21-24 productos: ahi se aprieta el alto para que quepan todos.
+        const filasVisibles =
+            totalHojas === 1 && itemsHoja.length > FACTURA_FILAS_POR_HOJA
+                ? itemsHoja.length
+                : FACTURA_FILAS_POR_HOJA;
+        const altoFila = (FACTURA_ALTO_TABLA_CM / filasVisibles).toFixed(3);
+
+        const pie = esUltima
+            ? `<div class="factura-letras">
+                   <div class="primera">
+                       <label>TOTAL EN LETRAS:</label>
+                       <span class="factura-campo">${esc(datos.total_letras)}</span>
+                   </div>
+                   <div class="segunda"></div>
+               </div>
+               <div class="factura-firma">
+                   <div class="espacio"></div>
+                   <div class="linea"></div>
+                   <div class="rotulo">FIRMA DEL CLIENTE</div>
+               </div>
+               <div class="factura-legal">
+                   ${empresa.legal.map((t) => `<div>${esc(t)}</div>`).join("")}
+               </div>`
+            : `<div class="factura-paginacion">Continúa en la hoja siguiente</div>`;
+
+        // Sin productos la plantilla queda en blanco: ni siquiera se imprime un $0.
+        const montoTotal = datos.items.length
+            ? `<span class="simbolo">$</span>${moneda(datos.total)}`
+            : "";
+        const totalOTexto = esUltima
+            ? `<td class="rotulo-total">TOTAL GENERAL</td>
+               <td class="valor-total">${montoTotal}</td>`
+            : `<td class="rotulo-total"></td><td class="valor-total"></td>`;
+
+        return `
+        <div class="factura-hoja" style="--factura-alto-fila: ${altoFila}cm">
+            <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+            </svg>
+            <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+            </svg>
+
+            <div class="factura-contenido">
+                <div class="factura-enc">
+                    <div><img class="factura-logo" src="../logo.png" alt="Bluss" /></div>
+
+                    <div class="factura-datos">
+                        <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
+                        <div class="factura-lema">${esc(empresa.lema)}</div>
+                        <div class="factura-contacto">
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <div>${esc(empresa.ciudad)}<br />${esc(empresa.direccion)}</div>
+                        </div>
+                        <div class="factura-contacto">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <div>${empresa.telefonos.map(esc).join("<br />")}</div>
+                        </div>
+                        <div class="factura-nit">NIT: <span class="factura-campo">${esc(empresa.nit)}</span></div>
+                    </div>
+
+                    <div>
+                        <div class="factura-caja-numero">
+                            <div class="rotulo">FACTURA DE VENTA No.</div>
+                            <div class="numero">${esc(datos.consecutivo)}</div>
+                        </div>
+                        <div class="factura-fecha">
+                            <div class="rotulo">FECHA DE EMISIÓN:</div>
+                            <div class="factura-fecha-campos">
+                                <span class="factura-campo">${esc(datos.fecha.dia)}</span>/
+                                <span class="factura-campo">${esc(datos.fecha.mes)}</span>/
+                                <span class="factura-campo anio">${esc(datos.fecha.anio)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="factura-separador" />
+                <hr class="factura-separador" />
+
+                <div class="factura-cliente">
+                    <div class="factura-fila">
+                        <label>Nombre y Apellido:</label>
+                        <span class="factura-campo">${esc(datos.cliente.nombre)}</span>
+                        <label>Documento de Identidad:</label>
+                        <span class="factura-campo corto">${esc(datos.cliente.documento)}</span>
+                    </div>
+                    <div class="factura-fila">
+                        <label>Número de Teléfono:</label>
+                        <span class="factura-campo">${esc(datos.cliente.telefono)}</span>
+                        <label>Ciudad:</label>
+                        <span class="factura-campo">${esc(datos.cliente.ciudad)}</span>
+                        <label>Barrio:</label>
+                        <span class="factura-campo">${esc(datos.cliente.barrio)}</span>
+                    </div>
+                    <div class="factura-fila">
+                        <label>Dirección:</label>
+                        <span class="factura-campo">${esc(datos.cliente.direccion)}</span>
+                    </div>
+                </div>
+
+                <div class="factura-caja-vendedor">
+                    <div>
+                        <label>VENDEDOR / COROCITO:</label>
+                        <span class="factura-campo">${esc(datos.vendedor)}</span>
+                    </div>
+                    <div>
+                        <label>FORMA DE PAGO:</label>
+                        <span class="factura-campo">${esc(datos.forma_pago)}</span>
+                    </div>
+                </div>
+
+                <table class="factura-productos">
+                    <colgroup>
+                        <col style="width: 13%" /><col style="width: 27%" /><col style="width: 15%" />
+                        <col style="width: 10%" /><col style="width: 18%" /><col style="width: 17%" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Código del<br />producto</th><th>Nombre del producto</th><th>Descripción</th>
+                            <th>Cantidad</th><th>Valor unitario</th><th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filasFactura(itemsHoja, filasVisibles)}
+                        <tr><td colspan="4" class="sin-borde"></td>${totalOTexto}</tr>
+                    </tbody>
+                </table>
+
+                ${pie}
+                ${totalHojas > 1 ? `<div class="factura-paginacion">Página ${indice + 1} de ${totalHojas}</div>` : ""}
+            </div>
+        </div>`;
+    }
+
+    function prepararFactura(datos) {
+        const hojas = repartirEnHojas(datos.items);
+        document.getElementById("area-imprimible-factura").innerHTML = hojas
+            .map((items, i) => hojaFactura(datos, items, i, hojas.length))
+            .join("");
+        activarAreaImprimible("area-imprimible-factura");
+    }
+
+    function conFactura(ventaId, alListo) {
+        bridge.obtenerDatosFactura(ventaId, (json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) return;
+            prepararFactura(datos);
+            alListo(datos);
+        });
+    }
+
+    function imprimirFactura(ventaId) {
+        conFactura(ventaId, () => bridge.imprimirFactura());
+    }
+
+    function exportarFacturaPdf(ventaId) {
+        conFactura(ventaId, (datos) => {
+            const cliente = (datos.cliente.nombre || "cliente").trim().replace(/\s+/g, "_");
+            bridge.exportarFacturaPdf(`Factura_${datos.consecutivo}_${cliente}`);
+        });
+    }
+
+    // Al guardar una venta se ofrece la factura: es el unico momento en que se
+    // puede imprimir, porque la app no guarda una lista de facturas emitidas.
+    let facturaVentaActual = null;
+
+    function mostrarModalFactura(ventaId, consecutivo) {
+        facturaVentaActual = ventaId;
+        document.getElementById("factura-consecutivo").textContent =
+            String(consecutivo).padStart(4, "0");
+        document.getElementById("overlay-factura").classList.add("abierto");
+    }
+
+    function cerrarModalFactura() {
+        document.getElementById("overlay-factura").classList.remove("abierto");
+        facturaVentaActual = null;
+    }
+
+    document.getElementById("btn-cerrar-factura").addEventListener("click", cerrarModalFactura);
+
+    document.getElementById("overlay-factura").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-factura") cerrarModalFactura();
+    });
+
+    document.getElementById("btn-imprimir-factura").addEventListener("click", () => {
+        if (facturaVentaActual !== null) imprimirFactura(facturaVentaActual);
+    });
+
+    document.getElementById("btn-exportar-factura-pdf").addEventListener("click", () => {
+        if (facturaVentaActual !== null) exportarFacturaPdf(facturaVentaActual);
     });
 
     // ---------- Cierre de Ruta ----------

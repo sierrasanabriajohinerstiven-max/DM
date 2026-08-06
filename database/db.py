@@ -33,6 +33,7 @@ def init_db():
     import models.historial  # noqa: F401
     import models.entrega_dinero  # noqa: F401
     import models.asignacion_movimiento  # noqa: F401
+    import models.consecutivo  # noqa: F401
 
     Base.metadata.create_all(engine)
     _migrar_columnas_nuevas()
@@ -71,6 +72,35 @@ def _migrar_columnas_nuevas():
                 """
             )
             conn.commit()
+
+        # Numero de factura. Va con UNIQUE por indice porque SQLite no permite
+        # agregar una restriccion UNIQUE con ALTER TABLE.
+        if "consecutivo" not in columnas_ventas:
+            conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN consecutivo INTEGER NOT NULL DEFAULT 0")
+            # Las ventas que ya existian toman su id, para no dejar varias en 0.
+            conn.exec_driver_sql("UPDATE ventas SET consecutivo = id WHERE consecutivo = 0")
+            conn.commit()
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_ventas_consecutivo ON ventas (consecutivo)"
+        )
+
+        columnas_productos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(productos)")}
+        if "recipiente" not in columnas_productos:
+            conn.exec_driver_sql(
+                "ALTER TABLE productos ADD COLUMN recipiente VARCHAR(7) NOT NULL DEFAULT 'UNIDAD'"
+            )
+            conn.commit()
+
+        if "codigo" not in columnas_productos:
+            conn.exec_driver_sql("ALTER TABLE productos ADD COLUMN codigo VARCHAR(30) NOT NULL DEFAULT ''")
+            # Los productos que ya existian no traen codigo: se les asigna 1001, 1002...
+            # a partir del id para que la factura nunca salga con esa columna vacia.
+            conn.exec_driver_sql("UPDATE productos SET codigo = 1000 + id WHERE codigo = ''")
+            conn.commit()
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_productos_codigo ON productos (codigo)"
+        )
+        conn.commit()
 
 
 def _migrar_asignaciones_sin_unique():
