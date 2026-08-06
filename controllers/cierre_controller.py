@@ -82,7 +82,11 @@ class CierreController:
 
             deudas_valor_total = sum(v["valor"] for v in deudas_por_cliente.values())
             total_entregado = sum(e.monto for e in asignacion.entregas)
-            diferencia = round(entregada_valor - (total_entregado + devuelta_valor + deudas_valor_total), 2)
+
+            # La mercancia se entrega a credito: lo fiado a clientes NO baja el saldo
+            # del vendedor, fiar fue decision suya. Solo explica por que aun no ha pagado.
+            saldo_vendedor = round(entregada_valor - (total_entregado + devuelta_valor), 2)
+            diferencia = round(saldo_vendedor - deudas_valor_total, 2)
 
             return {
                 "existe_asignacion": True,
@@ -103,6 +107,10 @@ class CierreController:
                 },
                 "validacion": {
                     "total_entregado": total_entregado,
+                    "saldo_vendedor": saldo_vendedor,
+                    "fiado_pendiente": deudas_valor_total,
+                    # Plata que el vendedor ya debio haber entregado: lo que debe
+                    # descontando lo que todavia le deben sus clientes.
                     "diferencia": diferencia,
                     "hay_perdida": diferencia > 1,
                 },
@@ -155,7 +163,10 @@ class CierreController:
                 .all()
             )
             deuda_valor_total = sum(d.cantidad * d.precio_unitario for d in deudas)
-            diferencia = round(entregada_valor - (total_entregado + devuelta_valor + deuda_valor_total), 2)
+            # Mismo criterio que en obtener_resumen: lo fiado a clientes no exonera
+            # al vendedor, solo explica la parte del saldo que todavia no puede pagar.
+            saldo_vendedor = round(entregada_valor - (total_entregado + devuelta_valor), 2)
+            diferencia = round(saldo_vendedor - deuda_valor_total, 2)
 
             if diferencia > 1 and not observaciones:
                 return {
