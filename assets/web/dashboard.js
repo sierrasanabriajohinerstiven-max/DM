@@ -1870,7 +1870,7 @@
 
             <div class="factura-contenido">
                 <div class="factura-enc">
-                    <div><img class="factura-logo" src="../logo.png" alt="Bluss" /></div>
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
 
                     <div class="factura-datos">
                         <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
