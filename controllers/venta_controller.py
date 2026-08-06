@@ -1,7 +1,9 @@
 from datetime import date, datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
+from config import EMPRESA
 from database.db import SessionLocal
 from models.asignacion import Asignacion, EstadoAsignacion
 from models.asignacion_detalle import AsignacionDetalle
@@ -10,7 +12,11 @@ from models.empleado import Empleado
 from models.venta import Venta, VentaDetalle, TipoPago
 from models.deuda import Deuda, EstadoDeuda
 from models.historial import TipoAccionHistorial
+from models.consecutivo import Consecutivo, NOMBRE_FACTURA
 from controllers.historial_controller import HistorialController
+from utils.numero_a_letras import pesos_en_letras
+
+ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
 
 
 def _periodo_actual() -> date:
@@ -34,6 +40,20 @@ class VentaController:
     def __init__(self):
         self.historial = HistorialController()
 
+    def _siguiente_consecutivo(self, session) -> int:
+        """Numero de la proxima factura. Solo sube: si se borra una venta, su
+        numero no se reparte otra vez, porque esa factura ya la tiene el cliente."""
+        contador = session.get(Consecutivo, NOMBRE_FACTURA)
+        if contador is None:
+            # Base que ya traia ventas: el contador arranca en la factura mas alta.
+            maximo = session.query(func.max(Venta.consecutivo)).scalar() or 0
+            contador = Consecutivo(nombre=NOMBRE_FACTURA, valor=maximo)
+            session.add(contador)
+            session.flush()
+
+        contador.valor += 1
+        return contador.valor
+
     def productos_disponibles(self, empleado_id: int) -> list[dict]:
         """Mercancia que el vendedor todavia tiene en mano (asignada - vendida) en el periodo actual."""
         with SessionLocal() as session:
@@ -52,7 +72,9 @@ class VentaController:
                     resultado.append(
                         {
                             "producto_id": d.producto_id,
+                            "codigo": d.producto.codigo,
                             "nombre": d.producto.nombre,
+                            "descripcion": d.producto.descripcion,
                             "precio": d.producto.precio,
                             "disponible": disponible,
                         }
@@ -114,7 +136,10 @@ class VentaController:
                         "error": f"No hay suficiente mercancía de {nombre} en poder del vendedor. Disponible: {disponible}.",
                     }
 
+            siguiente = self._siguiente_consecutivo(session)
+
             venta = Venta(
+                consecutivo=siguiente,
                 empleado_id=empleado_id,
                 cliente_id=cliente_id,
                 fecha=datetime.now(),
@@ -164,6 +189,11 @@ class VentaController:
 
             session.commit()
 
+            # Se leen antes de cerrar la sesion: el front los necesita para
+            # imprimir la factura de la venta recien guardada.
+            venta_id = venta.id
+            consecutivo = venta.consecutivo
+
         if pendiente <= 0.01:
             detalle_pago = "pagó todo"
         elif recibido <= 0.01:
@@ -175,7 +205,63 @@ class VentaController:
             f"{nombre_empleado} le vendió a {nombre_cliente} ({_formato_moneda(total_venta)}) — {detalle_pago}",
             f"{nombre_empleado}, {nombre_cliente}",
         )
-        return {"ok": True}
+        return {"ok": True, "venta_id": venta_id, "consecutivo": consecutivo}
+
+    def datos_factura(self, venta_id: int) -> dict:
+        """Todo lo que la plantilla necesita imprimir. Los campos sin dato van vacios."""
+        with SessionLocal() as session:
+            venta = (
+                session.query(Venta)
+                .options(
+                    joinedload(Venta.detalles).joinedload(VentaDetalle.producto),
+                    joinedload(Venta.cliente),
+                    joinedload(Venta.empleado),
+                )
+                .filter(Venta.id == venta_id)
+                .first()
+            )
+            if venta is None:
+                return {"ok": False, "error": "No se encontró la venta."}
+
+            cliente = venta.cliente
+            ciudad = f"{cliente.municipio} ({cliente.departamento})" if cliente.municipio else ""
+
+            items = [
+                {
+                    "codigo": d.producto.codigo,
+                    "nombre": d.producto.nombre,
+                    "descripcion": d.producto.descripcion,
+                    "cantidad": d.cantidad,
+                    "precio_unitario": d.precio_unitario,
+                    "total": d.cantidad * d.precio_unitario,
+                }
+                for d in venta.detalles
+            ]
+            total = sum(i["total"] for i in items)
+
+            return {
+                "ok": True,
+                "empresa": EMPRESA,
+                "consecutivo": f"{venta.consecutivo:04d}",
+                "fecha": {
+                    "dia": f"{venta.fecha.day:02d}",
+                    "mes": f"{venta.fecha.month:02d}",
+                    "anio": str(venta.fecha.year),
+                },
+                "cliente": {
+                    "nombre": cliente.nombre,
+                    "documento": cliente.identificacion,
+                    "telefono": cliente.telefono or "",
+                    "ciudad": ciudad,
+                    "barrio": cliente.barrio or "",
+                    "direccion": cliente.direccion or "",
+                },
+                "vendedor": venta.empleado.nombre,
+                "forma_pago": ETIQUETAS_PAGO[venta.tipo_pago],
+                "items": items,
+                "total": total,
+                "total_letras": pesos_en_letras(total),
+            }
 
     def resumen_por_empleado(self, empleado_id: int) -> dict:
         inicio, fin = _rango_periodo()

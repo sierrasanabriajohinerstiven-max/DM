@@ -18,6 +18,9 @@ class Venta(Base):
     __tablename__ = "ventas"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Numero impreso en la factura. Propio y correlativo: nunca se reutiliza
+    # aunque se borre una venta, porque la factura ya fue entregada al cliente.
+    consecutivo: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, default=0)
     empleado_id: Mapped[int] = mapped_column(ForeignKey("empleados.id"), nullable=False)
     cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id"), nullable=False)
     fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
