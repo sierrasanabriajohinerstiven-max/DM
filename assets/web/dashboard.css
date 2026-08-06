@@ -1897,6 +1897,170 @@ table.tabla-inventario tr:last-child td {
     }
 }
 
+/* ---------- Cartera ---------- */
+
+.pestanas {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--borde);
+    margin-bottom: 18px;
+}
+
+.pestana {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--texto-secundario);
+    cursor: pointer;
+    margin-bottom: -1px;
+}
+
+.pestana:hover {
+    color: var(--texto-principal);
+}
+
+.pestana.activa {
+    color: var(--azul-medio);
+    border-bottom-color: var(--azul-medio);
+}
+
+.panel-pestana {
+    display: none;
+}
+
+.panel-pestana.activo {
+    display: block;
+}
+
+.fila-stats-cartera {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+/* Dentro del modal hay menos ancho: se aprietan para que las cuatro quepan en una fila. */
+.modal .fila-stats-cartera {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.modal .stat-cartera {
+    padding: 10px 12px;
+}
+
+.modal .stat-cartera .stat-valor {
+    font-size: 17px;
+}
+
+.stat-cartera {
+    padding: 14px 16px;
+}
+
+.stat-cartera.destacada {
+    border: 1px solid var(--azul-medio);
+}
+
+.stat-cartera.destacada .stat-valor {
+    color: var(--azul-medio);
+}
+
+.filtros-ventas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.filtros-ventas .campo-modal {
+    margin-bottom: 0;
+    min-width: 150px;
+}
+
+/* Saldo en la tabla: rojo si debe, verde si esta en cero.
+   Lleva el selector de tabla porque .tabla-inventario td fija su propio color. */
+.saldo-pendiente,
+.tabla-inventario td.saldo-pendiente {
+    font-weight: 700;
+    color: var(--rojo);
+}
+
+.saldo-cero,
+.tabla-inventario td.saldo-cero {
+    font-weight: 600;
+    color: var(--verde);
+}
+
+/* Cada ciclo dentro del estado de cuenta */
+.ciclo-cartera {
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+}
+
+.ciclo-cartera-encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.ciclo-cartera-titulo {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
+
+.ciclo-cartera-cifras {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--texto-secundario);
+    margin-bottom: 10px;
+}
+
+.ciclo-cartera-cifras strong {
+    color: var(--texto-principal);
+}
+
+.ciclo-cartera-lista {
+    font-size: 12.5px;
+    color: var(--texto-secundario);
+    line-height: 1.7;
+}
+
+.ciclo-cartera-lista .abono {
+    color: var(--verde);
+    font-weight: 600;
+}
+
+.etiqueta-estado {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+}
+
+.etiqueta-estado.abierta {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.etiqueta-estado.cerrada {
+    background: var(--bg-card-hover);
+    color: var(--texto-secundario);
+}
+
 /* ---------- Factura de venta ----------
    Medidas en cm porque esto se imprime: la hoja es carta exacta (21.59 x 27.94).
    Vive dentro de .area-imprimible, asi que en pantalla esta oculta.            */
