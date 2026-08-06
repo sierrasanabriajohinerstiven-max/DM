@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, ForeignKey
+from sqlalchemy import Integer, ForeignKey, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -17,6 +17,7 @@ class AsignacionDetalle(Base):
     cantidad_nueva: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cantidad_vendida: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cantidad_sobrante: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sobrante_resuelto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     asignacion: Mapped["Asignacion"] = relationship(back_populates="detalles")
     producto: Mapped["Producto"] = relationship()

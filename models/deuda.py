@@ -20,6 +20,7 @@ class Deuda(Base):
     empleado_id: Mapped[int] = mapped_column(ForeignKey("empleados.id"), nullable=False)
     producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), nullable=False)
     asignacion_detalle_id: Mapped[int] = mapped_column(ForeignKey("asignacion_detalle.id"), nullable=False)
+    venta_id: Mapped[int | None] = mapped_column(ForeignKey("ventas.id"), nullable=True)
 
     cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
     precio_unitario: Mapped[float] = mapped_column(Float, nullable=False)
@@ -31,3 +32,4 @@ class Deuda(Base):
     empleado: Mapped["Empleado"] = relationship(back_populates="deudas")
     producto: Mapped["Producto"] = relationship()
     asignacion_detalle: Mapped["AsignacionDetalle"] = relationship(back_populates="deudas")
+    venta: Mapped["Venta"] = relationship()

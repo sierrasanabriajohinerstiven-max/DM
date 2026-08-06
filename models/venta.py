@@ -13,7 +13,7 @@ class TipoPago(enum.Enum):
 
 
 class Venta(Base):
-    """Un recibo: la venta de uno o mas productos de un vendedor a un cliente."""
+    """La venta de uno o mas productos de un vendedor a un cliente."""
 
     __tablename__ = "ventas"
 
@@ -22,6 +22,8 @@ class Venta(Base):
     cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id"), nullable=False)
     fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     tipo_pago: Mapped[TipoPago] = mapped_column(Enum(TipoPago), nullable=False)
+    monto_efectivo: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    monto_electronico: Mapped[float] = mapped_column(Float, nullable=False, default=0)
 
     empleado: Mapped["Empleado"] = relationship()
     cliente: Mapped["Cliente"] = relationship()

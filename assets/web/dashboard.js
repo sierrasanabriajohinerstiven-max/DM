@@ -21,7 +21,7 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "cierre", "calendario"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "deudas", "cierre", "calendario", "historial"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
@@ -29,9 +29,10 @@
         ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
         vendedores: { titulo: "Vendedores", subtitulo: "Administra tu equipo de distribuidores" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "Entrega productos del inventario a tus vendedores" },
-        deudas: { titulo: "Deudas y pagos", subtitulo: "" },
+        deudas: { titulo: "Deudas y pagos", subtitulo: "Clientes con deudas pendientes" },
         cierre: { titulo: "Cierre de Ruta", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
+        historial: { titulo: "Historial de acciones", subtitulo: "Todos los movimientos registrados en el sistema" },
         backups: { titulo: "Copias de seguridad", subtitulo: "" },
     };
 
@@ -53,8 +54,10 @@
             if (nombre === "ubicaciones") cargarUbicaciones();
             if (nombre === "vendedores") cargarVendedores();
             if (nombre === "asignacion") cargarTarjetasVendedores();
+            if (nombre === "deudas") cargarDeudores();
             if (nombre === "cierre") cargarTarjetasCierre();
             if (nombre === "calendario") cargarCalendario();
+            if (nombre === "historial") cargarHistorial();
             if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
@@ -1058,14 +1061,20 @@
                             : `<div>Sin mercancía asignada todavía.</div>`
                     }
                 </div>
-                <button class="boton-primario boton-asignar-mercancia" data-id="${e.id}">
-                    ${tieneAsignacion ? "Detalles de mercancía" : "Asignar mercancía"}
-                </button>
+                ${
+                    tieneAsignacion
+                        ? `
+                <div class="tarjeta-vendedor-acciones">
+                    <button class="boton-secundario boton-ver-detalle-mercancia" data-id="${e.id}">Ver detalles</button>
+                    <button class="boton-primario boton-asignar-mercancia" data-id="${e.id}">Agregar mercancía</button>
+                </div>
+                `
+                        : `<button class="boton-primario boton-asignar-mercancia" data-id="${e.id}">Asignar mercancía</button>`
+                }
             `;
-            tarjeta.querySelector(".boton-asignar-mercancia").addEventListener("click", () => {
-                if (tieneAsignacion) abrirDetalleAsignacion(e);
-                else abrirTrabajoAsignacion(e);
-            });
+            tarjeta.querySelector(".boton-asignar-mercancia").addEventListener("click", () => iniciarAsignacion(e));
+            const botonDetalle = tarjeta.querySelector(".boton-ver-detalle-mercancia");
+            if (botonDetalle) botonDetalle.addEventListener("click", () => abrirDetalleAsignacion(e));
             grid.appendChild(tarjeta);
         });
     }
@@ -1074,17 +1083,98 @@
     document.getElementById("btn-volver-asignacion").addEventListener("click", cargarTarjetasVendedores);
     document.getElementById("btn-volver-detalle-asignacion").addEventListener("click", cargarTarjetasVendedores);
 
+    // ----- Sobrantes pendientes de una ronda anterior ya cerrada -----
+    let sobrantesEmpleadoActual = null;
+    let sobrantesItems = [];
+    let sobrantesVerTodo = false;
+
+    function iniciarAsignacion(empleado) {
+        bridge.obtenerSobrantesPendientes(empleado.id, (json) => {
+            const datos = JSON.parse(json);
+            if (datos.existen) abrirModalSobrantes(empleado, datos);
+            else abrirTrabajoAsignacion(empleado);
+        });
+    }
+
+    function abrirModalSobrantes(empleado, datos) {
+        sobrantesEmpleadoActual = empleado;
+        sobrantesItems = datos.items;
+        sobrantesVerTodo = false;
+
+        document.getElementById("sobrantes-nombre-vendedor").textContent = empleado.nombre;
+        document.getElementById("sobrantes-total-unidades").textContent = datos.total_unidades;
+        document.getElementById("sobrantes-total-valor").textContent = formatoMoneda(datos.total_valor);
+
+        renderizarListaSobrantes();
+        document.getElementById("overlay-sobrantes").classList.add("abierto");
+    }
+
+    function renderizarListaSobrantes() {
+        const tbody = document.querySelector("#tabla-sobrantes tbody");
+        tbody.innerHTML = "";
+        const items = sobrantesVerTodo ? sobrantesItems : sobrantesItems.slice(0, 4);
+        items.forEach((i) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${i.nombre}</td><td>${i.cantidad}</td><td>${formatoMoneda(i.precio)}</td><td>${formatoMoneda(i.cantidad * i.precio)}</td>`;
+            tbody.appendChild(tr);
+        });
+
+        const botonVerMas = document.getElementById("btn-sobrantes-ver-mas");
+        if (sobrantesItems.length > 4) {
+            botonVerMas.style.display = "inline-flex";
+            botonVerMas.textContent = sobrantesVerTodo ? "Ver menos" : `Ver más (${sobrantesItems.length - 4})`;
+        } else {
+            botonVerMas.style.display = "none";
+        }
+    }
+
+    document.getElementById("btn-sobrantes-ver-mas").addEventListener("click", () => {
+        sobrantesVerTodo = !sobrantesVerTodo;
+        renderizarListaSobrantes();
+    });
+
+    function cerrarModalSobrantes() {
+        document.getElementById("overlay-sobrantes").classList.remove("abierto");
+    }
+    document.getElementById("btn-cerrar-sobrantes").addEventListener("click", cerrarModalSobrantes);
+
+    document.getElementById("btn-sobrantes-nueva").addEventListener("click", () => {
+        const empleado = sobrantesEmpleadoActual;
+        bridge.resolverSobrantes(empleado.id, "nueva", () => {
+            cerrarModalSobrantes();
+            abrirTrabajoAsignacion(empleado);
+        });
+    });
+
+    document.getElementById("btn-sobrantes-inventario").addEventListener("click", () => {
+        const empleado = sobrantesEmpleadoActual;
+        bridge.resolverSobrantes(empleado.id, "inventario", () => {
+            cerrarModalSobrantes();
+            abrirTrabajoAsignacion(empleado);
+        });
+    });
+
     // ----- Vista de trabajo: construir la lista -----
     function abrirTrabajoAsignacion(empleado) {
         asignacionEmpleadoActual = empleado;
         asignacionBorrador = [];
         document.getElementById("asignacion-nombre-vendedor").textContent = `Asignar mercancía · ${empleado.nombre}`;
         document.getElementById("input-buscar-asignacion-inventario").value = "";
-        document.getElementById("input-fecha-limite-asignacion").value = "";
+        document.getElementById("texto-fecha-limite-asignacion").textContent = "";
         ocultarErrorAsignacion();
         mostrarVistaAsignacion("trabajo");
         cargarInventarioAsignacion();
         renderizarBorrador();
+
+        bridge.obtenerFechaLimiteMesActual((fechaIso) => {
+            const fecha = new Date(fechaIso + "T00:00:00");
+            document.getElementById("texto-fecha-limite-asignacion").textContent = fecha.toLocaleDateString("es-CO", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+            });
+        });
     }
 
     function mostrarErrorAsignacion(mensaje) {
@@ -1109,24 +1199,31 @@
         return item ? item.cantidad : 0;
     }
 
-    function renderizarInventarioAsignacion() {
+    function renderizarInventarioAsignacion(cantidadesPendientes) {
         const filtro = document.getElementById("input-buscar-asignacion-inventario").value.trim().toLowerCase();
         const productos = filtro
             ? asignacionInventario.filter((p) => p.nombre.toLowerCase().includes(filtro))
             : asignacionInventario;
 
         const tbody = document.getElementById("tabla-asignacion-inventario-body");
+
+        // Conserva las cantidades que el usuario ya escribió pero aún no ha agregado a la lista,
+        // para no perderlas al reconstruir la tabla (p. ej. al agregar otro producto).
+        const pendientes = cantidadesPendientes || leerCantidadesPendientesAsignacion(tbody);
+
         tbody.innerHTML = "";
 
         productos.forEach((p) => {
             const disponible = p.stock - cantidadEnBorrador(p.id);
             const sinStock = disponible <= 0;
             const tr = document.createElement("tr");
+            const valorPendiente = pendientes[p.id];
+            const valorInput = valorPendiente && valorPendiente <= disponible ? valorPendiente : "";
             tr.innerHTML = `
                 <td>${p.nombre}</td>
                 <td>${formatoMoneda(p.precio)}</td>
                 <td class="${sinStock ? "badge-stock-bajo" : ""}">${disponible}</td>
-                <td><input type="number" min="1" max="${disponible}" class="input-cantidad-asignar" data-id="${p.id}" placeholder="0" ${sinStock ? "disabled" : ""} /></td>
+                <td><input type="number" min="1" max="${disponible}" class="input-cantidad-asignar" data-id="${p.id}" placeholder="0" value="${valorInput}" ${sinStock ? "disabled" : ""} /></td>
                 <td>
                     <button class="boton-secundario btn-agregar-lista-asignacion" data-id="${p.id}" ${sinStock ? "disabled" : ""}>Agregar a la lista</button>
                 </td>
@@ -1164,10 +1261,24 @@
                     });
                 }
 
-                renderizarInventarioAsignacion();
+                // El producto recién agregado ya no debe conservar cantidad pendiente en su input.
+                const pendientesActuales = leerCantidadesPendientesAsignacion(tbody);
+                delete pendientesActuales[id];
+                renderizarInventarioAsignacion(pendientesActuales);
                 renderizarBorrador();
             });
         });
+    }
+
+    // Lee las cantidades escritas en los inputs de la tabla de inventario que aún no se
+    // han agregado a la lista de asignación (para no perderlas al re-renderizar).
+    function leerCantidadesPendientesAsignacion(tbody) {
+        const pendientes = {};
+        tbody.querySelectorAll(".input-cantidad-asignar").forEach((input) => {
+            const valor = parseInt(input.value, 10) || 0;
+            if (valor > 0) pendientes[parseInt(input.dataset.id, 10)] = valor;
+        });
+        return pendientes;
     }
 
     document.getElementById("input-buscar-asignacion-inventario").addEventListener("input", renderizarInventarioAsignacion);
@@ -1214,19 +1325,20 @@
     document.getElementById("btn-guardar-lista-asignacion").addEventListener("click", () => {
         ocultarErrorAsignacion();
 
-        if (asignacionBorrador.length === 0) {
-            mostrarErrorAsignacion("Agrega al menos un producto a la lista.");
+        const tbodyInventario = document.getElementById("tabla-asignacion-inventario-body");
+        if (Object.keys(leerCantidadesPendientesAsignacion(tbodyInventario)).length > 0) {
+            mostrarErrorAsignacion("Tienes un producto pendiente por agregar a la lista.");
             return;
         }
-        const fechaLimite = document.getElementById("input-fecha-limite-asignacion").value;
-        if (!fechaLimite) {
-            mostrarErrorAsignacion("Selecciona la fecha límite de devolución.");
+
+        if (asignacionBorrador.length === 0) {
+            mostrarErrorAsignacion("Agrega al menos un producto a la lista.");
             return;
         }
 
         const items = asignacionBorrador.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad }));
 
-        bridge.guardarListaAsignacion(asignacionEmpleadoActual.id, fechaLimite, JSON.stringify(items), (json) => {
+        bridge.guardarListaAsignacion(asignacionEmpleadoActual.id, JSON.stringify(items), (json) => {
             const resultado = JSON.parse(json);
             if (!resultado.ok) {
                 mostrarErrorAsignacion(resultado.error);
@@ -1257,6 +1369,7 @@
         bridge.obtenerAsignacion(empleado.id, (json) => {
             asignacionDetalleActual = JSON.parse(json);
             renderizarDetalleMercancia();
+            renderizarEntregasMercancia();
         });
     }
 
@@ -1290,6 +1403,66 @@
         document.getElementById("detalle-total-unidades").textContent = totalUnidades;
         document.getElementById("detalle-total-valor").textContent = formatoMoneda(totalValor);
     }
+
+    function renderizarEntregasMercancia() {
+        const { entregas, valor_bruto: valorBruto, total_entregado: totalEntregado, saldo } = asignacionDetalleActual;
+
+        document.getElementById("entrega-valor-bruto").textContent = formatoMoneda(valorBruto || 0);
+        document.getElementById("entrega-total-entregado").textContent = formatoMoneda(totalEntregado || 0);
+        document.getElementById("entrega-saldo").textContent = formatoMoneda(saldo || 0);
+
+        const tbody = document.getElementById("tabla-entregas-body");
+        const vacio = document.getElementById("vacio-entregas");
+        tbody.innerHTML = "";
+
+        const lista = entregas || [];
+        if (lista.length === 0) {
+            vacio.style.display = "block";
+            return;
+        }
+        vacio.style.display = "none";
+
+        lista.forEach((e) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${e.fecha}</td><td>${formatoMoneda(e.monto)}</td><td>${e.observaciones || "-"}</td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function mostrarErrorEntrega(mensaje) {
+        const el = document.getElementById("mensaje-error-entrega");
+        el.textContent = mensaje;
+        el.style.display = "block";
+    }
+
+    function ocultarErrorEntrega() {
+        document.getElementById("mensaje-error-entrega").style.display = "none";
+    }
+
+    document.getElementById("btn-registrar-entrega").addEventListener("click", () => {
+        ocultarErrorEntrega();
+        const monto = parseFloat(document.getElementById("entrega-monto").value) || 0;
+        if (monto <= 0) {
+            mostrarErrorEntrega("Ingresa un monto válido.");
+            return;
+        }
+        const observaciones = document.getElementById("entrega-observaciones").value.trim();
+
+        bridge.registrarEntregaDinero(asignacionEmpleadoActual.id, monto, observaciones, (json) => {
+            const resultado = JSON.parse(json);
+            if (!resultado.ok) {
+                mostrarErrorEntrega(resultado.error);
+                return;
+            }
+            document.getElementById("entrega-monto").value = "";
+            document.getElementById("entrega-observaciones").value = "";
+            bridge.obtenerAsignacion(asignacionEmpleadoActual.id, (json2) => {
+                asignacionDetalleActual = JSON.parse(json2);
+                renderizarDetalleMercancia();
+                renderizarEntregasMercancia();
+            });
+        });
+    });
 
     function nombreArchivoAsignacion() {
         const base = asignacionEmpleadoActual ? asignacionEmpleadoActual.nombre : "vendedor";
@@ -1365,19 +1538,25 @@
         return item ? item.cantidad : 0;
     }
 
-    function renderizarProductosDisponiblesVenta() {
+    function renderizarProductosDisponiblesVenta(cantidadesPendientes) {
         const tbody = document.getElementById("tabla-venta-productos-body");
+
+        // Conserva las cantidades escritas pero aún no agregadas, para no perderlas al re-renderizar.
+        const pendientes = cantidadesPendientes || leerCantidadesPendientesVenta(tbody);
+
         tbody.innerHTML = "";
 
         ventaProductosDisponibles.forEach((p) => {
             const restante = p.disponible - cantidadEnVentaBorrador(p.producto_id);
             const sinStock = restante <= 0;
             const tr = document.createElement("tr");
+            const valorPendiente = pendientes[p.producto_id];
+            const valorInput = valorPendiente && valorPendiente <= restante ? valorPendiente : "";
             tr.innerHTML = `
                 <td>${p.nombre}</td>
                 <td>${formatoMoneda(p.precio)}</td>
                 <td>${restante}</td>
-                <td><input type="number" min="1" max="${restante}" class="input-cantidad-asignar" data-id="${p.producto_id}" placeholder="0" ${sinStock ? "disabled" : ""} /></td>
+                <td><input type="number" min="1" max="${restante}" class="input-cantidad-asignar" data-id="${p.producto_id}" placeholder="0" value="${valorInput}" ${sinStock ? "disabled" : ""} /></td>
                 <td><button class="boton-secundario btn-agregar-venta" data-id="${p.producto_id}" ${sinStock ? "disabled" : ""}>Agregar</button></td>
             `;
             tbody.appendChild(tr);
@@ -1408,10 +1587,23 @@
                     ventaBorrador.push({ producto_id: id, nombre: producto.nombre, precio: producto.precio, cantidad });
                 }
 
-                renderizarProductosDisponiblesVenta();
+                const pendientesActuales = leerCantidadesPendientesVenta(tbody);
+                delete pendientesActuales[id];
+                renderizarProductosDisponiblesVenta(pendientesActuales);
                 renderizarVentaBorrador();
             });
         });
+    }
+
+    // Lee las cantidades escritas en los inputs de productos disponibles para venta que aún
+    // no se han agregado a la venta (para no perderlas al re-renderizar).
+    function leerCantidadesPendientesVenta(tbody) {
+        const pendientes = {};
+        tbody.querySelectorAll(".input-cantidad-asignar").forEach((input) => {
+            const valor = parseInt(input.value, 10) || 0;
+            if (valor > 0) pendientes[parseInt(input.dataset.id, 10)] = valor;
+        });
+        return pendientes;
     }
 
     function renderizarVentaBorrador() {
@@ -1438,6 +1630,8 @@
 
         vacio.style.display = ventaBorrador.length === 0 ? "block" : "none";
         document.getElementById("venta-total-valor").textContent = formatoMoneda(total);
+        ventaTotalActual = total;
+        actualizarPendienteVenta();
 
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -1449,11 +1643,26 @@
         });
     }
 
+    let ventaTotalActual = 0;
+
+    function actualizarPendienteVenta() {
+        const efectivo = parseFloat(document.getElementById("venta-monto-efectivo").value) || 0;
+        const electronico = parseFloat(document.getElementById("venta-monto-electronico").value) || 0;
+        const pendiente = Math.max(0, ventaTotalActual - efectivo - electronico);
+        const el = document.getElementById("venta-monto-pendiente");
+        el.textContent = formatoMoneda(pendiente);
+        el.classList.toggle("texto-pendiente-resaltado", pendiente > 0);
+    }
+
+    document.getElementById("venta-monto-efectivo").addEventListener("input", actualizarPendienteVenta);
+    document.getElementById("venta-monto-electronico").addEventListener("input", actualizarPendienteVenta);
+
     function abrirModalVenta() {
         if (!asignacionEmpleadoActual) return;
         ventaBorrador = [];
         ocultarErrorVenta();
-        document.getElementById("venta-tipo-pago").value = "contado";
+        document.getElementById("venta-monto-efectivo").value = "";
+        document.getElementById("venta-monto-electronico").value = "";
 
         bridge.listarClientes((json) => {
             const clientes = JSON.parse(json);
@@ -1487,62 +1696,40 @@
             mostrarErrorVenta("Selecciona un cliente.");
             return;
         }
+
+        const tbodyProductosVenta = document.getElementById("tabla-venta-productos-body");
+        if (Object.keys(leerCantidadesPendientesVenta(tbodyProductosVenta)).length > 0) {
+            mostrarErrorVenta("Tienes un producto pendiente por agregar a la venta.");
+            return;
+        }
+
         if (ventaBorrador.length === 0) {
             mostrarErrorVenta("Agrega al menos un producto a la venta.");
             return;
         }
-        const tipoPago = document.getElementById("venta-tipo-pago").value;
+        const montoEfectivo = parseFloat(document.getElementById("venta-monto-efectivo").value) || 0;
+        const montoElectronico = parseFloat(document.getElementById("venta-monto-electronico").value) || 0;
         const items = ventaBorrador.map((i) => ({
             producto_id: i.producto_id,
             cantidad: i.cantidad,
             precio_unitario: i.precio,
         }));
 
-        bridge.crearVenta(asignacionEmpleadoActual.id, clienteId, tipoPago, JSON.stringify(items), (json) => {
-            const resultado = JSON.parse(json);
-            if (!resultado.ok) {
-                mostrarErrorVenta(resultado.error);
-                return;
+        bridge.crearVenta(
+            asignacionEmpleadoActual.id,
+            clienteId,
+            montoEfectivo,
+            montoElectronico,
+            JSON.stringify(items),
+            (json) => {
+                const resultado = JSON.parse(json);
+                if (!resultado.ok) {
+                    mostrarErrorVenta(resultado.error);
+                    return;
+                }
+                document.getElementById("overlay-venta").classList.remove("abierto");
             }
-            document.getElementById("overlay-venta").classList.remove("abierto");
-        });
-    });
-
-    // ---------- Ver detalle de recibos ----------
-    function abrirModalRecibos(empleadoId) {
-        bridge.listarRecibos(empleadoId, (json) => {
-            const recibos = JSON.parse(json);
-            const tbody = document.getElementById("tabla-recibos-body");
-            const vacio = document.getElementById("vacio-recibos");
-            tbody.innerHTML = "";
-
-            if (recibos.length === 0) {
-                vacio.style.display = "block";
-            } else {
-                vacio.style.display = "none";
-                recibos.forEach((r) => {
-                    const productosTexto = r.productos.map((p) => `${p.nombre} (${p.cantidad})`).join(", ");
-                    const tr = document.createElement("tr");
-                    tr.innerHTML = `
-                        <td>${r.fecha}</td>
-                        <td>${r.cliente}</td>
-                        <td>${r.tipo_pago === "contado" ? "Contado" : "Crédito"}</td>
-                        <td>${productosTexto}</td>
-                        <td>${formatoMoneda(r.total)}</td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-            }
-
-            document.getElementById("overlay-recibos").classList.add("abierto");
-        });
-    }
-
-    document.getElementById("btn-cerrar-recibos").addEventListener("click", () => {
-        document.getElementById("overlay-recibos").classList.remove("abierto");
-    });
-    document.getElementById("overlay-recibos").addEventListener("click", (e) => {
-        if (e.target.id === "overlay-recibos") document.getElementById("overlay-recibos").classList.remove("abierto");
+        );
     });
 
     // ---------- Cierre de Ruta ----------
@@ -1604,10 +1791,10 @@
                 deshabilitado = false;
                 if (resumen.estado_asignacion === "cerrada") {
                     etiquetaBoton = "Ver cierre";
-                    infoExtra = `<div class="valor-mercancia">Ruta cerrada · ${resumen.ventas.numero_recibos} recibo(s)</div>`;
+                    infoExtra = `<div class="valor-mercancia">Ruta cerrada · ${resumen.ventas.numero_ventas} venta(s)</div>`;
                 } else {
                     etiquetaBoton = "Hacer cierre de ruta";
-                    infoExtra = `<div>${resumen.ventas.numero_recibos} recibo(s) registrados</div>`;
+                    infoExtra = `<div>${resumen.ventas.numero_ventas} venta(s) registradas</div>`;
                 }
             }
 
@@ -1650,57 +1837,37 @@
         document.getElementById("mensaje-error-cierre").style.display = "none";
     }
 
-    function totalRecibidoCierre() {
-        const efectivo = parseFloat(document.getElementById("cierre-efectivo").value) || 0;
-        const transferencias = parseFloat(document.getElementById("cierre-transferencias").value) || 0;
-        return efectivo + transferencias;
-    }
-
     function actualizarValidacionCierre() {
         if (!cierreDatosActuales) return;
-        const totalCobrado = cierreDatosActuales.ventas.total_cobrado;
-        const totalRecibido = totalRecibidoCierre();
-        const diferencia = Math.round((totalCobrado - totalRecibido) * 100) / 100;
+        const { diferencia, hay_perdida: hayPerdida } = cierreDatosActuales.validacion;
         const banner = document.getElementById("cierre-validacion");
 
-        if (Math.abs(diferencia) < 1) {
+        if (!hayPerdida) {
             banner.className = "aviso-vencimiento ok";
             banner.textContent = "✅ Todo cuadra correctamente.";
-        } else if (diferencia > 0) {
-            banner.className = "aviso-vencimiento vencido";
-            banner.textContent = `⚠ Diferencia encontrada — Faltante: ${formatoMoneda(diferencia)}`;
         } else {
-            banner.className = "aviso-vencimiento pronto";
-            banner.textContent = `⚠ Diferencia encontrada — Sobrante: ${formatoMoneda(Math.abs(diferencia))}`;
+            banner.className = "aviso-vencimiento vencido";
+            banner.textContent = `⚠ Hay cifras perdidas — faltan ${formatoMoneda(diferencia)} por explicar (entre dinero entregado, mercancía devuelta y deudas de clientes).`;
         }
 
         renderizarTarjetasResumenCierre();
     }
 
-    function actualizarTotalRecibidoCierre() {
-        document.getElementById("cierre-total-recibido").textContent = formatoMoneda(totalRecibidoCierre());
-        actualizarValidacionCierre();
-    }
-
-    document.getElementById("cierre-efectivo").addEventListener("input", actualizarTotalRecibidoCierre);
-    document.getElementById("cierre-transferencias").addEventListener("input", actualizarTotalRecibidoCierre);
-
     function renderizarTarjetasResumenCierre() {
         const datos = cierreDatosActuales;
         if (!datos) return;
-        const totalRecibido = totalRecibidoCierre();
-        const diferencia = Math.round((datos.ventas.total_cobrado - totalRecibido) * 100) / 100;
+        const { total_entregado: totalEntregado, diferencia, hay_perdida: hayPerdida } = datos.validacion;
 
         document.getElementById("grid-stats-cierre").innerHTML = `
             <div class="tarjeta stat-card stat-card--azul">
                 <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg></div>
-                <div class="stat-label">Recibos registrados</div>
-                <div class="stat-valor">${datos.ventas.numero_recibos}</div>
+                <div class="stat-label">Ventas registradas</div>
+                <div class="stat-valor">${datos.ventas.numero_ventas}</div>
             </div>
             <div class="tarjeta stat-card stat-card--verde">
                 <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></div>
-                <div class="stat-label">Dinero recibido</div>
-                <div class="stat-valor">${formatoMoneda(totalRecibido)}</div>
+                <div class="stat-label">Dinero entregado</div>
+                <div class="stat-valor">${formatoMoneda(totalEntregado)}</div>
             </div>
             <div class="tarjeta stat-card stat-card--purpura">
                 <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></div>
@@ -1712,7 +1879,7 @@
                 <div class="stat-label">Mercancía devuelta</div>
                 <div class="stat-valor">${formatoMoneda(datos.mercancia.devuelta_valor)}</div>
             </div>
-            <div class="tarjeta stat-card ${Math.abs(diferencia) < 1 ? "stat-card--verde" : "stat-card--rojo"}">
+            <div class="tarjeta stat-card ${hayPerdida ? "stat-card--rojo" : "stat-card--verde"}">
                 <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
                 <div class="stat-label">Diferencia</div>
                 <div class="stat-valor">${formatoMoneda(Math.abs(diferencia))}</div>
@@ -1734,23 +1901,13 @@
         document.getElementById("cierre-mercancia-devuelta").textContent = formatoMoneda(datos.mercancia.devuelta_valor);
         document.getElementById("cierre-cantidad-devuelta").textContent = datos.mercancia.devuelta_unidades;
 
-        document.getElementById("cierre-numero-recibos").textContent = datos.ventas.numero_recibos;
+        document.getElementById("cierre-numero-ventas").textContent = datos.ventas.numero_ventas;
         document.getElementById("cierre-total-vendido").textContent = formatoMoneda(datos.ventas.total_vendido);
         document.getElementById("cierre-total-cobrado").textContent = formatoMoneda(datos.ventas.total_cobrado);
         document.getElementById("cierre-total-credito").textContent = formatoMoneda(datos.ventas.total_credito);
         document.getElementById("cierre-clientes-atendidos").textContent = datos.ventas.clientes_atendidos;
 
-        const inputEfectivo = document.getElementById("cierre-efectivo");
-        const inputTransferencias = document.getElementById("cierre-transferencias");
-        if (cerrado) {
-            inputEfectivo.value = datos.cierre.efectivo_entregado;
-            inputTransferencias.value = datos.cierre.transferencias;
-        } else {
-            inputEfectivo.value = "";
-            inputTransferencias.value = "";
-        }
-        inputEfectivo.disabled = cerrado;
-        inputTransferencias.disabled = cerrado;
+        document.getElementById("cierre-total-recibido").textContent = formatoMoneda(datos.validacion.total_entregado);
 
         document.getElementById("cierre-deuda-clientes").textContent = datos.deudas.numero_clientes;
         document.getElementById("cierre-deuda-valor").textContent = formatoMoneda(datos.deudas.valor_total);
@@ -1797,11 +1954,16 @@
 
     document.getElementById("btn-guardar-cierre").addEventListener("click", () => {
         ocultarErrorCierre();
-        const datos = {
-            efectivo_entregado: parseFloat(document.getElementById("cierre-efectivo").value) || 0,
-            transferencias: parseFloat(document.getElementById("cierre-transferencias").value) || 0,
-            observaciones: document.getElementById("cierre-observaciones").value.trim(),
-        };
+        const observaciones = document.getElementById("cierre-observaciones").value.trim();
+
+        if (cierreDatosActuales.validacion.hay_perdida && !observaciones) {
+            mostrarErrorCierre(
+                "Hay cifras perdidas sin explicar. Describe en observaciones por qué no se completó el monto antes de cerrar el mes."
+            );
+            return;
+        }
+
+        const datos = { observaciones };
 
         bridge.guardarCierre(cierreEmpleadoActual.id, JSON.stringify(datos), (json) => {
             const resultado = JSON.parse(json);
@@ -1814,10 +1976,6 @@
                 renderizarCierre();
             });
         });
-    });
-
-    document.getElementById("btn-ver-recibos-cierre").addEventListener("click", () => {
-        if (cierreEmpleadoActual) abrirModalRecibos(cierreEmpleadoActual.id);
     });
 
     function nombreArchivoCierre() {
@@ -1844,16 +2002,16 @@
             filaKV("Cantidad devuelta", datos.mercancia.devuelta_unidades);
 
         document.getElementById("imprimible-cierre-ventas").innerHTML =
-            filaKV("Recibos registrados", datos.ventas.numero_recibos) +
+            filaKV("Ventas registradas", datos.ventas.numero_ventas) +
             filaKV("Total vendido", formatoMoneda(datos.ventas.total_vendido)) +
             filaKV("Total cobrado", formatoMoneda(datos.ventas.total_cobrado)) +
             filaKV("Total a crédito", formatoMoneda(datos.ventas.total_credito)) +
             filaKV("Clientes atendidos", datos.ventas.clientes_atendidos);
 
         document.getElementById("imprimible-cierre-dinero").innerHTML =
-            filaKV("Efectivo entregado", formatoMoneda(parseFloat(document.getElementById("cierre-efectivo").value) || 0)) +
-            filaKV("Transferencias", formatoMoneda(parseFloat(document.getElementById("cierre-transferencias").value) || 0)) +
-            filaKV("Total recibido", formatoMoneda(totalRecibidoCierre()));
+            filaKV("Dinero entregado por el vendedor", formatoMoneda(datos.validacion.total_entregado)) +
+            filaKV("Diferencia", formatoMoneda(Math.abs(datos.validacion.diferencia))) +
+            filaKV("¿Hay cifras perdidas?", datos.validacion.hay_perdida ? "Sí" : "No");
 
         document.getElementById("imprimible-cierre-deudas").innerHTML =
             filaKV("Clientes con deuda", datos.deudas.numero_clientes) +
@@ -1912,6 +2070,30 @@
         if (e.target.id === "overlay-panel-calendario-dia") cerrarPanelCalendarioDia();
     });
 
+    let calendarioDiaVistaActual = "menu";
+    const CALENDARIO_DIA_VISTA_ANTERIOR = { asignacion: "menu", cierre: "menu", lista: "asignacion" };
+
+    function mostrarVistaCalendarioDia(vista) {
+        calendarioDiaVistaActual = vista;
+        document.getElementById("calendario-dia-vista-menu").style.display = vista === "menu" ? "block" : "none";
+        document.getElementById("calendario-dia-vista-asignacion").style.display = vista === "asignacion" ? "block" : "none";
+        document.getElementById("calendario-dia-vista-cierre").style.display = vista === "cierre" ? "block" : "none";
+        document.getElementById("calendario-dia-vista-lista").style.display = vista === "lista" ? "block" : "none";
+
+        const boton = document.getElementById("btn-accion-panel-calendario-dia");
+        boton.style.display = vista === "menu" ? "none" : "flex";
+    }
+
+    document.getElementById("btn-accion-panel-calendario-dia").addEventListener("click", () => {
+        mostrarVistaCalendarioDia(CALENDARIO_DIA_VISTA_ANTERIOR[calendarioDiaVistaActual] || "menu");
+    });
+    document.getElementById("btn-calendario-dia-asignacion").addEventListener("click", () => {
+        mostrarVistaCalendarioDia("asignacion");
+    });
+    document.getElementById("btn-calendario-dia-cierre").addEventListener("click", () => {
+        mostrarVistaCalendarioDia("cierre");
+    });
+
     document.getElementById("btn-mes-anterior").addEventListener("click", () => {
         calendarioMes -= 1;
         if (calendarioMes < 1) {
@@ -1962,13 +2144,16 @@
             if (actividad) {
                 puntosHtml = `<div class="calendario-dia-puntos">`;
                 if (actividad.asignaciones > 0) puntosHtml += `<span class="punto punto-asignacion"></span>`;
-                if (actividad.recibos > 0) puntosHtml += `<span class="punto punto-recibo"></span>`;
                 if (actividad.cierres > 0) puntosHtml += `<span class="punto punto-cierre"></span>`;
                 puntosHtml += `</div>`;
+            } else {
+                boton.classList.add("sin-actividad");
             }
 
             boton.innerHTML = `<span>${dia}</span>${puntosHtml}`;
-            boton.addEventListener("click", () => onClickDia(fechaIso));
+            if (actividad) {
+                boton.addEventListener("click", () => onClickDia(fechaIso));
+            }
             grid.appendChild(boton);
         }
     }
@@ -2003,24 +2188,36 @@
 
     function renderizarDetalleDiaCalendario(datos) {
         document.getElementById("overlay-panel-calendario-dia").classList.add("abierto");
+        mostrarVistaCalendarioDia("menu");
 
         document.getElementById("calendario-dinero-entregado").textContent = formatoMoneda(datos.dinero_entregado);
         document.getElementById("calendario-dinero-recibido").textContent = formatoMoneda(datos.dinero_recibido);
         document.getElementById("calendario-deuda-valor").textContent = formatoMoneda(datos.deuda.valor_total);
 
         llenarTabla(
-            "tabla-calendario-recibos",
-            "vacio-calendario-recibos",
-            datos.recibos,
-            (r) => `<td>${r.hora}</td><td>${r.empleado}</td><td>${r.cliente}</td><td>${r.tipo_pago === "contado" ? "Contado" : "Crédito"}</td><td>${formatoMoneda(r.total)}</td>`
-        );
-
-        llenarTabla(
             "tabla-calendario-asignaciones",
             "vacio-calendario-asignaciones",
             datos.asignaciones,
-            (a) => `<td>${a.hora}</td><td>${a.empleado}</td><td>${a.productos}</td><td>${a.unidades}</td><td>${formatoMoneda(a.valor)}</td>`
+            (a) => `
+                <td>${a.hora}</td><td>${a.empleado}</td><td>${a.productos}</td><td>${a.unidades}</td><td>${formatoMoneda(a.valor)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-lista" data-empleado-id="${a.empleado_id}" data-empleado-nombre="${a.empleado}" title="Ver lista acumulada">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `
         );
+        document.querySelectorAll("#tabla-calendario-asignaciones .btn-icono-lista").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                abrirListaAsignacionDia(
+                    parseInt(btn.dataset.empleadoId, 10),
+                    btn.dataset.empleadoNombre,
+                    calendarioDiaSeleccionado
+                );
+            });
+        });
 
         llenarTabla(
             "tabla-calendario-cierres",
@@ -2036,6 +2233,264 @@
             (f) => `<td>${f.empleado}</td><td>${f.unidades}</td><td>${formatoMoneda(f.valor)}</td>`
         );
     }
+
+    function abrirListaAsignacionDia(empleadoId, empleadoNombre, fechaIso) {
+        bridge.obtenerListaAsignacionHastaFecha(empleadoId, fechaIso, (json) => {
+            const datos = JSON.parse(json);
+            const fecha = new Date(fechaIso + "T00:00:00");
+
+            document.getElementById("lista-asignacion-dia-vendedor").textContent = empleadoNombre;
+            document.getElementById("lista-asignacion-dia-fecha").textContent = fecha.toLocaleDateString("es-CO", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+            });
+            document.getElementById("lista-asignacion-dia-total-unidades").textContent = datos.total_unidades;
+            document.getElementById("lista-asignacion-dia-total-valor").textContent = formatoMoneda(datos.total_valor);
+
+            const tbody = document.getElementById("tabla-lista-asignacion-dia-body");
+            tbody.innerHTML = "";
+            datos.productos.forEach((p) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `<td>${p.nombre}</td><td>${p.cantidad}</td><td>${formatoMoneda(p.precio)}</td><td>${formatoMoneda(p.cantidad * p.precio)}</td>`;
+                tbody.appendChild(tr);
+            });
+
+            mostrarVistaCalendarioDia("lista");
+        });
+    }
+
+    // ---------- Deudas ----------
+    let deudoresData = [];
+
+    function renderizarDeudores() {
+        const filtro = document.getElementById("input-buscar-deudor").value.trim().toLowerCase();
+        const deudores = filtro
+            ? deudoresData.filter(
+                  (d) => d.nombre.toLowerCase().includes(filtro) || d.identificacion.toLowerCase().includes(filtro)
+              )
+            : deudoresData;
+
+        const tbody = document.getElementById("tabla-deudores-body");
+        const vacio = document.getElementById("vacio-deudores");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-deudores");
+        tbody.innerHTML = "";
+
+        if (deudoresData.length === 0) {
+            vacio.style.display = "block";
+            vacioBusqueda.style.display = "none";
+            return;
+        }
+        vacio.style.display = "none";
+
+        if (deudores.length === 0) {
+            vacioBusqueda.style.display = "block";
+            return;
+        }
+        vacioBusqueda.style.display = "none";
+
+        deudores.forEach((d) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${d.nombre}</td>
+                <td>${d.identificacion}</td>
+                <td>${d.telefono}</td>
+                <td>${formatoMoneda(d.monto)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-ver" data-id="${d.id}" title="Ver deudas">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const deudor = deudoresData.find((d) => d.id === parseInt(btn.dataset.id, 10));
+                if (deudor) abrirPanelDeuda(deudor);
+            });
+        });
+    }
+
+    function cargarDeudores() {
+        bridge.listarDeudores((json) => {
+            deudoresData = JSON.parse(json);
+            renderizarDeudores();
+        });
+    }
+
+    document.getElementById("input-buscar-deudor").addEventListener("input", renderizarDeudores);
+
+    // ---------- Panel flotante de deuda (info / productos) ----------
+    let panelDeudaActual = null;
+    let panelDeudaGrupos = [];
+    let panelDeudaVista = "info";
+
+    function abrirPanelDeuda(deudor) {
+        panelDeudaActual = deudor;
+
+        document.getElementById("panel-deuda-iniciales").textContent = inicialesDeNombre(deudor.nombre);
+        document.getElementById("panel-deuda-nombre").textContent = deudor.nombre;
+        document.getElementById("panel-deuda-documento").textContent = deudor.identificacion;
+        document.getElementById("panel-deuda-monto-total").textContent = formatoMoneda(deudor.monto);
+
+        bridge.listarDeudasPorCliente(deudor.id, (json) => {
+            panelDeudaGrupos = JSON.parse(json);
+            renderizarGruposPanelDeuda();
+        });
+
+        mostrarVistaPanelDeuda("info");
+        document.getElementById("overlay-panel-deuda").classList.add("abierto");
+    }
+
+    function cerrarPanelDeuda() {
+        document.getElementById("overlay-panel-deuda").classList.remove("abierto");
+    }
+
+    document.getElementById("btn-cerrar-panel-deuda").addEventListener("click", cerrarPanelDeuda);
+    document.getElementById("overlay-panel-deuda").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-panel-deuda") cerrarPanelDeuda();
+    });
+
+    function mostrarVistaPanelDeuda(vista) {
+        panelDeudaVista = vista;
+        document.getElementById("panel-deuda-vista-info").style.display = vista === "info" ? "block" : "none";
+        document.getElementById("panel-deuda-vista-productos").style.display = vista === "productos" ? "block" : "none";
+
+        const botonAccion = document.getElementById("btn-accion-panel-deuda");
+        const titulo = document.getElementById("panel-deuda-titulo");
+
+        if (vista === "info") {
+            botonAccion.style.display = "none";
+            titulo.textContent = "Deudas del cliente";
+        } else {
+            botonAccion.style.display = "flex";
+            botonAccion.title = "Volver a las deudas";
+            titulo.textContent = "Productos de la deuda";
+        }
+    }
+
+    document.getElementById("btn-accion-panel-deuda").addEventListener("click", () => {
+        mostrarVistaPanelDeuda("info");
+    });
+
+    function renderizarGruposPanelDeuda() {
+        llenarTabla(
+            "panel-deuda-tabla-grupos",
+            "vacio-panel-deuda-grupos",
+            panelDeudaGrupos,
+            (g) => `
+                <td>${g.fecha}</td><td>${g.vendedor}</td><td>${formatoMoneda(g.monto)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-lista" data-id="${g.id}" title="Ver productos">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `
+        );
+
+        document.querySelectorAll("#panel-deuda-tabla-grupos .btn-icono-lista").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const grupo = panelDeudaGrupos.find((g) => g.id === btn.dataset.id);
+                if (grupo) abrirProductosPanelDeuda(grupo);
+            });
+        });
+    }
+
+    function abrirProductosPanelDeuda(grupo) {
+        document.getElementById("panel-deuda-productos-subtitulo").textContent =
+            `${grupo.fecha} · ${grupo.vendedor} · ${formatoMoneda(grupo.monto)}`;
+
+        const tbody = document.querySelector("#panel-deuda-tabla-productos tbody");
+        tbody.innerHTML = "";
+        grupo.productos.forEach((p) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${p.nombre}</td><td>${p.cantidad}</td><td>${formatoMoneda(p.precio)}</td><td>${formatoMoneda(p.subtotal)}</td>`;
+            tbody.appendChild(tr);
+        });
+
+        mostrarVistaPanelDeuda("productos");
+    }
+
+    // ---------- Historial de acciones ----------
+    let historialData = [];
+
+    const ETIQUETAS_TIPO_HISTORIAL = {
+        asignacion: "Asignación",
+        cierre: "Cierre de ruta",
+        venta: "Venta",
+        devolucion_inventario: "Devolución a inventario",
+        traslado_asignacion: "Traslado a nueva asignación",
+    };
+
+    function cargarHistorial() {
+        bridge.listarHistorial((json) => {
+            historialData = JSON.parse(json);
+            renderizarHistorial();
+        });
+    }
+
+    function renderizarHistorial() {
+        const tipo = document.getElementById("historial-filtro-tipo").value;
+        const desde = document.getElementById("historial-filtro-desde").value;
+        const hasta = document.getElementById("historial-filtro-hasta").value;
+        const personas = document.getElementById("historial-filtro-personas").value.trim().toLowerCase();
+
+        const filas = historialData.filter((h) => {
+            if (tipo && h.tipo !== tipo) return false;
+            if (desde && h.fecha_iso.slice(0, 10) < desde) return false;
+            if (hasta && h.fecha_iso.slice(0, 10) > hasta) return false;
+            if (personas && !h.involucrados.toLowerCase().includes(personas)) return false;
+            return true;
+        });
+
+        const tbody = document.getElementById("tabla-historial-body");
+        const vacio = document.getElementById("vacio-historial");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-historial");
+        tbody.innerHTML = "";
+
+        if (historialData.length === 0) {
+            vacio.style.display = "block";
+            vacioBusqueda.style.display = "none";
+            return;
+        }
+        vacio.style.display = "none";
+
+        if (filas.length === 0) {
+            vacioBusqueda.style.display = "block";
+            return;
+        }
+        vacioBusqueda.style.display = "none";
+
+        filas.forEach((h) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${h.fecha}</td>
+                <td><span class="badge-tipo-historial ${h.tipo}">${ETIQUETAS_TIPO_HISTORIAL[h.tipo] || h.tipo}</span></td>
+                <td>${h.descripcion}</td>
+                <td>${h.involucrados}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById("historial-filtro-tipo").addEventListener("change", renderizarHistorial);
+    document.getElementById("historial-filtro-desde").addEventListener("change", renderizarHistorial);
+    document.getElementById("historial-filtro-hasta").addEventListener("change", renderizarHistorial);
+    document.getElementById("historial-filtro-personas").addEventListener("input", renderizarHistorial);
+
+    document.getElementById("btn-limpiar-filtros-historial").addEventListener("click", () => {
+        document.getElementById("historial-filtro-tipo").value = "";
+        document.getElementById("historial-filtro-desde").value = "";
+        document.getElementById("historial-filtro-hasta").value = "";
+        document.getElementById("historial-filtro-personas").value = "";
+        renderizarHistorial();
+    });
 
     // ---------- Panel flotante de vendedor (info / calendario / dia) ----------
     let panelVendedorActual = null;
@@ -2163,6 +2618,17 @@
         cargarResumenMesPanelVendedor();
     });
 
+    function mostrarVistaDiaPanelVendedor(vista) {
+        document.getElementById("panel-dia-vista-menu").style.display = vista === "menu" ? "block" : "none";
+        document.getElementById("panel-dia-vista-asignacion").style.display = vista === "asignacion" ? "block" : "none";
+        document.getElementById("panel-dia-vista-cierre").style.display = vista === "cierre" ? "block" : "none";
+    }
+
+    document.getElementById("btn-panel-dia-asignacion").addEventListener("click", () => mostrarVistaDiaPanelVendedor("asignacion"));
+    document.getElementById("btn-panel-dia-cierre").addEventListener("click", () => mostrarVistaDiaPanelVendedor("cierre"));
+    document.getElementById("btn-panel-dia-volver-asignacion").addEventListener("click", () => mostrarVistaDiaPanelVendedor("menu"));
+    document.getElementById("btn-panel-dia-volver-cierre").addEventListener("click", () => mostrarVistaDiaPanelVendedor("menu"));
+
     function seleccionarDiaPanelVendedor(fechaIso) {
         panelVendedorDiaSeleccionado = fechaIso;
         renderizarGridPanelVendedor();
@@ -2182,16 +2648,11 @@
             year: "numeric",
         });
 
+        mostrarVistaDiaPanelVendedor("menu");
+
         document.getElementById("panel-dia-dinero-entregado").textContent = formatoMoneda(datos.dinero_entregado);
         document.getElementById("panel-dia-dinero-recibido").textContent = formatoMoneda(datos.dinero_recibido);
         document.getElementById("panel-dia-deuda-valor").textContent = formatoMoneda(datos.deuda.valor_total);
-
-        llenarTabla(
-            "panel-dia-tabla-recibos",
-            "vacio-panel-dia-recibos",
-            datos.recibos,
-            (r) => `<td>${r.hora}</td><td>${r.cliente}</td><td>${r.tipo_pago === "contado" ? "Contado" : "Crédito"}</td><td>${formatoMoneda(r.total)}</td>`
-        );
 
         llenarTabla(
             "panel-dia-tabla-asignaciones",

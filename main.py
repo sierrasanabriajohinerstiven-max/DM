@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtGui import QIcon
+from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWidgets import QApplication
 
 from database.db import init_db
@@ -24,6 +25,10 @@ def main():
 
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(ICONO_PATH)))
+
+    # Los archivos de assets/web se cargan con file://; sin esto QtWebEngine puede
+    # servir una version en cache y no reflejar cambios recientes al reiniciar la app.
+    QWebEngineProfile.defaultProfile().setHttpCacheType(QWebEngineProfile.HttpCacheType.NoCache)
 
     ventana = LoginWindow()
     ventana.show()

@@ -9,8 +9,10 @@ from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
 from controllers.ubicacion_controller import UbicacionController
 from controllers.empleado_controller import EmpleadoController
-from controllers.asignacion_controller import AsignacionController
+from controllers.asignacion_controller import AsignacionController, obtener_fecha_limite_mes_actual
 from controllers.venta_controller import VentaController
+from controllers.deuda_controller import DeudaController
+from controllers.historial_controller import HistorialController
 from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
 
@@ -31,6 +33,8 @@ class AppBridge(QObject):
         self.empleado_controller = EmpleadoController()
         self.asignacion_controller = AsignacionController()
         self.venta_controller = VentaController()
+        self.deuda_controller = DeudaController()
+        self.historial_controller = HistorialController()
         self.cierre_controller = CierreController()
         self.calendario_controller = CalendarioController()
 
@@ -216,16 +220,37 @@ class AppBridge(QObject):
     def obtenerAsignacion(self, empleado_id):
         return json.dumps(self.asignacion_controller.obtener_asignacion(empleado_id))
 
-    @Slot(int, str, str, result=str)
-    def guardarListaAsignacion(self, empleado_id, fecha_limite, items_json):
-        fecha = fecha_limite or None
+    @Slot(int, str, result=str)
+    def guardarListaAsignacion(self, empleado_id, items_json):
         return json.dumps(
-            self.asignacion_controller.guardar_lista(empleado_id, fecha, json.loads(items_json))
+            self.asignacion_controller.guardar_lista(empleado_id, json.loads(items_json))
         )
+
+    @Slot(result=str)
+    def obtenerFechaLimiteMesActual(self):
+        return obtener_fecha_limite_mes_actual()
 
     @Slot(int)
     def eliminarDetalleAsignacion(self, detalle_id):
         self.asignacion_controller.eliminar_detalle(detalle_id)
+
+    @Slot(int, result=str)
+    def obtenerSobrantesPendientes(self, empleado_id):
+        return json.dumps(self.asignacion_controller.obtener_sobrantes_pendientes(empleado_id))
+
+    @Slot(int, str, result=str)
+    def resolverSobrantes(self, empleado_id, accion):
+        return json.dumps(self.asignacion_controller.resolver_sobrantes(empleado_id, accion))
+
+    @Slot(int, float, str, result=str)
+    def registrarEntregaDinero(self, empleado_id, monto, observaciones):
+        return json.dumps(
+            self.asignacion_controller.registrar_entrega(empleado_id, monto, observaciones)
+        )
+
+    @Slot(int, str, result=str)
+    def obtenerListaAsignacionHastaFecha(self, empleado_id, fecha_iso):
+        return json.dumps(self.asignacion_controller.obtener_lista_hasta_fecha(empleado_id, fecha_iso))
 
     @Slot(int, str, result=str)
     def exportarAsignacionExcel(self, empleado_id, nombre_sugerido):
@@ -266,15 +291,13 @@ class AppBridge(QObject):
     def obtenerProductosDisponiblesVenta(self, empleado_id):
         return json.dumps(self.venta_controller.productos_disponibles(empleado_id))
 
-    @Slot(int, int, str, str, result=str)
-    def crearVenta(self, empleado_id, cliente_id, tipo_pago, items_json):
+    @Slot(int, int, float, float, str, result=str)
+    def crearVenta(self, empleado_id, cliente_id, monto_efectivo, monto_electronico, items_json):
         return json.dumps(
-            self.venta_controller.crear(empleado_id, cliente_id, tipo_pago, json.loads(items_json))
+            self.venta_controller.crear(
+                empleado_id, cliente_id, monto_efectivo, monto_electronico, json.loads(items_json)
+            )
         )
-
-    @Slot(int, result=str)
-    def listarRecibos(self, empleado_id):
-        return json.dumps(self.venta_controller.listar_recibos(empleado_id))
 
     @Slot(int, result=str)
     def obtenerResumenCierre(self, empleado_id):
@@ -299,3 +322,15 @@ class AppBridge(QObject):
     @Slot(int, str, result=str)
     def obtenerDetalleDiaVendedor(self, empleado_id, fecha_iso):
         return json.dumps(self.calendario_controller.detalle_dia(fecha_iso, empleado_id))
+
+    @Slot(result=str)
+    def listarDeudores(self):
+        return json.dumps(self.deuda_controller.listar_deudores())
+
+    @Slot(int, result=str)
+    def listarDeudasPorCliente(self, cliente_id):
+        return json.dumps(self.deuda_controller.listar_deudas_por_cliente(cliente_id))
+
+    @Slot(result=str)
+    def listarHistorial(self):
+        return json.dumps(self.historial_controller.listar())

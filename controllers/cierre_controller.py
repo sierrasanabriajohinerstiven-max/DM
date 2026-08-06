@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy.orm import joinedload
 
@@ -7,20 +7,30 @@ from models.asignacion import Asignacion, EstadoAsignacion
 from models.asignacion_detalle import AsignacionDetalle
 from models.cierre import Cierre
 from models.deuda import Deuda, EstadoDeuda
-from models.producto import Producto
+from models.empleado import Empleado
 from models.venta import Venta, TipoPago
+from models.historial import TipoAccionHistorial
 from controllers.venta_controller import VentaController, _rango_periodo, _periodo_actual
+from controllers.historial_controller import HistorialController
+
+
+def _formato_moneda(valor: float) -> str:
+    return f"${valor:,.0f}".replace(",", ".")
 
 
 class CierreController:
     def __init__(self):
         self.venta_controller = VentaController()
+        self.historial = HistorialController()
 
     def obtener_resumen(self, empleado_id: int) -> dict:
         with SessionLocal() as session:
             asignacion = (
                 session.query(Asignacion)
-                .options(joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto))
+                .options(
+                    joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
+                    joinedload(Asignacion.entregas),
+                )
                 .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
                 .first()
             )
@@ -70,6 +80,10 @@ class CierreController:
 
             cierre = session.query(Cierre).filter(Cierre.asignacion_id == asignacion.id).first()
 
+            deudas_valor_total = sum(v["valor"] for v in deudas_por_cliente.values())
+            total_entregado = sum(e.monto for e in asignacion.entregas)
+            diferencia = round(entregada_valor - (total_entregado + devuelta_valor + deudas_valor_total), 2)
+
             return {
                 "existe_asignacion": True,
                 "estado_asignacion": asignacion.estado.value,
@@ -84,14 +98,17 @@ class CierreController:
                 "ventas": self.venta_controller.resumen_por_empleado(empleado_id),
                 "deudas": {
                     "numero_clientes": len(deudas_por_cliente),
-                    "valor_total": sum(v["valor"] for v in deudas_por_cliente.values()),
+                    "valor_total": deudas_valor_total,
                     "clientes": list(deudas_por_cliente.values()),
+                },
+                "validacion": {
+                    "total_entregado": total_entregado,
+                    "diferencia": diferencia,
+                    "hay_perdida": diferencia > 1,
                 },
                 "cierre": (
                     {
                         "fecha_hora": cierre.fecha_hora.strftime("%d/%m/%Y %H:%M"),
-                        "efectivo_entregado": cierre.efectivo_entregado,
-                        "transferencias": cierre.transferencias,
                         "observaciones": cierre.observaciones or "",
                     }
                     if cierre
@@ -103,32 +120,76 @@ class CierreController:
         with SessionLocal() as session:
             asignacion = (
                 session.query(Asignacion)
-                .options(joinedload(Asignacion.detalles))
+                .options(joinedload(Asignacion.detalles), joinedload(Asignacion.entregas))
                 .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
                 .first()
             )
             if asignacion is None:
                 return {"ok": False, "error": "Este vendedor no tiene mercancía asignada este periodo."}
             if asignacion.estado == EstadoAsignacion.CERRADA:
-                return {"ok": False, "error": "La ruta de este vendedor ya fue cerrada."}
+                return {"ok": False, "error": "El mes de este vendedor ya fue cerrado."}
+
+            observaciones = (datos.get("observaciones") or "").strip() or None
+
+            # Se calcula la diferencia ANTES de mutar nada, para poder rechazar el cierre
+            # sin dejar cambios a medias si falta la explicacion de una perdida.
+            entregada_valor = 0.0
+            devuelta_valor = 0.0
+            for d in asignacion.detalles:
+                precio = d.producto.precio
+                entregada_valor += (d.cantidad_nueva + d.cantidad_trasladada) * precio
+                remanente = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
+                devuelta_valor += (d.cantidad_sobrante + max(0, remanente)) * precio
+
+            total_entregado = sum(e.monto for e in asignacion.entregas)
+
+            inicio, fin = _rango_periodo()
+            deudas = (
+                session.query(Deuda)
+                .filter(
+                    Deuda.empleado_id == empleado_id,
+                    Deuda.estado == EstadoDeuda.PENDIENTE,
+                    Deuda.fecha >= inicio,
+                    Deuda.fecha < fin,
+                )
+                .all()
+            )
+            deuda_valor_total = sum(d.cantidad * d.precio_unitario for d in deudas)
+            diferencia = round(entregada_valor - (total_entregado + devuelta_valor + deuda_valor_total), 2)
+
+            if diferencia > 1 and not observaciones:
+                return {
+                    "ok": False,
+                    "error": (
+                        f"Hay una diferencia de {_formato_moneda(diferencia)} sin explicar. "
+                        "Describe en observaciones por qué no se completó el monto antes de cerrar el mes."
+                    ),
+                }
 
             cierre = Cierre(
                 asignacion_id=asignacion.id,
                 fecha_hora=datetime.now(),
-                efectivo_entregado=float(datos.get("efectivo_entregado") or 0),
-                transferencias=float(datos.get("transferencias") or 0),
-                observaciones=(datos.get("observaciones") or "").strip() or None,
+                observaciones=observaciones,
             )
             session.add(cierre)
 
             for d in asignacion.detalles:
                 remanente = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
                 if remanente > 0:
+                    # El sobrante queda registrado pero NO vuelve al inventario todavia: al asignarle
+                    # mercancia de nuevo a este vendedor se le preguntara si la pasa a la nueva ruta
+                    # o la envia al inventario (ver AsignacionController.resolver_sobrantes).
                     d.cantidad_sobrante += remanente
-                    producto = session.get(Producto, d.producto_id)
-                    if producto is not None:
-                        producto.stock += remanente
 
             asignacion.estado = EstadoAsignacion.CERRADA
+            nombre_empleado = session.get(Empleado, empleado_id).nombre
+
             session.commit()
-            return {"ok": True}
+
+        detalle_perdida = f" — ⚠ diferencia sin explicar: {_formato_moneda(diferencia)}" if diferencia > 1 else ""
+        self.historial.registrar(
+            TipoAccionHistorial.CIERRE,
+            f"Se hizo cierre mensual a {nombre_empleado} (entregado: {_formato_moneda(total_entregado)}){detalle_perdida}",
+            nombre_empleado,
+        )
+        return {"ok": True}
