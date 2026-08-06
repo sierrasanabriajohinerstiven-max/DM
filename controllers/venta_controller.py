@@ -15,6 +15,7 @@ from models.historial import TipoAccionHistorial
 from models.consecutivo import Consecutivo, NOMBRE_FACTURA
 from controllers.historial_controller import HistorialController
 from utils.numero_a_letras import pesos_en_letras
+from utils.fechas import etiquetas_de_ciclos
 
 ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
 
@@ -54,16 +55,48 @@ class VentaController:
         contador.valor += 1
         return contador.valor
 
-    def productos_disponibles(self, empleado_id: int) -> list[dict]:
-        """Mercancia que el vendedor todavia tiene en mano (asignada - vendida) en el periodo actual."""
+    def asignaciones_del_vendedor(self, empleado_id: int) -> list[dict]:
+        """Ciclos de mercancia a los que se le puede afiliar una venta. Sirve para
+        registrar recibos que el vendedor entrega dias despues, contra el mes correcto."""
         with SessionLocal() as session:
-            asignacion = (
+            asignaciones = (
                 session.query(Asignacion)
-                .options(joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto))
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
-                .first()
+                .filter(Asignacion.empleado_id == empleado_id)
+                .order_by(Asignacion.id)
+                .all()
             )
-            if asignacion is None or asignacion.estado == EstadoAsignacion.CERRADA:
+            etiquetas = etiquetas_de_ciclos([(a.id, a.periodo) for a in asignaciones])
+            return [
+                {
+                    "id": a.id,
+                    "periodo": a.periodo.isoformat(),
+                    "etiqueta": etiquetas[a.id],
+                    "creada": a.fecha_creacion.strftime("%d/%m/%Y") if a.fecha_creacion else "",
+                    "cerrada": a.estado == EstadoAsignacion.CERRADA,
+                }
+                for a in reversed(asignaciones)
+            ]
+
+    def _asignacion_para_venta(self, session, empleado_id: int, asignacion_id: int | None):
+        """La asignacion elegida, o la del mes en curso si no se especifico ninguna."""
+        consulta = session.query(Asignacion).options(
+            joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto)
+        )
+        if asignacion_id is not None:
+            return consulta.filter(
+                Asignacion.id == asignacion_id, Asignacion.empleado_id == empleado_id
+            ).first()
+        return consulta.filter(
+            Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual()
+        ).first()
+
+    def productos_disponibles(self, empleado_id: int, asignacion_id: int | None = None) -> list[dict]:
+        """Mercancia que el vendedor todavia tiene en mano (asignada - vendida)."""
+        with SessionLocal() as session:
+            asignacion = self._asignacion_para_venta(session, empleado_id, asignacion_id)
+            if asignacion is None or (
+                asignacion_id is None and asignacion.estado == EstadoAsignacion.CERRADA
+            ):
                 return []
             resultado = []
             for d in asignacion.detalles:
@@ -88,9 +121,22 @@ class VentaController:
         monto_efectivo: float,
         monto_electronico: float,
         items: list[dict],
+        asignacion_id: int | None = None,
+        fecha_iso: str | None = None,
     ) -> dict:
+        """Registra una venta. `asignacion_id` y `fecha_iso` permiten cargar recibos
+        que el vendedor entrega dias despues, contra el ciclo y la fecha correctos."""
         if not items:
             return {"ok": False, "error": "La venta no tiene productos."}
+
+        fecha_venta = datetime.now()
+        if fecha_iso:
+            try:
+                fecha_venta = datetime.fromisoformat(fecha_iso)
+            except ValueError:
+                return {"ok": False, "error": "La fecha de la venta no es válida."}
+            if fecha_venta > datetime.now():
+                return {"ok": False, "error": "La venta no puede tener una fecha futura."}
 
         monto_efectivo = max(0.0, float(monto_efectivo))
         monto_electronico = max(0.0, float(monto_electronico))
@@ -110,13 +156,11 @@ class VentaController:
         pendiente = max(0.0, total_venta - recibido)
 
         with SessionLocal() as session:
-            asignacion = (
-                session.query(Asignacion)
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
-                .first()
-            )
+            asignacion = self._asignacion_para_venta(session, empleado_id, asignacion_id)
             if asignacion is None:
                 return {"ok": False, "error": "Este vendedor no tiene mercancía asignada este periodo."}
+            # Cargar una venta a un mes ya cerrado cambiaria las cuentas de un cierre
+            # que ya se firmo, asi que se bloquea aunque el ciclo se haya elegido a mano.
             if asignacion.estado == EstadoAsignacion.CERRADA:
                 return {"ok": False, "error": "El mes de este vendedor ya fue cerrado."}
 
@@ -142,7 +186,7 @@ class VentaController:
                 consecutivo=siguiente,
                 empleado_id=empleado_id,
                 cliente_id=cliente_id,
-                fecha=datetime.now(),
+                fecha=fecha_venta,
                 tipo_pago=TipoPago.CONTADO if pendiente <= 0.01 else TipoPago.CREDITO,
                 monto_efectivo=monto_efectivo,
                 monto_electronico=monto_electronico,
@@ -179,7 +223,7 @@ class VentaController:
                             venta_id=venta.id,
                             cantidad=cantidad,
                             precio_unitario=pendiente_linea / cantidad,
-                            fecha=date.today(),
+                            fecha=fecha_venta.date(),
                             estado=EstadoDeuda.PENDIENTE,
                         )
                     )
@@ -206,6 +250,72 @@ class VentaController:
             f"{nombre_empleado}, {nombre_cliente}",
         )
         return {"ok": True, "venta_id": venta_id, "consecutivo": consecutivo}
+
+    def listar_ventas(self, filtros: dict | None = None) -> list[dict]:
+        """Registro de ventas para la Cartera. Filtros opcionales: empleado_id,
+        cliente_id, desde, hasta (ISO) y tipo_pago."""
+        filtros = filtros or {}
+
+        with SessionLocal() as session:
+            consulta = session.query(Venta).options(
+                joinedload(Venta.detalles).joinedload(VentaDetalle.producto),
+                joinedload(Venta.cliente),
+                joinedload(Venta.empleado),
+            )
+
+            if filtros.get("empleado_id"):
+                consulta = consulta.filter(Venta.empleado_id == int(filtros["empleado_id"]))
+            if filtros.get("cliente_id"):
+                consulta = consulta.filter(Venta.cliente_id == int(filtros["cliente_id"]))
+            if filtros.get("tipo_pago"):
+                consulta = consulta.filter(Venta.tipo_pago == TipoPago(filtros["tipo_pago"]))
+            if filtros.get("desde"):
+                consulta = consulta.filter(Venta.fecha >= datetime.fromisoformat(filtros["desde"]))
+            if filtros.get("hasta"):
+                # El 'hasta' se entiende inclusive: se compara contra el final de ese dia.
+                fin = datetime.fromisoformat(filtros["hasta"]).replace(
+                    hour=23, minute=59, second=59
+                )
+                consulta = consulta.filter(Venta.fecha <= fin)
+
+            ventas = consulta.order_by(Venta.fecha.desc(), Venta.id.desc()).all()
+
+            resultado = []
+            for v in ventas:
+                total = sum(d.cantidad * d.precio_unitario for d in v.detalles)
+                recibido = v.monto_efectivo + v.monto_electronico
+                resultado.append(
+                    {
+                        "id": v.id,
+                        "consecutivo": f"{v.consecutivo:04d}",
+                        "fecha": v.fecha.strftime("%d/%m/%Y"),
+                        "fecha_hora": v.fecha.strftime("%d/%m/%Y %H:%M"),
+                        "vendedor": v.empleado.nombre,
+                        "empleado_id": v.empleado_id,
+                        "cliente": v.cliente.nombre,
+                        "cliente_id": v.cliente_id,
+                        "tipo_pago": v.tipo_pago.value,
+                        "forma_pago": ETIQUETAS_PAGO[v.tipo_pago],
+                        "monto_efectivo": v.monto_efectivo,
+                        "monto_electronico": v.monto_electronico,
+                        "recibido": round(recibido, 2),
+                        "pendiente": round(max(0.0, total - recibido), 2),
+                        "total": round(total, 2),
+                        "unidades": sum(d.cantidad for d in v.detalles),
+                        "productos": [
+                            {
+                                "codigo": d.producto.codigo,
+                                "nombre": d.producto.nombre,
+                                "descripcion": d.producto.descripcion,
+                                "cantidad": d.cantidad,
+                                "precio": d.precio_unitario,
+                                "subtotal": round(d.cantidad * d.precio_unitario, 2),
+                            }
+                            for d in v.detalles
+                        ],
+                    }
+                )
+            return resultado
 
     def datos_factura(self, venta_id: int) -> dict:
         """Todo lo que la plantilla necesita imprimir. Los campos sin dato van vacios."""

@@ -46,7 +46,7 @@ class CierreController:
             devuelta_unidades = 0
 
             for d in asignacion.detalles:
-                precio = d.producto.precio
+                precio = d.precio_unitario
                 total = d.cantidad_nueva + d.cantidad_trasladada
                 entregada_valor += total * precio
                 entregada_unidades += total
@@ -136,7 +136,7 @@ class CierreController:
             entregada_valor = 0.0
             devuelta_valor = 0.0
             for d in asignacion.detalles:
-                precio = d.producto.precio
+                precio = d.precio_unitario
                 entregada_valor += (d.cantidad_nueva + d.cantidad_trasladada) * precio
                 remanente = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
                 devuelta_valor += (d.cantidad_sobrante + max(0, remanente)) * precio

@@ -85,7 +85,7 @@ class CalendarioController:
                     grupo["hora"] = m.fecha
                 grupo["productos"].add(m.producto_id)
                 grupo["unidades"] += m.cantidad
-                grupo["valor"] += m.cantidad * m.producto.precio
+                grupo["valor"] += m.cantidad * m.precio_unitario
 
             asignaciones_data = [
                 {
@@ -161,7 +161,7 @@ class CalendarioController:
                         restante = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
                         if restante > 0:
                             unidades += restante
-                            valor += restante * d.producto.precio
+                            valor += restante * d.precio_unitario
                     if unidades > 0:
                         flotante_data.append({"empleado": a.empleado.nombre, "unidades": unidades, "valor": valor})
 

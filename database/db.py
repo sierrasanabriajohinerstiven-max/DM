@@ -55,6 +55,41 @@ def _migrar_columnas_nuevas():
             )
             conn.commit()
 
+        # Precio al que el vendedor recibio la mercancia. Antes se leia de productos.precio,
+        # lo que hacia que cambiar una lista de precios moviera deudas ya contraidas.
+        if "precio_unitario" not in columnas_detalle:
+            conn.exec_driver_sql(
+                "ALTER TABLE asignacion_detalle ADD COLUMN precio_unitario FLOAT NOT NULL DEFAULT 0"
+            )
+            # Las asignaciones anteriores nunca lo guardaron: se rellena con el precio
+            # actual del producto, que es la unica aproximacion disponible.
+            conn.exec_driver_sql(
+                """
+                UPDATE asignacion_detalle SET precio_unitario = COALESCE(
+                    (SELECT precio FROM productos WHERE productos.id = asignacion_detalle.producto_id), 0
+                )
+                WHERE precio_unitario = 0
+                """
+            )
+            conn.commit()
+
+        columnas_movimientos = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignacion_movimientos)")
+        }
+        if "precio_unitario" not in columnas_movimientos:
+            conn.exec_driver_sql(
+                "ALTER TABLE asignacion_movimientos ADD COLUMN precio_unitario FLOAT NOT NULL DEFAULT 0"
+            )
+            conn.exec_driver_sql(
+                """
+                UPDATE asignacion_movimientos SET precio_unitario = COALESCE(
+                    (SELECT precio FROM productos WHERE productos.id = asignacion_movimientos.producto_id), 0
+                )
+                WHERE precio_unitario = 0
+                """
+            )
+            conn.commit()
+
         columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
         if "monto_efectivo" not in columnas_ventas:
             conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN monto_efectivo FLOAT NOT NULL DEFAULT 0")
