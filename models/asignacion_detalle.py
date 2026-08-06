@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, ForeignKey, Boolean
+from sqlalchemy import Integer, Float, ForeignKey, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -18,6 +18,11 @@ class AsignacionDetalle(Base):
     cantidad_vendida: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cantidad_sobrante: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     sobrante_resuelto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    # Precio al que el vendedor recibio esta mercancia, promediado si se le entrego
+    # en varias tandas a precios distintos. Se guarda aqui y no se lee de Producto
+    # porque la deuda del vendedor no puede moverse cuando se cambia una lista de precios.
+    precio_unitario: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
 
     asignacion: Mapped["Asignacion"] = relationship(back_populates="detalles")
     producto: Mapped["Producto"] = relationship()
