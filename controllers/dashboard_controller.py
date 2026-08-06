@@ -72,7 +72,7 @@ class DashboardController:
             for a in asignaciones:
                 total_productos = len(a.detalles)
                 valor_total = sum(
-                    (d.cantidad_trasladada + d.cantidad_nueva) * d.producto.precio for d in a.detalles
+                    (d.cantidad_trasladada + d.cantidad_nueva) * d.precio_unitario for d in a.detalles
                 )
                 resultado.append(
                     {
@@ -118,7 +118,7 @@ class DashboardController:
                     .filter(Asignacion.empleado_id == v.id, Asignacion.periodo >= inicio_mes)
                     .all()
                 )
-                ventas = sum(d.cantidad_vendida * d.producto.precio for d in detalles_mes)
+                ventas = sum(d.cantidad_vendida * d.precio_unitario for d in detalles_mes)
                 recibos = len(detalles_mes)
 
                 recaudado = (

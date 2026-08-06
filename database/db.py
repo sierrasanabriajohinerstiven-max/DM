@@ -34,6 +34,7 @@ def init_db():
     import models.entrega_dinero  # noqa: F401
     import models.asignacion_movimiento  # noqa: F401
     import models.consecutivo  # noqa: F401
+    import models.recibo  # noqa: F401
 
     Base.metadata.create_all(engine)
     _migrar_columnas_nuevas()
@@ -52,6 +53,54 @@ def _migrar_columnas_nuevas():
         if "sobrante_resuelto" not in columnas_detalle:
             conn.exec_driver_sql(
                 "ALTER TABLE asignacion_detalle ADD COLUMN sobrante_resuelto BOOLEAN NOT NULL DEFAULT 0"
+            )
+            conn.commit()
+
+        # Precio al que el vendedor recibio la mercancia. Antes se leia de productos.precio,
+        # lo que hacia que cambiar una lista de precios moviera deudas ya contraidas.
+        if "precio_unitario" not in columnas_detalle:
+            conn.exec_driver_sql(
+                "ALTER TABLE asignacion_detalle ADD COLUMN precio_unitario FLOAT NOT NULL DEFAULT 0"
+            )
+            # Las asignaciones anteriores nunca lo guardaron: se rellena con el precio
+            # actual del producto, que es la unica aproximacion disponible.
+            conn.exec_driver_sql(
+                """
+                UPDATE asignacion_detalle SET precio_unitario = COALESCE(
+                    (SELECT precio FROM productos WHERE productos.id = asignacion_detalle.producto_id), 0
+                )
+                WHERE precio_unitario = 0
+                """
+            )
+            conn.commit()
+
+        # Numero del recibo de entrega de mercancia. Va con indice unico aparte
+        # porque SQLite no permite agregar una restriccion UNIQUE con ALTER TABLE.
+        columnas_asignaciones = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignaciones)")
+        }
+        if "consecutivo" not in columnas_asignaciones:
+            conn.exec_driver_sql("ALTER TABLE asignaciones ADD COLUMN consecutivo INTEGER")
+            conn.commit()
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_asignaciones_consecutivo "
+            "ON asignaciones (consecutivo)"
+        )
+
+        columnas_movimientos = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignacion_movimientos)")
+        }
+        if "precio_unitario" not in columnas_movimientos:
+            conn.exec_driver_sql(
+                "ALTER TABLE asignacion_movimientos ADD COLUMN precio_unitario FLOAT NOT NULL DEFAULT 0"
+            )
+            conn.exec_driver_sql(
+                """
+                UPDATE asignacion_movimientos SET precio_unitario = COALESCE(
+                    (SELECT precio FROM productos WHERE productos.id = asignacion_movimientos.producto_id), 0
+                )
+                WHERE precio_unitario = 0
+                """
             )
             conn.commit()
 
@@ -83,6 +132,22 @@ def _migrar_columnas_nuevas():
         conn.exec_driver_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_ventas_consecutivo ON ventas (consecutivo)"
         )
+
+        # Las ventas que ya existian pasan al libro unico de recibos conservando su
+        # numero. Va despues de crear ventas.consecutivo, que es de donde lo lee.
+        conn.exec_driver_sql(
+            """
+            INSERT INTO recibos (numero, tipo, fecha, descripcion, venta_id)
+            SELECT v.consecutivo, 'VENTA', v.fecha,
+                   'Venta a ' || COALESCE(
+                       (SELECT nombre FROM clientes WHERE clientes.id = v.cliente_id), 'cliente'),
+                   v.id
+            FROM ventas v
+            WHERE v.consecutivo > 0
+              AND NOT EXISTS (SELECT 1 FROM recibos r WHERE r.venta_id = v.id)
+            """
+        )
+        conn.commit()
 
         columnas_productos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(productos)")}
         if "recipiente" not in columnas_productos:
