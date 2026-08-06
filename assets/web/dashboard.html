@@ -267,7 +267,7 @@
                     <table class="tabla-inventario">
                         <thead>
                             <tr>
-                                <th>Nombre</th><th>Precio</th><th>Stock</th><th>Cantidad</th><th></th>
+                                <th>Código</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Descripción</th><th></th>
                             </tr>
                         </thead>
                         <tbody id="tabla-inventario-body"></tbody>
@@ -986,9 +986,15 @@
 <div class="overlay-modal" id="overlay-producto">
     <div class="modal">
         <h3 id="titulo-modal-producto">Nuevo producto</h3>
-        <div class="campo-modal">
-            <label>Nombre</label>
-            <input type="text" id="input-nombre-producto" placeholder="Ej. Jabón Lavanda" />
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Código</label>
+                <input type="text" id="input-codigo-producto" placeholder="Ej. 1001" />
+            </div>
+            <div class="campo-modal">
+                <label>Nombre</label>
+                <input type="text" id="input-nombre-producto" placeholder="Ej. Jabón Lavanda" />
+            </div>
         </div>
         <div class="fila-dos-campos">
             <div class="campo-modal">
@@ -1000,10 +1006,20 @@
                 <input type="number" id="input-stock-producto" min="0" step="1" />
             </div>
         </div>
+        <div class="campo-modal">
+            <label>Recipiente</label>
+            <select id="input-recipiente-producto">
+                <option value="pimpina">Pimpina</option>
+                <option value="tarro">Tarro</option>
+                <option value="bolsa">Bolsa</option>
+                <option value="unidad">Unidad</option>
+            </select>
+        </div>
+        <p class="modal-subtitulo">Peso o volumen (opcional)</p>
         <div class="fila-dos-campos">
             <div class="campo-modal">
                 <label>Cantidad</label>
-                <input type="number" id="input-cantidad-producto" min="0" step="0.01" />
+                <input type="number" id="input-cantidad-producto" min="0" step="0.01" placeholder="Dejar vacío si no aplica" />
             </div>
             <div class="campo-modal">
                 <label>Unidad</label>
@@ -1015,6 +1031,8 @@
                 </select>
             </div>
         </div>
+        <p class="ayuda-modal">En la factura saldrá como: <strong id="vista-previa-descripcion">Unidad</strong></p>
+        <p class="texto-error" id="error-producto" style="display: none"></p>
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-producto">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-producto">Guardar</button>
@@ -1643,6 +1661,25 @@
     <h2>Observaciones</h2>
     <p id="imprimible-cierre-observaciones"></p>
 </div>
+
+<!-- Factura de venta: las hojas las arma dashboard.js segun cuantos productos traiga -->
+<!-- ---------- Modal: venta registrada, ofrece la factura ---------- -->
+<div class="overlay-modal" id="overlay-factura">
+    <div class="modal">
+        <h3>Venta registrada</h3>
+        <p class="ayuda-modal">
+            Se guardó como factura N.º <strong id="factura-consecutivo">0000</strong>.
+            Puedes imprimirla ahora para entregársela al cliente.
+        </p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cerrar-factura">Cerrar</button>
+            <button class="boton-secundario" id="btn-exportar-factura-pdf">Exportar PDF</button>
+            <button class="boton-primario" id="btn-imprimir-factura">Imprimir factura</button>
+        </div>
+    </div>
+</div>
+
+<div id="area-imprimible-factura" class="area-imprimible"></div>
 
 <script src="qwebchannel.js"></script>
 <script src="dashboard.js"></script>

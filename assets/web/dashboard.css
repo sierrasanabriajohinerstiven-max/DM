@@ -1088,6 +1088,16 @@ table.tabla-inventario tr:last-child td {
     display: block;
 }
 
+.ayuda-modal {
+    margin: 4px 0 12px;
+    font-size: 11.5px;
+    color: var(--texto-secundario);
+}
+
+.ayuda-modal strong {
+    color: var(--texto-principal);
+}
+
 .campo-modal {
     margin-bottom: 12px;
 }
@@ -1787,20 +1797,42 @@ table.tabla-inventario tr:last-child td {
     display: none;
 }
 
+/* La factura define su propia hoja carta al milimetro, asi que la pagina no
+   puede aportar margenes propios. Los otros imprimibles los recuperan abajo. */
+@page {
+    size: letter;
+    margin: 0;
+}
+
 @media print {
+    /* En pantalla el dashboard es una app de alto fijo (height:100% + overflow:hidden
+       + body flex). Al imprimir eso recorta todo a una sola pagina, asi que se suelta. */
+    html,
+    body {
+        height: auto;
+        overflow: visible;
+        display: block;
+        background: #fff;
+    }
+
     body > *:not(.area-imprimible) {
         display: none !important;
     }
 
     .area-imprimible {
         display: none !important;
-        padding: 20px;
+        padding: 1.5cm;
         color: #111827;
         font-family: "Segoe UI", Roboto, Arial, sans-serif;
     }
 
     .area-imprimible.activa {
         display: block !important;
+    }
+
+    /* La hoja de la factura ya trae su propio padding interno. */
+    #area-imprimible-factura {
+        padding: 0;
     }
 
     .area-imprimible h1 {
@@ -1863,6 +1895,296 @@ table.tabla-inventario tr:last-child td {
         font-weight: 700;
         text-align: right;
     }
+}
+
+/* ---------- Factura de venta ----------
+   Medidas en cm porque esto se imprime: la hoja es carta exacta (21.59 x 27.94).
+   Vive dentro de .area-imprimible, asi que en pantalla esta oculta.            */
+
+.factura-hoja {
+    position: relative;
+    width: 21.59cm;
+    height: 27.94cm;
+    background: #fff;
+    overflow: hidden;
+    color: #1226a8;
+    padding: 0.85cm 0.9cm 0.7cm;
+    font-family: Arial, "Segoe UI", sans-serif;
+
+    /* Lo ajusta el JS cuando hay que comprimir para no partir la factura en dos hojas. */
+    --factura-alto-fila: 0.46cm;
+}
+
+.factura-hoja + .factura-hoja {
+    page-break-before: always;
+}
+
+.factura-adorno {
+    position: absolute;
+    pointer-events: none;
+}
+
+.factura-adorno-sup { top: 0; left: 0; width: 9.4cm; }
+.factura-adorno-inf { bottom: 0; left: 0; width: 100%; }
+
+.factura-contenido {
+    position: relative;
+    z-index: 2;
+}
+
+/* Dato escrito sobre una linea. Si viene vacio, solo queda la linea. */
+.factura-campo {
+    border-bottom: 1px solid #1226a8;
+    padding: 0 0.12cm 1px;
+    font-weight: 400;
+    color: #101010;
+    min-width: 0.8cm;
+    display: inline-block;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+/* ----- Encabezado ----- */
+
+.factura-enc {
+    display: grid;
+    grid-template-columns: 7.4cm 1fr 4.4cm;
+    gap: 0.15cm;
+    align-items: start;
+}
+
+.factura-logo {
+    width: 7.4cm;
+    display: block;
+    margin-top: 0.45cm;
+}
+
+.factura-datos { padding-top: 0.35cm; }
+
+.factura-nombre-empresa {
+    font-size: 13pt;
+    font-weight: 800;
+    white-space: nowrap;
+    font-family: "Arial Black", Arial, sans-serif;
+}
+
+.factura-lema {
+    margin-bottom: 0.22cm;
+    font-size: 8pt;
+    font-style: italic;
+    font-weight: 700;
+}
+
+.factura-contacto {
+    display: flex;
+    gap: 0.16cm;
+    align-items: flex-start;
+    margin-bottom: 0.14cm;
+    font-size: 7.5pt;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.factura-contacto svg { flex: none; margin-top: 1px; }
+
+.factura-nit {
+    display: flex;
+    align-items: baseline;
+    gap: 0.12cm;
+    font-size: 7.5pt;
+    font-weight: 700;
+    margin-top: 0.2cm;
+}
+
+.factura-nit .factura-campo { min-width: 3.6cm; }
+
+.factura-caja-numero {
+    border: 1.4px solid #1226a8;
+    border-radius: 2px;
+    padding: 0.14cm 0.1cm 0.18cm;
+    text-align: center;
+}
+
+.factura-caja-numero .rotulo { font-size: 7.5pt; font-weight: 800; }
+
+.factura-caja-numero .numero {
+    color: #e0121b;
+    font-size: 18pt;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-top: 0.08cm;
+    min-height: 0.72cm;
+}
+
+.factura-fecha { margin-top: 0.5cm; text-align: center; }
+
+.factura-fecha .rotulo { font-size: 7.5pt; font-weight: 800; margin-bottom: 0.22cm; }
+
+.factura-fecha-campos {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.08cm;
+    font-size: 8.5pt;
+}
+
+.factura-fecha-campos .factura-campo { min-width: 0.85cm; text-align: center; }
+.factura-fecha-campos .factura-campo.anio { min-width: 1.25cm; }
+
+.factura-separador {
+    border: none;
+    border-top: 1.3px solid #1226a8;
+    margin: 0.4cm 0 0;
+}
+
+.factura-separador + .factura-separador { margin-top: 0.06cm; }
+
+/* ----- Datos del cliente ----- */
+
+.factura-cliente { margin-top: 0.38cm; }
+
+.factura-fila {
+    display: flex;
+    align-items: baseline;
+    gap: 0.18cm;
+    margin-bottom: 0.34cm;
+    font-size: 8.5pt;
+    font-weight: 700;
+}
+
+.factura-fila .factura-campo { flex: 1; }
+.factura-fila .factura-campo.corto { flex: 0 0 3.6cm; }
+
+.factura-caja-vendedor {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1.4px solid #1226a8;
+    border-radius: 2px;
+    margin: 0.42cm 0 0.36cm;
+}
+
+.factura-caja-vendedor > div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.18cm;
+    padding: 0.24cm 0.28cm;
+    font-size: 8.5pt;
+    font-weight: 800;
+}
+
+.factura-caja-vendedor > div:first-child { border-right: 1.4px solid #1226a8; }
+.factura-caja-vendedor .factura-campo { flex: 1; font-weight: 400; }
+
+/* ----- Tabla de productos ----- */
+
+table.factura-productos {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+table.factura-productos th {
+    background: #1226a8;
+    color: #fff;
+    font-size: 7pt;
+    font-weight: 800;
+    line-height: 1.2;
+    padding: 0.16cm 0.08cm;
+    border: 1.1px solid #1226a8;
+    text-transform: uppercase;
+
+    /* Sin esto el fondo azul del encabezado no sale impreso. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+table.factura-productos td {
+    border: 1.1px solid #1226a8;
+    height: var(--factura-alto-fila);
+    padding: 0 0.16cm;
+    font-size: 8pt;
+    color: #101010;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+table.factura-productos td.nombre,
+table.factura-productos td.desc { text-align: left; }
+
+table.factura-productos td.sin-borde {
+    border-left: none;
+    border-bottom: none;
+}
+
+table.factura-productos td.rotulo-total {
+    text-align: right;
+    font-weight: 800;
+    color: #1226a8;
+    font-size: 8.5pt;
+    height: 0.62cm;
+}
+
+table.factura-productos td.valor-total {
+    font-weight: 800;
+    color: #101010;
+    font-size: 9.5pt;
+    text-align: left;
+    height: 0.62cm;
+}
+
+table.factura-productos td.valor-total .simbolo {
+    color: #1226a8;
+    font-size: 11pt;
+    margin-right: 0.18cm;
+}
+
+/* ----- Total en letras ----- */
+
+.factura-letras {
+    border: 1.4px solid #1226a8;
+    border-radius: 2px;
+    padding: 0.22cm 0.28cm 0.26cm;
+    margin-top: 0.3cm;
+}
+
+.factura-letras .primera {
+    display: flex;
+    align-items: baseline;
+    gap: 0.18cm;
+    font-size: 8.5pt;
+    font-weight: 800;
+    margin-bottom: 0.3cm;
+}
+
+.factura-letras .primera .factura-campo { flex: 1; }
+.factura-letras .segunda { border-bottom: 1px solid #1226a8; height: 1px; }
+
+/* ----- Firma ----- */
+
+.factura-firma { margin-top: 0.62cm; text-align: center; }
+
+/* Va vacia: la firma el cliente a mano. */
+.factura-firma .espacio { height: 0.72cm; }
+.factura-firma .linea { width: 74%; margin: 0 auto; border-bottom: 1.2px solid #1226a8; }
+.factura-firma .rotulo { margin-top: 0.12cm; font-size: 8pt; font-weight: 800; }
+
+/* ----- Texto legal ----- */
+
+.factura-legal {
+    margin-top: 0.38cm;
+    text-align: center;
+    font-size: 6.5pt;
+    line-height: 1.45;
+}
+
+.factura-legal div { margin-bottom: 0.2cm; }
+
+.factura-paginacion {
+    margin-top: 0.2cm;
+    text-align: right;
+    font-size: 7pt;
+    font-weight: 700;
 }
 
 /* ---------- Placeholder "proximamente" ---------- */
