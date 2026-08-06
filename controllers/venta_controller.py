@@ -1,6 +1,5 @@
 from datetime import date, datetime
 
-from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from config import EMPRESA
@@ -12,9 +11,11 @@ from models.empleado import Empleado
 from models.venta import Venta, VentaDetalle, TipoPago
 from models.deuda import Deuda, EstadoDeuda
 from models.historial import TipoAccionHistorial
-from models.consecutivo import Consecutivo, NOMBRE_FACTURA
+from models.consecutivo import siguiente_numero
+from models.recibo import Recibo, TipoRecibo
 from controllers.historial_controller import HistorialController
 from utils.numero_a_letras import pesos_en_letras
+from utils.fechas import etiquetas_de_ciclos
 
 ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
 
@@ -40,30 +41,48 @@ class VentaController:
     def __init__(self):
         self.historial = HistorialController()
 
-    def _siguiente_consecutivo(self, session) -> int:
-        """Numero de la proxima factura. Solo sube: si se borra una venta, su
-        numero no se reparte otra vez, porque esa factura ya la tiene el cliente."""
-        contador = session.get(Consecutivo, NOMBRE_FACTURA)
-        if contador is None:
-            # Base que ya traia ventas: el contador arranca en la factura mas alta.
-            maximo = session.query(func.max(Venta.consecutivo)).scalar() or 0
-            contador = Consecutivo(nombre=NOMBRE_FACTURA, valor=maximo)
-            session.add(contador)
-            session.flush()
-
-        contador.valor += 1
-        return contador.valor
-
-    def productos_disponibles(self, empleado_id: int) -> list[dict]:
-        """Mercancia que el vendedor todavia tiene en mano (asignada - vendida) en el periodo actual."""
+    def asignaciones_del_vendedor(self, empleado_id: int) -> list[dict]:
+        """Ciclos de mercancia a los que se le puede afiliar una venta. Sirve para
+        registrar recibos que el vendedor entrega dias despues, contra el mes correcto."""
         with SessionLocal() as session:
-            asignacion = (
+            asignaciones = (
                 session.query(Asignacion)
-                .options(joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto))
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
-                .first()
+                .filter(Asignacion.empleado_id == empleado_id)
+                .order_by(Asignacion.id)
+                .all()
             )
-            if asignacion is None or asignacion.estado == EstadoAsignacion.CERRADA:
+            etiquetas = etiquetas_de_ciclos([(a.id, a.periodo) for a in asignaciones])
+            return [
+                {
+                    "id": a.id,
+                    "periodo": a.periodo.isoformat(),
+                    "etiqueta": etiquetas[a.id],
+                    "creada": a.fecha_creacion.strftime("%d/%m/%Y") if a.fecha_creacion else "",
+                    "cerrada": a.estado == EstadoAsignacion.CERRADA,
+                }
+                for a in reversed(asignaciones)
+            ]
+
+    def _asignacion_para_venta(self, session, empleado_id: int, asignacion_id: int | None):
+        """La asignacion elegida, o la del mes en curso si no se especifico ninguna."""
+        consulta = session.query(Asignacion).options(
+            joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto)
+        )
+        if asignacion_id is not None:
+            return consulta.filter(
+                Asignacion.id == asignacion_id, Asignacion.empleado_id == empleado_id
+            ).first()
+        return consulta.filter(
+            Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual()
+        ).first()
+
+    def productos_disponibles(self, empleado_id: int, asignacion_id: int | None = None) -> list[dict]:
+        """Mercancia que el vendedor todavia tiene en mano (asignada - vendida)."""
+        with SessionLocal() as session:
+            asignacion = self._asignacion_para_venta(session, empleado_id, asignacion_id)
+            if asignacion is None or (
+                asignacion_id is None and asignacion.estado == EstadoAsignacion.CERRADA
+            ):
                 return []
             resultado = []
             for d in asignacion.detalles:
@@ -88,9 +107,22 @@ class VentaController:
         monto_efectivo: float,
         monto_electronico: float,
         items: list[dict],
+        asignacion_id: int | None = None,
+        fecha_iso: str | None = None,
     ) -> dict:
+        """Registra una venta. `asignacion_id` y `fecha_iso` permiten cargar recibos
+        que el vendedor entrega dias despues, contra el ciclo y la fecha correctos."""
         if not items:
             return {"ok": False, "error": "La venta no tiene productos."}
+
+        fecha_venta = datetime.now()
+        if fecha_iso:
+            try:
+                fecha_venta = datetime.fromisoformat(fecha_iso)
+            except ValueError:
+                return {"ok": False, "error": "La fecha de la venta no es válida."}
+            if fecha_venta > datetime.now():
+                return {"ok": False, "error": "La venta no puede tener una fecha futura."}
 
         monto_efectivo = max(0.0, float(monto_efectivo))
         monto_electronico = max(0.0, float(monto_electronico))
@@ -110,13 +142,11 @@ class VentaController:
         pendiente = max(0.0, total_venta - recibido)
 
         with SessionLocal() as session:
-            asignacion = (
-                session.query(Asignacion)
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
-                .first()
-            )
+            asignacion = self._asignacion_para_venta(session, empleado_id, asignacion_id)
             if asignacion is None:
                 return {"ok": False, "error": "Este vendedor no tiene mercancía asignada este periodo."}
+            # Cargar una venta a un mes ya cerrado cambiaria las cuentas de un cierre
+            # que ya se firmo, asi que se bloquea aunque el ciclo se haya elegido a mano.
             if asignacion.estado == EstadoAsignacion.CERRADA:
                 return {"ok": False, "error": "El mes de este vendedor ya fue cerrado."}
 
@@ -136,13 +166,13 @@ class VentaController:
                         "error": f"No hay suficiente mercancía de {nombre} en poder del vendedor. Disponible: {disponible}.",
                     }
 
-            siguiente = self._siguiente_consecutivo(session)
+            siguiente = siguiente_numero(session)
 
             venta = Venta(
                 consecutivo=siguiente,
                 empleado_id=empleado_id,
                 cliente_id=cliente_id,
-                fecha=datetime.now(),
+                fecha=fecha_venta,
                 tipo_pago=TipoPago.CONTADO if pendiente <= 0.01 else TipoPago.CREDITO,
                 monto_efectivo=monto_efectivo,
                 monto_electronico=monto_electronico,
@@ -179,13 +209,24 @@ class VentaController:
                             venta_id=venta.id,
                             cantidad=cantidad,
                             precio_unitario=pendiente_linea / cantidad,
-                            fecha=date.today(),
+                            fecha=fecha_venta.date(),
                             estado=EstadoDeuda.PENDIENTE,
                         )
                     )
 
             nombre_empleado = session.get(Empleado, empleado_id).nombre
             nombre_cliente = session.get(Cliente, cliente_id).nombre
+
+            # Queda anotada en el libro unico, junto a las entregas a vendedores.
+            session.add(
+                Recibo(
+                    numero=siguiente,
+                    tipo=TipoRecibo.VENTA,
+                    fecha=fecha_venta,
+                    descripcion=f"Venta a {nombre_cliente} · vendió {nombre_empleado}",
+                    venta_id=venta.id,
+                )
+            )
 
             session.commit()
 
@@ -256,6 +297,9 @@ class VentaController:
                     "barrio": cliente.barrio or "",
                     "direccion": cliente.direccion or "",
                 },
+                "titulo_numero": "FACTURA DE VENTA No.",
+                "rotulo_vendedor": "VENDEDOR / COROCITO:",
+                "rotulo_firma": "FIRMA DEL CLIENTE",
                 "vendedor": venta.empleado.nombre,
                 "forma_pago": ETIQUETAS_PAGO[venta.tipo_pago],
                 "items": items,

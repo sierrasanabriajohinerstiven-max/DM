@@ -13,6 +13,8 @@ from controllers.empleado_controller import EmpleadoController
 from controllers.asignacion_controller import AsignacionController, obtener_fecha_limite_mes_actual
 from controllers.venta_controller import VentaController
 from controllers.deuda_controller import DeudaController
+from controllers.cartera_controller import CarteraController
+from controllers.recibo_controller import ReciboController
 from controllers.historial_controller import HistorialController
 from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
@@ -35,6 +37,8 @@ class AppBridge(QObject):
         self.asignacion_controller = AsignacionController()
         self.venta_controller = VentaController()
         self.deuda_controller = DeudaController()
+        self.cartera_controller = CarteraController()
+        self.recibo_controller = ReciboController()
         self.historial_controller = HistorialController()
         self.cierre_controller = CierreController()
         self.calendario_controller = CalendarioController()
@@ -379,6 +383,33 @@ class AppBridge(QObject):
     @Slot(int, result=str)
     def listarDeudasPorCliente(self, cliente_id):
         return json.dumps(self.deuda_controller.listar_deudas_por_cliente(cliente_id))
+
+    @Slot(result=str)
+    def obtenerCarteraVendedores(self):
+        return json.dumps(self.cartera_controller.resumen_vendedores())
+
+    @Slot(int, result=str)
+    def obtenerEstadoCuentaVendedor(self, empleado_id):
+        return json.dumps(self.cartera_controller.estado_cuenta(empleado_id))
+
+    @Slot(int, int, float, str, result=str)
+    def registrarAbonoCartera(self, empleado_id, asignacion_id, monto, observaciones):
+        return json.dumps(
+            self.cartera_controller.registrar_abono(empleado_id, asignacion_id, monto, observaciones)
+        )
+
+    @Slot(str, result=str)
+    def listarRegistroVentas(self, filtros_json):
+        filtros = json.loads(filtros_json) if filtros_json else {}
+        return json.dumps(self.recibo_controller.listar(filtros))
+
+    @Slot(int, result=str)
+    def obtenerDatosEntrega(self, asignacion_id):
+        return json.dumps(self.recibo_controller.datos_entrega(asignacion_id))
+
+    @Slot(int, result=str)
+    def obtenerDatosRecibo(self, numero):
+        return json.dumps(self.recibo_controller.datos_impresion(numero))
 
     @Slot(result=str)
     def listarHistorial(self):

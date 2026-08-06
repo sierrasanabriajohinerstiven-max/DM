@@ -55,7 +55,7 @@ class AsignacionController:
                 resumen[a.empleado_id] = {
                     "productos": len(detalles),
                     "total_unidades": sum(_cantidad_total(d) for d in detalles),
-                    "total_valor": sum(_cantidad_total(d) * d.producto.precio for d in detalles),
+                    "total_valor": sum(_cantidad_total(d) * d.precio_unitario for d in detalles),
                     "fecha_limite": a.fecha_limite.isoformat() if a.fecha_limite else None,
                 }
             return resumen
@@ -73,6 +73,7 @@ class AsignacionController:
             )
             if asignacion is None:
                 return {
+                    "asignacion_id": None,
                     "fecha_limite": None,
                     "detalles": [],
                     "entregas": [],
@@ -81,17 +82,18 @@ class AsignacionController:
                     "saldo": 0.0,
                 }
 
-            valor_bruto = sum(_cantidad_total(d) * d.producto.precio for d in asignacion.detalles)
+            valor_bruto = sum(_cantidad_total(d) * d.precio_unitario for d in asignacion.detalles)
             total_entregado = sum(e.monto for e in asignacion.entregas)
 
             return {
+                "asignacion_id": asignacion.id,
                 "fecha_limite": asignacion.fecha_limite.isoformat() if asignacion.fecha_limite else None,
                 "detalles": [
                     {
                         "detalle_id": d.id,
                         "producto_id": d.producto_id,
                         "nombre": d.producto.nombre,
-                        "precio": d.producto.precio,
+                        "precio": d.precio_unitario,
                         "cantidad": _cantidad_total(d),
                     }
                     for d in asignacion.detalles
@@ -110,6 +112,22 @@ class AsignacionController:
                 "total_entregado": total_entregado,
                 "saldo": max(0.0, valor_bruto - total_entregado),
             }
+
+    @staticmethod
+    def _sumar_mercancia(detalle: AsignacionDetalle, cantidad: int, precio: float, trasladada: bool = False):
+        """Suma mercancia al detalle y recalcula su precio como promedio ponderado.
+
+        Sin esto, entregarle mas producto a un precio distinto revaluaria el que el
+        vendedor ya tenia en la mano y le moveria una deuda que ya estaba contraida."""
+        cantidad_previa = _cantidad_total(detalle)
+        valor_previo = cantidad_previa * (detalle.precio_unitario or 0.0)
+        total = cantidad_previa + cantidad
+
+        detalle.precio_unitario = ((valor_previo + cantidad * precio) / total) if total else precio
+        if trasladada:
+            detalle.cantidad_trasladada += cantidad
+        else:
+            detalle.cantidad_nueva += cantidad
 
     def registrar_entrega(self, empleado_id: int, monto: float, observaciones: str | None) -> dict:
         monto = float(monto)
@@ -213,13 +231,14 @@ class AsignacionController:
                     session.add(detalle)
 
                 producto.stock -= cantidad
-                detalle.cantidad_nueva += cantidad
+                self._sumar_mercancia(detalle, cantidad, producto.precio)
                 session.add(
                     AsignacionMovimiento(
                         asignacion_id=asignacion.id,
                         producto_id=producto_id,
                         fecha=ahora,
                         cantidad=cantidad,
+                        precio_unitario=producto.precio,
                     )
                 )
 
@@ -258,7 +277,7 @@ class AsignacionController:
                     "detalle_id": d.id,
                     "producto_id": d.producto_id,
                     "nombre": d.producto.nombre,
-                    "precio": d.producto.precio,
+                    "precio": d.precio_unitario,
                     "cantidad": d.cantidad_sobrante,
                 }
                 for d in detalles
@@ -294,7 +313,7 @@ class AsignacionController:
 
             nombre_empleado = session.get(Empleado, empleado_id).nombre
             total_unidades = sum(d.cantidad_sobrante for d in pendientes)
-            total_valor = sum(d.cantidad_sobrante * d.producto.precio for d in pendientes)
+            total_valor = sum(d.cantidad_sobrante * d.precio_unitario for d in pendientes)
 
             if accion == "inventario":
                 for d in pendientes:
@@ -324,7 +343,11 @@ class AsignacionController:
                             cantidad_sobrante=0,
                         )
                         session.add(detalle_nuevo)
-                    detalle_nuevo.cantidad_trasladada += d.cantidad_sobrante
+                    # Viajan al precio al que el vendedor ya los debe: trasladarlos
+                    # no puede revaluar una deuda que ya estaba contraida.
+                    self._sumar_mercancia(
+                        detalle_nuevo, d.cantidad_sobrante, d.precio_unitario, trasladada=True
+                    )
                     d.sobrante_resuelto = True
                     session.add(
                         AsignacionMovimiento(
@@ -332,6 +355,7 @@ class AsignacionController:
                             producto_id=d.producto_id,
                             fecha=ahora,
                             cantidad=d.cantidad_sobrante,
+                            precio_unitario=d.precio_unitario,
                         )
                     )
 
@@ -443,10 +467,10 @@ class AsignacionController:
             total_valor = 0.0
             for d in detalles:
                 cantidad = _cantidad_total(d)
-                subtotal = cantidad * d.producto.precio
+                subtotal = cantidad * d.precio_unitario
                 total_unidades += cantidad
                 total_valor += subtotal
-                ws.append([d.producto.nombre, cantidad, d.producto.precio, subtotal])
+                ws.append([d.producto.nombre, cantidad, d.precio_unitario, subtotal])
 
             ws.append([])
             fila_total = ws.max_row + 1

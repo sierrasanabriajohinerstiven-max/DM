@@ -18,6 +18,10 @@ class Asignacion(Base):
     __tablename__ = "asignaciones"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Numero del recibo de entrega. Se asigna la primera vez que se emite y queda
+    # fijo: si se generara al imprimir, cada reimpresion daria un numero distinto
+    # y el papel del vendedor no coincidiria con el registro.
+    consecutivo: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True)
     empleado_id: Mapped[int] = mapped_column(ForeignKey("empleados.id"), nullable=False)
     periodo: Mapped[date] = mapped_column(Date, nullable=False)  # primer día del mes
     fecha_creacion: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

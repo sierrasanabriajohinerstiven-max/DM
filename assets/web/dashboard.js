@@ -39,7 +39,7 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "deudas", "cierre", "calendario", "historial"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "cartera", "cierre", "calendario", "historial"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
@@ -47,7 +47,7 @@
         ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
         vendedores: { titulo: "Vendedores", subtitulo: "Administra tu equipo de distribuidores" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "Entrega productos del inventario a tus vendedores" },
-        deudas: { titulo: "Deudas y pagos", subtitulo: "Clientes con deudas pendientes" },
+        cartera: { titulo: "Cartera", subtitulo: "Lo que te deben los vendedores y los clientes" },
         cierre: { titulo: "Cierre de Ruta", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
         historial: { titulo: "Historial de acciones", subtitulo: "Todos los movimientos registrados en el sistema" },
@@ -72,7 +72,7 @@
             if (nombre === "ubicaciones") cargarUbicaciones();
             if (nombre === "vendedores") cargarVendedores();
             if (nombre === "asignacion") cargarTarjetasVendedores();
-            if (nombre === "deudas") cargarDeudores();
+            if (nombre === "cartera") cargarCartera();
             if (nombre === "cierre") cargarTarjetasCierre();
             if (nombre === "calendario") cargarCalendario();
             if (nombre === "historial") cargarHistorial();
@@ -1535,39 +1535,16 @@
         document.getElementById(id).classList.add("activa");
     }
 
-    function prepararAreaImprimible() {
-        activarAreaImprimible("area-imprimible");
-        const { fecha_limite: fechaLimite, detalles } = asignacionDetalleActual;
-        document.getElementById("imprimible-titulo").textContent =
-            `Mercancía asignada · ${asignacionEmpleadoActual ? asignacionEmpleadoActual.nombre : ""}`;
-        document.getElementById("imprimible-fecha-limite").textContent = fechaLimite
-            ? `Fecha límite de devolución: ${new Date(fechaLimite + "T00:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" })}`
-            : "Fecha límite de devolución: sin definir";
-
-        const tbody = document.getElementById("imprimible-tabla-body");
-        tbody.innerHTML = "";
-        let totalUnidades = 0;
-        let totalValor = 0;
-        detalles.forEach((d) => {
-            totalUnidades += d.cantidad;
-            totalValor += d.cantidad * d.precio;
-            const tr = document.createElement("tr");
-            tr.innerHTML = `<td>${d.nombre}</td><td>${d.cantidad}</td><td>${formatoMoneda(d.precio)}</td><td>${formatoMoneda(d.cantidad * d.precio)}</td>`;
-            tbody.appendChild(tr);
-        });
-
-        document.getElementById("imprimible-totales").textContent =
-            `Total unidades: ${totalUnidades} — Total mercancía: ${formatoMoneda(totalValor)}`;
-    }
-
+    // La mercancía entregada se imprime con el mismo formato de la factura: para el
+    // vendedor es una compra a crédito, así que el papel es el recibo de esa entrega.
     document.getElementById("btn-imprimir-asignacion").addEventListener("click", () => {
-        prepararAreaImprimible();
-        bridge.imprimirVista();
+        if (!asignacionDetalleActual || !asignacionDetalleActual.asignacion_id) return;
+        imprimirDocumento(porEntrega(asignacionDetalleActual.asignacion_id));
     });
 
     document.getElementById("btn-exportar-pdf-asignacion").addEventListener("click", () => {
-        prepararAreaImprimible();
-        bridge.exportarVistaPdf(nombreArchivoAsignacion());
+        if (!asignacionDetalleActual || !asignacionDetalleActual.asignacion_id) return;
+        exportarDocumentoPdf(porEntrega(asignacionDetalleActual.asignacion_id));
     });
 
     document.getElementById("btn-exportar-excel-asignacion").addEventListener("click", () => {
@@ -1864,7 +1841,7 @@
                <div class="factura-firma">
                    <div class="espacio"></div>
                    <div class="linea"></div>
-                   <div class="rotulo">FIRMA DEL CLIENTE</div>
+                   <div class="rotulo">${esc(datos.rotulo_firma || "FIRMA DEL CLIENTE")}</div>
                </div>
                <div class="factura-legal">
                    ${empresa.legal.map((t) => `<div>${esc(t)}</div>`).join("")}
@@ -1911,7 +1888,7 @@
 
                     <div>
                         <div class="factura-caja-numero">
-                            <div class="rotulo">FACTURA DE VENTA No.</div>
+                            <div class="rotulo">${esc(datos.titulo_numero || "FACTURA DE VENTA No.")}</div>
                             <div class="numero">${esc(datos.consecutivo)}</div>
                         </div>
                         <div class="factura-fecha">
@@ -1951,7 +1928,7 @@
 
                 <div class="factura-caja-vendedor">
                     <div>
-                        <label>VENDEDOR / COROCITO:</label>
+                        <label>${esc(datos.rotulo_vendedor || "VENDEDOR / COROCITO:")}</label>
                         <span class="factura-campo">${esc(datos.vendedor)}</span>
                     </div>
                     <div>
@@ -1991,8 +1968,10 @@
         activarAreaImprimible("area-imprimible-factura");
     }
 
-    function conFactura(ventaId, alListo) {
-        bridge.obtenerDatosFactura(ventaId, (json) => {
+    // El documento se pide de tres formas distintas (por venta, por número de recibo
+    // o por ciclo de mercancía), pero se dibuja y se imprime siempre igual.
+    function conDocumento(pedir, alListo) {
+        pedir((json) => {
             const datos = JSON.parse(json);
             if (!datos.ok) return;
             prepararFactura(datos);
@@ -2000,15 +1979,30 @@
         });
     }
 
+    function nombreArchivoDocumento(datos) {
+        const quien = (datos.cliente.nombre || "documento").trim().replace(/\s+/g, "_");
+        const clase = datos.titulo_numero && datos.titulo_numero.startsWith("ENTREGA") ? "Entrega" : "Factura";
+        return `${clase}_${datos.consecutivo}_${quien}`;
+    }
+
+    function imprimirDocumento(pedir) {
+        conDocumento(pedir, () => bridge.imprimirFactura());
+    }
+
+    function exportarDocumentoPdf(pedir) {
+        conDocumento(pedir, (datos) => bridge.exportarFacturaPdf(nombreArchivoDocumento(datos)));
+    }
+
+    const porVenta = (ventaId) => (cb) => bridge.obtenerDatosFactura(ventaId, cb);
+    const porRecibo = (numero) => (cb) => bridge.obtenerDatosRecibo(numero, cb);
+    const porEntrega = (asignacionId) => (cb) => bridge.obtenerDatosEntrega(asignacionId, cb);
+
     function imprimirFactura(ventaId) {
-        conFactura(ventaId, () => bridge.imprimirFactura());
+        imprimirDocumento(porVenta(ventaId));
     }
 
     function exportarFacturaPdf(ventaId) {
-        conFactura(ventaId, (datos) => {
-            const cliente = (datos.cliente.nombre || "cliente").trim().replace(/\s+/g, "_");
-            bridge.exportarFacturaPdf(`Factura_${datos.consecutivo}_${cliente}`);
-        });
+        exportarDocumentoPdf(porVenta(ventaId));
     }
 
     // Al guardar una venta se ofrece la factura: es el unico momento en que se
@@ -2148,15 +2142,32 @@
 
     function actualizarValidacionCierre() {
         if (!cierreDatosActuales) return;
-        const { diferencia, hay_perdida: hayPerdida } = cierreDatosActuales.validacion;
+        const {
+            diferencia,
+            hay_perdida: hayPerdida,
+            saldo_vendedor: saldoVendedor,
+            fiado_pendiente: fiadoPendiente,
+            mercancia_en_poder: mercanciaEnPoder,
+        } = cierreDatosActuales.validacion;
         const banner = document.getElementById("cierre-validacion");
 
-        if (!hayPerdida) {
-            banner.className = "aviso-vencimiento ok";
-            banner.textContent = "✅ Todo cuadra correctamente.";
-        } else {
+        if (hayPerdida) {
             banner.className = "aviso-vencimiento vencido";
-            banner.textContent = `⚠ Hay cifras perdidas — faltan ${formatoMoneda(diferencia)} por explicar (entre dinero entregado, mercancía devuelta y deudas de clientes).`;
+            banner.textContent =
+                `⚠ Faltan ${formatoMoneda(diferencia)} por explicar: es plata que el vendedor ya debió haber entregado.`;
+        } else if (saldoVendedor > 1) {
+            // Debe, pero lo que debe está respaldado por mercancía que aún tiene
+            // o por plata que sus clientes todavía no le han pagado.
+            const respaldos = [];
+            if (mercanciaEnPoder > 1) respaldos.push(`${formatoMoneda(mercanciaEnPoder)} en mercancía que aún tiene`);
+            if (fiadoPendiente > 1) respaldos.push(`${formatoMoneda(fiadoPendiente)} que sus clientes le deben`);
+            banner.className = "aviso-vencimiento";
+            banner.textContent =
+                `Queda un saldo de ${formatoMoneda(saldoVendedor)} a cargo del vendedor` +
+                (respaldos.length ? `, respaldado por ${respaldos.join(" y ")}.` : ".");
+        } else {
+            banner.className = "aviso-vencimiento ok";
+            banner.textContent = "✅ El vendedor no queda debiendo nada.";
         }
 
         renderizarTarjetasResumenCierre();
@@ -2165,7 +2176,11 @@
     function renderizarTarjetasResumenCierre() {
         const datos = cierreDatosActuales;
         if (!datos) return;
-        const { total_entregado: totalEntregado, diferencia, hay_perdida: hayPerdida } = datos.validacion;
+        const {
+            total_entregado: totalEntregado,
+            hay_perdida: hayPerdida,
+            saldo_vendedor: saldoVendedor,
+        } = datos.validacion;
 
         document.getElementById("grid-stats-cierre").innerHTML = `
             <div class="tarjeta stat-card stat-card--azul">
@@ -2190,8 +2205,8 @@
             </div>
             <div class="tarjeta stat-card ${hayPerdida ? "stat-card--rojo" : "stat-card--verde"}">
                 <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
-                <div class="stat-label">Diferencia</div>
-                <div class="stat-valor">${formatoMoneda(Math.abs(diferencia))}</div>
+                <div class="stat-label">Saldo del vendedor</div>
+                <div class="stat-valor">${formatoMoneda(Math.max(0, saldoVendedor))}</div>
             </div>
         `;
     }
@@ -2319,7 +2334,9 @@
 
         document.getElementById("imprimible-cierre-dinero").innerHTML =
             filaKV("Dinero entregado por el vendedor", formatoMoneda(datos.validacion.total_entregado)) +
-            filaKV("Diferencia", formatoMoneda(Math.abs(datos.validacion.diferencia))) +
+            filaKV("Saldo a cargo del vendedor", formatoMoneda(Math.max(0, datos.validacion.saldo_vendedor))) +
+            filaKV("Respaldado por fiados a clientes", formatoMoneda(datos.validacion.fiado_pendiente)) +
+            filaKV("Sin explicar", formatoMoneda(Math.max(0, datos.validacion.diferencia))) +
             filaKV("¿Hay cifras perdidas?", datos.validacion.hay_perdida ? "Sí" : "No");
 
         document.getElementById("imprimible-cierre-deudas").innerHTML =
@@ -2568,6 +2585,350 @@
             mostrarVistaCalendarioDia("lista");
         });
     }
+
+    // ---------- Cartera ----------
+    let carteraVendedores = [];
+    let registroVentas = [];
+    let abonoContexto = null;
+
+    function cargarCartera() {
+        cargarCarteraVendedores();
+        cargarDeudores();
+        llenarFiltroVendedoresVentas();
+        cargarRegistroVentas();
+    }
+
+    document.querySelectorAll("#pestanas-cartera .pestana").forEach((boton) => {
+        boton.addEventListener("click", () => {
+            const destino = boton.dataset.pestana;
+            document
+                .querySelectorAll("#pestanas-cartera .pestana")
+                .forEach((b) => b.classList.toggle("activa", b === boton));
+            document
+                .querySelectorAll("#seccion-cartera .panel-pestana")
+                .forEach((p) => p.classList.toggle("activo", p.id === `pestana-cartera-${destino}`));
+        });
+    });
+
+    function claseSaldo(saldo) {
+        return saldo > 0.5 ? "saldo-pendiente" : "saldo-cero";
+    }
+
+    // ----- Pestaña Vendedores -----
+
+    function cargarCarteraVendedores() {
+        bridge.obtenerCarteraVendedores((json) => {
+            carteraVendedores = JSON.parse(json);
+            renderizarCarteraVendedores();
+        });
+    }
+
+    function renderizarCarteraVendedores() {
+        // Un vendedor que nunca ha recibido mercancia no es cartera: solo ensucia la tabla.
+        const conMovimiento = carteraVendedores.filter((v) => v.ciclos > 0);
+
+        const totales = conMovimiento.reduce(
+            (acc, v) => ({
+                recibido: acc.recibido + v.recibido,
+                abonado: acc.abonado + v.abonado,
+                devuelto: acc.devuelto + v.devuelto,
+                saldo: acc.saldo + v.saldo,
+                fiado: acc.fiado + v.fiado_a_clientes,
+            }),
+            { recibido: 0, abonado: 0, devuelto: 0, saldo: 0, fiado: 0 }
+        );
+
+        document.getElementById("cartera-total-recibido").textContent = formatoMoneda(totales.recibido);
+        document.getElementById("cartera-total-abonado").textContent = formatoMoneda(totales.abonado);
+        document.getElementById("cartera-total-devuelto").textContent = formatoMoneda(totales.devuelto);
+        document.getElementById("cartera-total-saldo").textContent = formatoMoneda(totales.saldo);
+        document.getElementById("cartera-total-fiado").textContent = totales.fiado
+            ? `${formatoMoneda(totales.fiado)} está fiado a clientes`
+            : "";
+
+        const tbody = document.getElementById("tabla-cartera-vendedores-body");
+        const vacio = document.getElementById("vacio-cartera-vendedores");
+        tbody.innerHTML = "";
+        vacio.style.display = conMovimiento.length === 0 ? "block" : "none";
+
+        conMovimiento.forEach((v) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${esc(v.nombre)}</td>
+                <td>${esc(v.telefono || "")}</td>
+                <td>${formatoMoneda(v.recibido)}</td>
+                <td>${formatoMoneda(v.abonado)}</td>
+                <td>${formatoMoneda(v.devuelto)}</td>
+                <td class="${claseSaldo(v.saldo)}">${formatoMoneda(v.saldo)}</td>
+                <td>${v.fiado_a_clientes ? formatoMoneda(v.fiado_a_clientes) : "—"}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-ver" data-id="${v.id}" title="Ver estado de cuenta">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
+            btn.addEventListener("click", () => abrirEstadoCuenta(parseInt(btn.dataset.id, 10)));
+        });
+    }
+
+    // ----- Estado de cuenta -----
+
+    function abrirEstadoCuenta(empleadoId) {
+        bridge.obtenerEstadoCuentaVendedor(empleadoId, (json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) return;
+
+            document.getElementById("estado-cuenta-titulo").textContent =
+                `Estado de cuenta · ${datos.vendedor.nombre}`;
+            document.getElementById("estado-cuenta-recibido").textContent = formatoMoneda(datos.totales.recibido);
+            document.getElementById("estado-cuenta-abonado").textContent = formatoMoneda(datos.totales.abonado);
+            document.getElementById("estado-cuenta-devuelto").textContent = formatoMoneda(datos.totales.devuelto);
+            document.getElementById("estado-cuenta-saldo").textContent = formatoMoneda(datos.totales.saldo);
+
+            const contenedor = document.getElementById("estado-cuenta-ciclos");
+            contenedor.innerHTML = datos.ciclos.length
+                ? datos.ciclos.map((c) => bloqueCiclo(datos.vendedor, c)).join("")
+                : `<div class="estado-vacio" style="padding:30px"><p>Este vendedor no tiene ciclos de mercancía.</p></div>`;
+
+            contenedor.querySelectorAll(".btn-recibo-ciclo").forEach((btn) => {
+                btn.addEventListener("click", () =>
+                    imprimirDocumento(porEntrega(parseInt(btn.dataset.ciclo, 10)))
+                );
+            });
+
+            contenedor.querySelectorAll(".btn-abonar-ciclo").forEach((btn) => {
+                btn.addEventListener("click", () =>
+                    abrirModalAbono(
+                        datos.vendedor,
+                        parseInt(btn.dataset.ciclo, 10),
+                        btn.dataset.periodo,
+                        parseFloat(btn.dataset.saldo)
+                    )
+                );
+            });
+
+            document.getElementById("overlay-estado-cuenta").classList.add("abierto");
+        });
+    }
+
+    function bloqueCiclo(vendedor, c) {
+        const productos = c.productos
+            .map(
+                (p) =>
+                    `<div>· ${esc(p.nombre)} — ${p.cantidad} u × ${formatoMoneda(p.precio_unitario)}
+                     = ${formatoMoneda(p.valor)}${p.sobrante ? ` <em>(sobraron ${p.sobrante})</em>` : ""}</div>`
+            )
+            .join("");
+
+        const abonos = c.abonos
+            .map(
+                (a) =>
+                    `<div class="abono">$ ${a.fecha} — ${formatoMoneda(a.monto)}
+                     ${a.observaciones ? esc(a.observaciones) : ""}</div>`
+            )
+            .join("");
+
+        // Se puede abonar a un ciclo cerrado: el vendedor puede seguir debiendo de meses viejos.
+        const botonAbonar =
+            c.saldo > 0.5
+                ? `<button class="boton-primario btn-abonar-ciclo" data-ciclo="${c.asignacion_id}"
+                       data-periodo="${esc(c.periodo)}" data-saldo="${c.saldo}">Registrar abono</button>`
+                : "";
+
+        const botonRecibo = `<button class="boton-secundario btn-recibo-ciclo"
+                data-ciclo="${c.asignacion_id}">Imprimir recibo</button>`;
+
+        return `
+        <div class="ciclo-cartera">
+            <div class="ciclo-cartera-encabezado">
+                <div>
+                    <span class="ciclo-cartera-titulo">${esc(c.periodo)}</span>
+                    <span class="etiqueta-estado ${c.cerrada ? "cerrada" : "abierta"}">
+                        ${c.cerrada ? "cerrado" : "abierto"}
+                    </span>
+                </div>
+                <div class="acciones-ciclo">${botonRecibo}${botonAbonar}</div>
+            </div>
+            <div class="ciclo-cartera-cifras">
+                <span>Recibido <strong>${formatoMoneda(c.recibido)}</strong></span>
+                <span>Abonado <strong>${formatoMoneda(c.abonado)}</strong></span>
+                <span>Devuelto <strong>${formatoMoneda(c.devuelto)}</strong></span>
+                <span>Saldo <strong class="${claseSaldo(c.saldo)}">${formatoMoneda(c.saldo)}</strong></span>
+            </div>
+            <div class="ciclo-cartera-lista">${productos}${abonos}</div>
+        </div>`;
+    }
+
+    document.getElementById("btn-cerrar-estado-cuenta").addEventListener("click", () => {
+        document.getElementById("overlay-estado-cuenta").classList.remove("abierto");
+    });
+    document.getElementById("overlay-estado-cuenta").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-estado-cuenta") e.target.classList.remove("abierto");
+    });
+
+    // ----- Abonos -----
+
+    function abrirModalAbono(vendedor, asignacionId, periodo, saldo) {
+        abonoContexto = { empleadoId: vendedor.id, asignacionId, saldo };
+        document.getElementById("abono-vendedor").textContent = vendedor.nombre;
+        document.getElementById("abono-ciclo").textContent = periodo;
+        document.getElementById("abono-saldo").textContent = formatoMoneda(saldo);
+        document.getElementById("abono-monto").value = "";
+        document.getElementById("abono-observaciones").value = "";
+        document.getElementById("error-abono").style.display = "none";
+        document.getElementById("overlay-abono").classList.add("abierto");
+    }
+
+    function cerrarModalAbono() {
+        document.getElementById("overlay-abono").classList.remove("abierto");
+        abonoContexto = null;
+    }
+
+    document.getElementById("btn-cancelar-abono").addEventListener("click", cerrarModalAbono);
+    document.getElementById("overlay-abono").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-abono") cerrarModalAbono();
+    });
+
+    document.getElementById("btn-guardar-abono").addEventListener("click", () => {
+        if (!abonoContexto) return;
+        const monto = parseFloat(document.getElementById("abono-monto").value) || 0;
+        const error = document.getElementById("error-abono");
+
+        if (monto <= 0) {
+            error.textContent = "El monto debe ser mayor a cero.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.registrarAbonoCartera(
+            abonoContexto.empleadoId,
+            abonoContexto.asignacionId,
+            monto,
+            document.getElementById("abono-observaciones").value,
+            (json) => {
+                const res = JSON.parse(json);
+                if (!res.ok) {
+                    error.textContent = res.error;
+                    error.style.display = "block";
+                    return;
+                }
+                const empleadoId = abonoContexto.empleadoId;
+                cerrarModalAbono();
+                cargarCarteraVendedores();
+                abrirEstadoCuenta(empleadoId);
+            }
+        );
+    });
+
+    // ----- Pestaña Registro de ventas -----
+
+    function llenarFiltroVendedoresVentas() {
+        bridge.listarEmpleados((json) => {
+            const select = document.getElementById("filtro-ventas-vendedor");
+            const seleccionado = select.value;
+            select.innerHTML = `<option value="">Todos</option>`;
+            JSON.parse(json).forEach((e) => {
+                const opcion = document.createElement("option");
+                opcion.value = e.id;
+                opcion.textContent = e.nombre;
+                select.appendChild(opcion);
+            });
+            select.value = seleccionado;
+        });
+    }
+
+    function filtrosVentas() {
+        const filtros = {};
+        const numero = document.getElementById("filtro-ventas-numero").value;
+        const tipo = document.getElementById("filtro-ventas-tipo").value;
+        const vendedor = document.getElementById("filtro-ventas-vendedor").value;
+        const desde = document.getElementById("filtro-ventas-desde").value;
+        const hasta = document.getElementById("filtro-ventas-hasta").value;
+
+        const pago = document.getElementById("filtro-ventas-pago").value;
+
+        if (numero) filtros.numero = parseInt(numero, 10);
+        if (tipo) filtros.tipo = tipo;
+        if (pago) filtros.tipo_pago = pago;
+        if (vendedor) filtros.empleado_id = parseInt(vendedor, 10);
+        if (desde) filtros.desde = desde;
+        if (hasta) filtros.hasta = hasta;
+        return filtros;
+    }
+
+    function cargarRegistroVentas() {
+        bridge.listarRegistroVentas(JSON.stringify(filtrosVentas()), (json) => {
+            registroVentas = JSON.parse(json);
+            renderizarRegistroVentas();
+        });
+    }
+
+    function renderizarRegistroVentas() {
+        const tbody = document.getElementById("tabla-registro-ventas-body");
+        const vacio = document.getElementById("vacio-registro-ventas");
+        tbody.innerHTML = "";
+        vacio.style.display = registroVentas.length === 0 ? "block" : "none";
+
+        registroVentas.forEach((r) => {
+            const esEntrega = r.tipo === "entrega_vendedor";
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${r.numero}</td>
+                <td><span class="etiqueta-estado ${esEntrega ? "abierta" : "cerrada"}">${r.tipo_etiqueta}</span></td>
+                <td>${r.fecha}</td>
+                <td>${esc(r.descripcion)}</td>
+                <td>${r.unidades}</td>
+                <td>${r.forma_pago}</td>
+                <td>${formatoMoneda(r.recibido)}</td>
+                <td class="${claseSaldo(r.pendiente)}">${r.pendiente ? formatoMoneda(r.pendiente) : "—"}</td>
+                <td>${formatoMoneda(r.total)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar btn-registro-imprimir" data-numero="${r.numero_crudo}" title="Imprimir recibo">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                        </button>
+                        <button class="btn-icono-editar btn-registro-pdf" data-numero="${r.numero_crudo}" title="Exportar recibo a PDF">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-registro-imprimir").forEach((btn) => {
+            btn.addEventListener("click", () => imprimirDocumento(porRecibo(parseInt(btn.dataset.numero, 10))));
+        });
+        tbody.querySelectorAll(".btn-registro-pdf").forEach((btn) => {
+            btn.addEventListener("click", () => exportarDocumentoPdf(porRecibo(parseInt(btn.dataset.numero, 10))));
+        });
+    }
+
+    const FILTROS_REGISTRO = [
+        "filtro-ventas-numero",
+        "filtro-ventas-tipo",
+        "filtro-ventas-vendedor",
+        "filtro-ventas-pago",
+        "filtro-ventas-desde",
+        "filtro-ventas-hasta",
+    ];
+
+    FILTROS_REGISTRO.forEach((id) => {
+        const campo = document.getElementById(id);
+        // El número se escribe dígito a dígito: "input" responde sin esperar el blur.
+        campo.addEventListener(id === "filtro-ventas-numero" ? "input" : "change", cargarRegistroVentas);
+    });
+
+    document.getElementById("btn-limpiar-filtros-ventas").addEventListener("click", () => {
+        FILTROS_REGISTRO.forEach((id) => (document.getElementById(id).value = ""));
+        cargarRegistroVentas();
+    });
 
     // ---------- Deudas ----------
     let deudoresData = [];
