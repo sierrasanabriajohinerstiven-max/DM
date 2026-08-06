@@ -28,7 +28,7 @@ def _formato_moneda(valor: float) -> str:
     return f"${valor:,.0f}".replace(",", ".")
 
 
-def _cuentas_asignacion(asignacion: Asignacion) -> dict:
+def cuentas_asignacion(asignacion: Asignacion) -> dict:
     """Los tres numeros de un ciclo: recibido, devuelto y el saldo que queda."""
     recibido = 0.0
     devuelto = 0.0
@@ -70,7 +70,7 @@ class CarteraController:
 
             por_empleado: dict[int, dict] = {}
             for a in asignaciones:
-                cuentas = _cuentas_asignacion(a)
+                cuentas = cuentas_asignacion(a)
                 acumulado = por_empleado.setdefault(
                     a.empleado_id, {"recibido": 0.0, "abonado": 0.0, "devuelto": 0.0, "ciclos": 0}
                 )
@@ -139,7 +139,7 @@ class CarteraController:
             totales = {"recibido": 0.0, "abonado": 0.0, "devuelto": 0.0}
 
             for a in asignaciones:
-                cuentas = _cuentas_asignacion(a)
+                cuentas = cuentas_asignacion(a)
                 for clave in totales:
                     totales[clave] += cuentas[clave]
 
@@ -210,7 +210,7 @@ class CarteraController:
             if asignacion is None:
                 return {"ok": False, "error": "Ese ciclo de mercancía no es de este vendedor."}
 
-            cuentas = _cuentas_asignacion(asignacion)
+            cuentas = cuentas_asignacion(asignacion)
             if monto > cuentas["saldo"] + 0.01:
                 return {
                     "ok": False,

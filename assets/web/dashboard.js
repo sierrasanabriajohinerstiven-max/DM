@@ -2153,6 +2153,7 @@
             hay_perdida: hayPerdida,
             saldo_vendedor: saldoVendedor,
             fiado_pendiente: fiadoPendiente,
+            mercancia_en_poder: mercanciaEnPoder,
         } = cierreDatosActuales.validacion;
         const banner = document.getElementById("cierre-validacion");
 
@@ -2161,11 +2162,15 @@
             banner.textContent =
                 `⚠ Faltan ${formatoMoneda(diferencia)} por explicar: es plata que el vendedor ya debió haber entregado.`;
         } else if (saldoVendedor > 1) {
-            // Debe, pero todo lo que debe está justificado por lo que aún no le pagan.
+            // Debe, pero lo que debe está respaldado por mercancía que aún tiene
+            // o por plata que sus clientes todavía no le han pagado.
+            const respaldos = [];
+            if (mercanciaEnPoder > 1) respaldos.push(`${formatoMoneda(mercanciaEnPoder)} en mercancía que aún tiene`);
+            if (fiadoPendiente > 1) respaldos.push(`${formatoMoneda(fiadoPendiente)} que sus clientes le deben`);
             banner.className = "aviso-vencimiento";
             banner.textContent =
-                `Queda un saldo de ${formatoMoneda(saldoVendedor)} a cargo del vendedor, ` +
-                `respaldado por ${formatoMoneda(fiadoPendiente)} que sus clientes le deben.`;
+                `Queda un saldo de ${formatoMoneda(saldoVendedor)} a cargo del vendedor` +
+                (respaldos.length ? `, respaldado por ${respaldos.join(" y ")}.` : ".");
         } else {
             banner.className = "aviso-vencimiento ok";
             banner.textContent = "✅ El vendedor no queda debiendo nada.";
