@@ -1831,6 +1831,10 @@
 
 <div id="area-imprimible-factura" class="area-imprimible"></div>
 
+<!-- Logo incrustado en base64: el motor de impresion de Qt (proceso aislado de
+     Chromium) a veces no logra cargar una imagen externa por ruta de archivo al
+     generar el PDF, aunque el texto y los bordes del recibo si salgan bien. -->
+<script src="factura_logo.js"></script>
 <script src="qwebchannel.js"></script>
 <script src="dashboard.js"></script>
 </body>
