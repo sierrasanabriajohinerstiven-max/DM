@@ -14,6 +14,7 @@ from controllers.asignacion_controller import AsignacionController, obtener_fech
 from controllers.venta_controller import VentaController
 from controllers.deuda_controller import DeudaController
 from controllers.cartera_controller import CarteraController
+from controllers.recibo_controller import ReciboController
 from controllers.historial_controller import HistorialController
 from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
@@ -37,6 +38,7 @@ class AppBridge(QObject):
         self.venta_controller = VentaController()
         self.deuda_controller = DeudaController()
         self.cartera_controller = CarteraController()
+        self.recibo_controller = ReciboController()
         self.historial_controller = HistorialController()
         self.cierre_controller = CierreController()
         self.calendario_controller = CalendarioController()
@@ -399,7 +401,15 @@ class AppBridge(QObject):
     @Slot(str, result=str)
     def listarRegistroVentas(self, filtros_json):
         filtros = json.loads(filtros_json) if filtros_json else {}
-        return json.dumps(self.venta_controller.listar_ventas(filtros))
+        return json.dumps(self.recibo_controller.listar(filtros))
+
+    @Slot(int, result=str)
+    def obtenerDatosEntrega(self, asignacion_id):
+        return json.dumps(self.recibo_controller.datos_entrega(asignacion_id))
+
+    @Slot(int, result=str)
+    def obtenerDatosRecibo(self, numero):
+        return json.dumps(self.recibo_controller.datos_impresion(numero))
 
     @Slot(result=str)
     def listarHistorial(self):
