@@ -30,5 +30,81 @@ def init_db():
     import models.venta  # noqa: F401
     import models.cierre  # noqa: F401
     import models.usuario  # noqa: F401
+    import models.historial  # noqa: F401
+    import models.entrega_dinero  # noqa: F401
+    import models.asignacion_movimiento  # noqa: F401
 
     Base.metadata.create_all(engine)
+    _migrar_columnas_nuevas()
+    _migrar_asignaciones_sin_unique()
+
+
+def _migrar_columnas_nuevas():
+    """create_all no altera tablas existentes; agrega columnas nuevas si faltan."""
+    with engine.connect() as conn:
+        columnas_deudas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(deudas)")}
+        if "venta_id" not in columnas_deudas:
+            conn.exec_driver_sql("ALTER TABLE deudas ADD COLUMN venta_id INTEGER REFERENCES ventas(id)")
+            conn.commit()
+
+        columnas_detalle = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignacion_detalle)")}
+        if "sobrante_resuelto" not in columnas_detalle:
+            conn.exec_driver_sql(
+                "ALTER TABLE asignacion_detalle ADD COLUMN sobrante_resuelto BOOLEAN NOT NULL DEFAULT 0"
+            )
+            conn.commit()
+
+        columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
+        if "monto_efectivo" not in columnas_ventas:
+            conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN monto_efectivo FLOAT NOT NULL DEFAULT 0")
+            conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN monto_electronico FLOAT NOT NULL DEFAULT 0")
+            # Ventas historicas 'contado' se dan por completamente pagadas en efectivo
+            # (no se guardo el desglose real); las 'credito' quedan en 0, tal como ya
+            # reflejan sus registros de Deuda existentes.
+            conn.exec_driver_sql(
+                """
+                UPDATE ventas SET monto_efectivo = (
+                    SELECT COALESCE(SUM(cantidad * precio_unitario), 0)
+                    FROM venta_detalle WHERE venta_detalle.venta_id = ventas.id
+                )
+                WHERE tipo_pago = 'CONTADO'
+                """
+            )
+            conn.commit()
+
+
+def _migrar_asignaciones_sin_unique():
+    """Bases antiguas tienen UNIQUE(empleado_id, periodo) en 'asignaciones', lo cual ya no aplica
+    (un vendedor ahora puede tener varias asignaciones dentro del mismo mes: una por cada ciclo
+    asignar -> vender -> cerrar ruta). SQLite no soporta DROP CONSTRAINT, asi que se reconstruye
+    la tabla sin esa restriccion, conservando ids para no romper las FK de asignacion_detalle/cierre."""
+    with engine.connect() as conn:
+        definicion = conn.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='asignaciones'"
+        ).fetchone()
+        if definicion is None or "uq_empleado_periodo" not in definicion[0]:
+            return
+
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.exec_driver_sql(
+            """
+            CREATE TABLE asignaciones_nueva (
+                id INTEGER NOT NULL,
+                empleado_id INTEGER NOT NULL,
+                periodo DATE NOT NULL,
+                estado VARCHAR(7) NOT NULL,
+                fecha_limite DATE,
+                fecha_creacion DATETIME,
+                PRIMARY KEY (id),
+                FOREIGN KEY(empleado_id) REFERENCES empleados (id)
+            )
+            """
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO asignaciones_nueva "
+            "SELECT id, empleado_id, periodo, estado, fecha_limite, fecha_creacion FROM asignaciones"
+        )
+        conn.exec_driver_sql("DROP TABLE asignaciones")
+        conn.exec_driver_sql("ALTER TABLE asignaciones_nueva RENAME TO asignaciones")
+        conn.commit()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")

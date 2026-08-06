@@ -1,7 +1,7 @@
 import enum
 from datetime import date, datetime
 
-from sqlalchemy import Integer, ForeignKey, Date, DateTime, Enum, UniqueConstraint
+from sqlalchemy import Integer, ForeignKey, Date, DateTime, Enum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -16,7 +16,6 @@ class Asignacion(Base):
     """Asignación mensual de mercancía a un distribuidor (empleado)."""
 
     __tablename__ = "asignaciones"
-    __table_args__ = (UniqueConstraint("empleado_id", "periodo", name="uq_empleado_periodo"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     empleado_id: Mapped[int] = mapped_column(ForeignKey("empleados.id"), nullable=False)
@@ -29,3 +28,4 @@ class Asignacion(Base):
 
     empleado: Mapped["Empleado"] = relationship(back_populates="asignaciones")
     detalles: Mapped[list["AsignacionDetalle"]] = relationship(back_populates="asignacion")
+    entregas: Mapped[list["EntregaDinero"]] = relationship(back_populates="asignacion")

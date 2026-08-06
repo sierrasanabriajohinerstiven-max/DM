@@ -1,6 +1,10 @@
 """Script de consola para crear usuarios (no hay registro desde la interfaz)."""
 
 import getpass
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from database.db import init_db
 from controllers.auth_controller import AuthController

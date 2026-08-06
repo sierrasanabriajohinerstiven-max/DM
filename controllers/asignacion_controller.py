@@ -3,34 +3,59 @@ from datetime import date, datetime
 from sqlalchemy.orm import joinedload
 
 from database.db import SessionLocal
-from models.asignacion import Asignacion
+from models.asignacion import Asignacion, EstadoAsignacion
 from models.asignacion_detalle import AsignacionDetalle
+from models.asignacion_movimiento import AsignacionMovimiento
+from models.empleado import Empleado
+from models.entrega_dinero import EntregaDinero
 from models.producto import Producto
+from models.historial import TipoAccionHistorial
+from controllers.historial_controller import HistorialController
+from utils.festivos_colombia import ultimo_dia_habil_mes
 
 
 def _periodo_actual() -> date:
     return date.today().replace(day=1)
 
 
+def obtener_fecha_limite_mes_actual() -> str:
+    periodo = _periodo_actual()
+    return ultimo_dia_habil_mes(periodo.year, periodo.month).isoformat()
+
+
+def _cantidad_total(d: AsignacionDetalle) -> int:
+    return d.cantidad_nueva + d.cantidad_trasladada
+
+
+def _formato_moneda(valor: float) -> str:
+    return f"${valor:,.0f}".replace(",", ".")
+
+
 class AsignacionController:
+    def __init__(self):
+        self.historial = HistorialController()
+
     def resumen_por_empleado(self) -> dict[int, dict]:
-        """Totales de mercancia asignada por empleado en el periodo actual (para las tarjetas)."""
+        """Totales de mercancia de la asignacion ABIERTA de cada empleado (para las tarjetas).
+
+        Una vez que un vendedor cierra ruta, su asignacion pasa a CERRADA y deja de aparecer
+        aqui: la tarjeta vuelve a ofrecer "Asignar mercancia" en vez de "Ver detalles"."""
         with SessionLocal() as session:
             asignaciones = (
                 session.query(Asignacion)
                 .options(joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto))
-                .filter(Asignacion.periodo == _periodo_actual())
+                .filter(Asignacion.estado == EstadoAsignacion.ABIERTA)
                 .all()
             )
             resumen = {}
             for a in asignaciones:
-                detalles = [d for d in a.detalles if d.cantidad_nueva > 0]
+                detalles = [d for d in a.detalles if _cantidad_total(d) > 0]
                 if not detalles:
                     continue
                 resumen[a.empleado_id] = {
                     "productos": len(detalles),
-                    "total_unidades": sum(d.cantidad_nueva for d in detalles),
-                    "total_valor": sum(d.cantidad_nueva * d.producto.precio for d in detalles),
+                    "total_unidades": sum(_cantidad_total(d) for d in detalles),
+                    "total_valor": sum(_cantidad_total(d) * d.producto.precio for d in detalles),
                     "fecha_limite": a.fecha_limite.isoformat() if a.fecha_limite else None,
                 }
             return resumen
@@ -39,12 +64,26 @@ class AsignacionController:
         with SessionLocal() as session:
             asignacion = (
                 session.query(Asignacion)
-                .options(joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto))
+                .options(
+                    joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
+                    joinedload(Asignacion.entregas),
+                )
                 .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
                 .first()
             )
             if asignacion is None:
-                return {"fecha_limite": None, "detalles": []}
+                return {
+                    "fecha_limite": None,
+                    "detalles": [],
+                    "entregas": [],
+                    "valor_bruto": 0.0,
+                    "total_entregado": 0.0,
+                    "saldo": 0.0,
+                }
+
+            valor_bruto = sum(_cantidad_total(d) * d.producto.precio for d in asignacion.detalles)
+            total_entregado = sum(e.monto for e in asignacion.entregas)
+
             return {
                 "fecha_limite": asignacion.fecha_limite.isoformat() if asignacion.fecha_limite else None,
                 "detalles": [
@@ -53,14 +92,55 @@ class AsignacionController:
                         "producto_id": d.producto_id,
                         "nombre": d.producto.nombre,
                         "precio": d.producto.precio,
-                        "cantidad": d.cantidad_nueva,
+                        "cantidad": _cantidad_total(d),
                     }
                     for d in asignacion.detalles
-                    if d.cantidad_nueva > 0
+                    if _cantidad_total(d) > 0
                 ],
+                "entregas": [
+                    {
+                        "id": e.id,
+                        "fecha": e.fecha.strftime("%d/%m/%Y %H:%M"),
+                        "monto": e.monto,
+                        "observaciones": e.observaciones or "",
+                    }
+                    for e in sorted(asignacion.entregas, key=lambda e: e.fecha, reverse=True)
+                ],
+                "valor_bruto": valor_bruto,
+                "total_entregado": total_entregado,
+                "saldo": max(0.0, valor_bruto - total_entregado),
             }
 
+    def registrar_entrega(self, empleado_id: int, monto: float, observaciones: str | None) -> dict:
+        monto = float(monto)
+        if monto <= 0:
+            return {"ok": False, "error": "El monto debe ser mayor a cero."}
+
+        with SessionLocal() as session:
+            asignacion = self._obtener_o_crear_asignacion(session, empleado_id)
+            if asignacion.estado == EstadoAsignacion.CERRADA:
+                return {"ok": False, "error": "El mes de este vendedor ya fue cerrado."}
+
+            session.add(
+                EntregaDinero(
+                    asignacion_id=asignacion.id,
+                    fecha=datetime.now(),
+                    monto=monto,
+                    observaciones=(observaciones or "").strip() or None,
+                )
+            )
+            nombre_empleado = session.get(Empleado, empleado_id).nombre
+            session.commit()
+
+        self.historial.registrar(
+            TipoAccionHistorial.ENTREGA_DINERO,
+            f"{nombre_empleado} le entregó {_formato_moneda(monto)} a la empresa",
+            nombre_empleado,
+        )
+        return {"ok": True}
+
     def _obtener_o_crear_asignacion(self, session, empleado_id: int) -> Asignacion:
+        """La (unica) asignacion del mes en curso para el vendedor, o una nueva si no tiene."""
         periodo = _periodo_actual()
         asignacion = (
             session.query(Asignacion)
@@ -68,13 +148,19 @@ class AsignacionController:
             .first()
         )
         if asignacion is None:
-            asignacion = Asignacion(empleado_id=empleado_id, periodo=periodo, fecha_creacion=datetime.now())
+            asignacion = Asignacion(
+                empleado_id=empleado_id,
+                periodo=periodo,
+                fecha_creacion=datetime.now(),
+                fecha_limite=ultimo_dia_habil_mes(periodo.year, periodo.month),
+            )
             session.add(asignacion)
             session.flush()
         return asignacion
 
-    def guardar_lista(self, empleado_id: int, fecha_limite: str | None, items: list[dict]) -> dict:
-        """Aplica de una sola vez la lista completa {producto_id, cantidad} armada en el borrador."""
+    def guardar_lista(self, empleado_id: int, items: list[dict]) -> dict:
+        """Agrega productos a la asignacion mensual del vendedor (se puede llamar varias veces
+        al mes: cada llamada suma a lo que ya tenia, no reemplaza ni crea una asignacion nueva)."""
         if not items:
             return {"ok": False, "error": "La lista está vacía."}
 
@@ -101,8 +187,10 @@ class AsignacionController:
                     }
 
             asignacion = self._obtener_o_crear_asignacion(session, empleado_id)
-            asignacion.fecha_limite = date.fromisoformat(fecha_limite) if fecha_limite else None
+            if asignacion.estado == EstadoAsignacion.CERRADA:
+                return {"ok": False, "error": "El mes de este vendedor ya fue cerrado."}
 
+            ahora = datetime.now()
             for producto_id, cantidad in cantidades_por_producto.items():
                 producto = productos[producto_id]
                 detalle = (
@@ -126,9 +214,194 @@ class AsignacionController:
 
                 producto.stock -= cantidad
                 detalle.cantidad_nueva += cantidad
+                session.add(
+                    AsignacionMovimiento(
+                        asignacion_id=asignacion.id,
+                        producto_id=producto_id,
+                        fecha=ahora,
+                        cantidad=cantidad,
+                    )
+                )
+
+            nombre_empleado = session.get(Empleado, empleado_id).nombre
+            total_unidades = sum(cantidades_por_producto.values())
+            total_valor = sum(productos[pid].precio * cant for pid, cant in cantidades_por_producto.items())
 
             session.commit()
-            return {"ok": True}
+
+        self.historial.registrar(
+            TipoAccionHistorial.ASIGNACION,
+            f"Se asignó mercancía a {nombre_empleado} "
+            f"({len(cantidades_por_producto)} producto(s), {total_unidades} unidades, {_formato_moneda(total_valor)})",
+            nombre_empleado,
+        )
+        return {"ok": True}
+
+    def obtener_sobrantes_pendientes(self, empleado_id: int) -> dict:
+        """Mercancia que le quedo sobrando al vendedor en asignaciones ya cerradas y que
+        todavia no se ha decidido si vuelve al inventario o pasa a la nueva asignacion."""
+        with SessionLocal() as session:
+            detalles = (
+                session.query(AsignacionDetalle)
+                .join(Asignacion)
+                .options(joinedload(AsignacionDetalle.producto))
+                .filter(
+                    Asignacion.empleado_id == empleado_id,
+                    Asignacion.estado == EstadoAsignacion.CERRADA,
+                    AsignacionDetalle.cantidad_sobrante > 0,
+                    AsignacionDetalle.sobrante_resuelto.is_(False),
+                )
+                .all()
+            )
+            items = [
+                {
+                    "detalle_id": d.id,
+                    "producto_id": d.producto_id,
+                    "nombre": d.producto.nombre,
+                    "precio": d.producto.precio,
+                    "cantidad": d.cantidad_sobrante,
+                }
+                for d in detalles
+            ]
+            return {
+                "existen": len(items) > 0,
+                "items": items,
+                "total_unidades": sum(i["cantidad"] for i in items),
+                "total_valor": sum(i["cantidad"] * i["precio"] for i in items),
+            }
+
+    def resolver_sobrantes(self, empleado_id: int, accion: str) -> dict:
+        """accion = 'nueva' -> pasan a la asignacion abierta del vendedor (cantidad_trasladada).
+        accion = 'inventario' -> vuelven al stock del inventario general."""
+        if accion not in ("nueva", "inventario"):
+            return {"ok": False, "error": "Acción inválida."}
+
+        with SessionLocal() as session:
+            pendientes = (
+                session.query(AsignacionDetalle)
+                .join(Asignacion)
+                .options(joinedload(AsignacionDetalle.producto))
+                .filter(
+                    Asignacion.empleado_id == empleado_id,
+                    Asignacion.estado == EstadoAsignacion.CERRADA,
+                    AsignacionDetalle.cantidad_sobrante > 0,
+                    AsignacionDetalle.sobrante_resuelto.is_(False),
+                )
+                .all()
+            )
+            if not pendientes:
+                return {"ok": True}
+
+            nombre_empleado = session.get(Empleado, empleado_id).nombre
+            total_unidades = sum(d.cantidad_sobrante for d in pendientes)
+            total_valor = sum(d.cantidad_sobrante * d.producto.precio for d in pendientes)
+
+            if accion == "inventario":
+                for d in pendientes:
+                    producto = session.get(Producto, d.producto_id)
+                    if producto is not None:
+                        producto.stock += d.cantidad_sobrante
+                    d.sobrante_resuelto = True
+            else:
+                asignacion_nueva = self._obtener_o_crear_asignacion(session, empleado_id)
+                ahora = datetime.now()
+                for d in pendientes:
+                    detalle_nuevo = (
+                        session.query(AsignacionDetalle)
+                        .filter(
+                            AsignacionDetalle.asignacion_id == asignacion_nueva.id,
+                            AsignacionDetalle.producto_id == d.producto_id,
+                        )
+                        .first()
+                    )
+                    if detalle_nuevo is None:
+                        detalle_nuevo = AsignacionDetalle(
+                            asignacion_id=asignacion_nueva.id,
+                            producto_id=d.producto_id,
+                            cantidad_trasladada=0,
+                            cantidad_nueva=0,
+                            cantidad_vendida=0,
+                            cantidad_sobrante=0,
+                        )
+                        session.add(detalle_nuevo)
+                    detalle_nuevo.cantidad_trasladada += d.cantidad_sobrante
+                    d.sobrante_resuelto = True
+                    session.add(
+                        AsignacionMovimiento(
+                            asignacion_id=asignacion_nueva.id,
+                            producto_id=d.producto_id,
+                            fecha=ahora,
+                            cantidad=d.cantidad_sobrante,
+                        )
+                    )
+
+            session.commit()
+
+        if accion == "inventario":
+            self.historial.registrar(
+                TipoAccionHistorial.DEVOLUCION_INVENTARIO,
+                f"Se devolvió al inventario mercancía sobrante de {nombre_empleado} "
+                f"({total_unidades} unidades, {_formato_moneda(total_valor)})",
+                nombre_empleado,
+            )
+        else:
+            self.historial.registrar(
+                TipoAccionHistorial.TRASLADO_ASIGNACION,
+                f"Se trasladó mercancía sobrante de {nombre_empleado} a su nueva asignación "
+                f"({total_unidades} unidades, {_formato_moneda(total_valor)})",
+                nombre_empleado,
+            )
+        return {"ok": True}
+
+    def obtener_lista_hasta_fecha(self, empleado_id: int, fecha_iso: str) -> dict:
+        """Productos acumulados por el vendedor en su asignacion mensual, sumando solo los
+        movimientos ocurridos hasta (e incluyendo) la fecha dada."""
+        fecha = date.fromisoformat(fecha_iso)
+        fin_dia = datetime.combine(fecha, datetime.max.time())
+        periodo = fecha.replace(day=1)
+
+        with SessionLocal() as session:
+            asignacion = (
+                session.query(Asignacion)
+                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == periodo)
+                .first()
+            )
+            if asignacion is None:
+                return {"productos": [], "total_unidades": 0, "total_valor": 0.0}
+
+            movimientos = (
+                session.query(AsignacionMovimiento)
+                .options(joinedload(AsignacionMovimiento.producto))
+                .filter(
+                    AsignacionMovimiento.asignacion_id == asignacion.id,
+                    AsignacionMovimiento.fecha <= fin_dia,
+                )
+                .all()
+            )
+
+            cantidades: dict[int, int] = {}
+            productos_por_id: dict[int, Producto] = {}
+            for m in movimientos:
+                cantidades[m.producto_id] = cantidades.get(m.producto_id, 0) + m.cantidad
+                productos_por_id[m.producto_id] = m.producto
+
+            items = [
+                {
+                    "producto_id": pid,
+                    "nombre": productos_por_id[pid].nombre,
+                    "precio": productos_por_id[pid].precio,
+                    "cantidad": cantidad,
+                }
+                for pid, cantidad in cantidades.items()
+                if cantidad > 0
+            ]
+            items.sort(key=lambda i: i["nombre"])
+
+            return {
+                "productos": items,
+                "total_unidades": sum(i["cantidad"] for i in items),
+                "total_valor": sum(i["cantidad"] * i["precio"] for i in items),
+            }
 
     def exportar_excel(self, empleado_id: int, ruta: str) -> dict:
         from openpyxl import Workbook
@@ -147,7 +420,7 @@ class AsignacionController:
             if asignacion is None:
                 return {"ok": False, "error": "No hay mercancía asignada para este vendedor."}
 
-            detalles = [d for d in asignacion.detalles if d.cantidad_nueva > 0]
+            detalles = [d for d in asignacion.detalles if _cantidad_total(d) > 0]
             if not detalles:
                 return {"ok": False, "error": "No hay mercancía asignada para este vendedor."}
 
@@ -169,10 +442,11 @@ class AsignacionController:
             total_unidades = 0
             total_valor = 0.0
             for d in detalles:
-                subtotal = d.cantidad_nueva * d.producto.precio
-                total_unidades += d.cantidad_nueva
+                cantidad = _cantidad_total(d)
+                subtotal = cantidad * d.producto.precio
+                total_unidades += cantidad
                 total_valor += subtotal
-                ws.append([d.producto.nombre, d.cantidad_nueva, d.producto.precio, subtotal])
+                ws.append([d.producto.nombre, cantidad, d.producto.precio, subtotal])
 
             ws.append([])
             fila_total = ws.max_row + 1
