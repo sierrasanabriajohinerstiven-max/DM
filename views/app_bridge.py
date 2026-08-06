@@ -1,6 +1,7 @@
 import json
 
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import QObject, QMarginsF, Signal, Slot
+from PySide6.QtGui import QPageLayout, QPageSize
 from PySide6.QtPrintSupport import QPrinter, QPrintDialog
 from PySide6.QtWidgets import QFileDialog
 
@@ -81,24 +82,35 @@ class AppBridge(QObject):
             [
                 {
                     "id": p.id,
+                    "codigo": p.codigo,
                     "nombre": p.nombre,
                     "precio": p.precio,
                     "stock": p.stock,
+                    "recipiente": p.recipiente.value,
                     "cantidad_medida": p.cantidad_medida,
                     "unidad_medida": p.unidad_medida.value,
+                    "descripcion": p.descripcion,
                 }
                 for p in productos
             ]
         )
 
-    @Slot(str, float, int, float, str)
-    def crearProducto(self, nombre, precio, stock, cantidad_medida, unidad_medida):
-        self.producto_controller.crear(nombre, precio, stock, cantidad_medida, unidad_medida)
+    @Slot(str, str, float, int, str, float, str, result=str)
+    def crearProducto(self, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida):
+        return json.dumps(
+            self.producto_controller.crear(
+                codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+            )
+        )
 
-    @Slot(int, str, float, int, float, str)
-    def editarProducto(self, producto_id, nombre, precio, stock, cantidad_medida, unidad_medida):
-        self.producto_controller.editar(
-            producto_id, nombre, precio, stock, cantidad_medida, unidad_medida
+    @Slot(int, str, str, float, int, str, float, str, result=str)
+    def editarProducto(
+        self, producto_id, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+    ):
+        return json.dumps(
+            self.producto_controller.editar(
+                producto_id, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+            )
         )
 
     @Slot(int)
@@ -287,6 +299,39 @@ class AppBridge(QObject):
             ruta += ".pdf"
         self.view.page().printToPdf(ruta)
 
+    def _hoja_carta(self) -> QPageLayout:
+        """La factura dibuja la hoja carta al milimetro, asi que Qt no puede
+        imponer ni su A4 por defecto ni margenes propios."""
+        return QPageLayout(
+            QPageSize(QPageSize.PageSizeId.Letter),
+            QPageLayout.Orientation.Portrait,
+            QMarginsF(0, 0, 0, 0),
+        )
+
+    @Slot()
+    def imprimirFactura(self):
+        if self.view is None:
+            return
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
+        printer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter)
+        dialogo = QPrintDialog(printer, self.view)
+        if dialogo.exec() == QPrintDialog.DialogCode.Accepted:
+            self.view.page().print(printer, lambda ok: None)
+
+    @Slot(str)
+    def exportarFacturaPdf(self, nombre_sugerido):
+        if self.view is None:
+            return
+        ruta, _ = QFileDialog.getSaveFileName(
+            self.view, "Exportar factura", nombre_sugerido, "Documento PDF (*.pdf)"
+        )
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".pdf"):
+            ruta += ".pdf"
+        self.view.page().printToPdf(ruta, self._hoja_carta())
+
     @Slot(int, result=str)
     def obtenerProductosDisponiblesVenta(self, empleado_id):
         return json.dumps(self.venta_controller.productos_disponibles(empleado_id))
@@ -298,6 +343,10 @@ class AppBridge(QObject):
                 empleado_id, cliente_id, monto_efectivo, monto_electronico, json.loads(items_json)
             )
         )
+
+    @Slot(int, result=str)
+    def obtenerDatosFactura(self, venta_id):
+        return json.dumps(self.venta_controller.datos_factura(venta_id))
 
     @Slot(int, result=str)
     def obtenerResumenCierre(self, empleado_id):

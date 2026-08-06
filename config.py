@@ -8,3 +8,29 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = DATA_DIR / "bluss.db"
 DATABASE_URL = f"sqlite:///{DB_PATH}"
+
+# Datos que salen impresos en el membrete de cada factura.
+# Es lo unico fijo de la plantilla: el resto de campos se llenan desde la venta.
+EMPRESA = {
+    "nombre": "DISTRIBUCIONES BLUSS",
+    "lema": "Ambientes que Enamoran",
+    "ciudad": "TAME - ARAUCA",
+    "direccion": "Calle 11 #4-28",
+    "telefonos": ["321 480 7590", "313 748 8428"],
+    "nit": "112233445-6",
+    "legal": [
+        "Esta factura de venta se asimila en todos sus efectos legales a una letra de cambio "
+        "según el artículo 671 del Código de Comercio y demás normas concordantes.",
+        "El comprador declara haber recibido a satisfacción los bienes descritos en esta "
+        "factura y se obliga a pagarlos en la forma y condiciones pactadas.",
+        "Conserve este documento, es la prueba de su compra y puede ser requerido para "
+        "cualquier reclamación o garantía.",
+        "Responsable de IVA - Actividad económica principal: Fabricación y comercialización "
+        "de jabones y detergentes.",
+    ],
+}
+
+# Filas de producto que trae cada hoja de la factura.
+FACTURA_FILAS_POR_HOJA = 20
+# Hasta este numero de productos se comprimen las filas para no partir la factura en dos hojas.
+FACTURA_MAX_COMPRIMIDO = 24
