@@ -2012,6 +2012,12 @@ table.tabla-inventario tr:last-child td {
     margin-bottom: 10px;
 }
 
+.acciones-ciclo {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
 .ciclo-cartera-titulo {
     font-size: 14px;
     font-weight: 700;
@@ -2169,7 +2175,14 @@ table.tabla-inventario tr:last-child td {
     text-align: center;
 }
 
-.factura-caja-numero .rotulo { font-size: 7.5pt; font-weight: 800; }
+/* Alto fijo para dos renglones: asi el recuadro mide igual diga "FACTURA DE VENTA No."
+   o "ENTREGA DE MERCANCÍA No.", y la fecha de abajo no se mueve entre documentos. */
+.factura-caja-numero .rotulo {
+    font-size: 7pt;
+    font-weight: 800;
+    line-height: 1.2;
+    min-height: 0.62cm;
+}
 
 .factura-caja-numero .numero {
     color: #e0121b;

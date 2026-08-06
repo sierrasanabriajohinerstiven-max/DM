@@ -1535,39 +1535,16 @@
         document.getElementById(id).classList.add("activa");
     }
 
-    function prepararAreaImprimible() {
-        activarAreaImprimible("area-imprimible");
-        const { fecha_limite: fechaLimite, detalles } = asignacionDetalleActual;
-        document.getElementById("imprimible-titulo").textContent =
-            `Mercancía asignada · ${asignacionEmpleadoActual ? asignacionEmpleadoActual.nombre : ""}`;
-        document.getElementById("imprimible-fecha-limite").textContent = fechaLimite
-            ? `Fecha límite de devolución: ${new Date(fechaLimite + "T00:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" })}`
-            : "Fecha límite de devolución: sin definir";
-
-        const tbody = document.getElementById("imprimible-tabla-body");
-        tbody.innerHTML = "";
-        let totalUnidades = 0;
-        let totalValor = 0;
-        detalles.forEach((d) => {
-            totalUnidades += d.cantidad;
-            totalValor += d.cantidad * d.precio;
-            const tr = document.createElement("tr");
-            tr.innerHTML = `<td>${d.nombre}</td><td>${d.cantidad}</td><td>${formatoMoneda(d.precio)}</td><td>${formatoMoneda(d.cantidad * d.precio)}</td>`;
-            tbody.appendChild(tr);
-        });
-
-        document.getElementById("imprimible-totales").textContent =
-            `Total unidades: ${totalUnidades} — Total mercancía: ${formatoMoneda(totalValor)}`;
-    }
-
+    // La mercancía entregada se imprime con el mismo formato de la factura: para el
+    // vendedor es una compra a crédito, así que el papel es el recibo de esa entrega.
     document.getElementById("btn-imprimir-asignacion").addEventListener("click", () => {
-        prepararAreaImprimible();
-        bridge.imprimirVista();
+        if (!asignacionDetalleActual || !asignacionDetalleActual.asignacion_id) return;
+        imprimirDocumento(porEntrega(asignacionDetalleActual.asignacion_id));
     });
 
     document.getElementById("btn-exportar-pdf-asignacion").addEventListener("click", () => {
-        prepararAreaImprimible();
-        bridge.exportarVistaPdf(nombreArchivoAsignacion());
+        if (!asignacionDetalleActual || !asignacionDetalleActual.asignacion_id) return;
+        exportarDocumentoPdf(porEntrega(asignacionDetalleActual.asignacion_id));
     });
 
     document.getElementById("btn-exportar-excel-asignacion").addEventListener("click", () => {
@@ -1864,7 +1841,7 @@
                <div class="factura-firma">
                    <div class="espacio"></div>
                    <div class="linea"></div>
-                   <div class="rotulo">FIRMA DEL CLIENTE</div>
+                   <div class="rotulo">${esc(datos.rotulo_firma || "FIRMA DEL CLIENTE")}</div>
                </div>
                <div class="factura-legal">
                    ${empresa.legal.map((t) => `<div>${esc(t)}</div>`).join("")}
@@ -1911,7 +1888,7 @@
 
                     <div>
                         <div class="factura-caja-numero">
-                            <div class="rotulo">FACTURA DE VENTA No.</div>
+                            <div class="rotulo">${esc(datos.titulo_numero || "FACTURA DE VENTA No.")}</div>
                             <div class="numero">${esc(datos.consecutivo)}</div>
                         </div>
                         <div class="factura-fecha">
@@ -1951,7 +1928,7 @@
 
                 <div class="factura-caja-vendedor">
                     <div>
-                        <label>VENDEDOR / COROCITO:</label>
+                        <label>${esc(datos.rotulo_vendedor || "VENDEDOR / COROCITO:")}</label>
                         <span class="factura-campo">${esc(datos.vendedor)}</span>
                     </div>
                     <div>
@@ -1991,8 +1968,10 @@
         activarAreaImprimible("area-imprimible-factura");
     }
 
-    function conFactura(ventaId, alListo) {
-        bridge.obtenerDatosFactura(ventaId, (json) => {
+    // El documento se pide de tres formas distintas (por venta, por número de recibo
+    // o por ciclo de mercancía), pero se dibuja y se imprime siempre igual.
+    function conDocumento(pedir, alListo) {
+        pedir((json) => {
             const datos = JSON.parse(json);
             if (!datos.ok) return;
             prepararFactura(datos);
@@ -2000,15 +1979,30 @@
         });
     }
 
+    function nombreArchivoDocumento(datos) {
+        const quien = (datos.cliente.nombre || "documento").trim().replace(/\s+/g, "_");
+        const clase = datos.titulo_numero && datos.titulo_numero.startsWith("ENTREGA") ? "Entrega" : "Factura";
+        return `${clase}_${datos.consecutivo}_${quien}`;
+    }
+
+    function imprimirDocumento(pedir) {
+        conDocumento(pedir, () => bridge.imprimirFactura());
+    }
+
+    function exportarDocumentoPdf(pedir) {
+        conDocumento(pedir, (datos) => bridge.exportarFacturaPdf(nombreArchivoDocumento(datos)));
+    }
+
+    const porVenta = (ventaId) => (cb) => bridge.obtenerDatosFactura(ventaId, cb);
+    const porRecibo = (numero) => (cb) => bridge.obtenerDatosRecibo(numero, cb);
+    const porEntrega = (asignacionId) => (cb) => bridge.obtenerDatosEntrega(asignacionId, cb);
+
     function imprimirFactura(ventaId) {
-        conFactura(ventaId, () => bridge.imprimirFactura());
+        imprimirDocumento(porVenta(ventaId));
     }
 
     function exportarFacturaPdf(ventaId) {
-        conFactura(ventaId, (datos) => {
-            const cliente = (datos.cliente.nombre || "cliente").trim().replace(/\s+/g, "_");
-            bridge.exportarFacturaPdf(`Factura_${datos.consecutivo}_${cliente}`);
-        });
+        exportarDocumentoPdf(porVenta(ventaId));
     }
 
     // Al guardar una venta se ofrece la factura: es el unico momento en que se
@@ -2702,6 +2696,12 @@
                 ? datos.ciclos.map((c) => bloqueCiclo(datos.vendedor, c)).join("")
                 : `<div class="estado-vacio" style="padding:30px"><p>Este vendedor no tiene ciclos de mercancía.</p></div>`;
 
+            contenedor.querySelectorAll(".btn-recibo-ciclo").forEach((btn) => {
+                btn.addEventListener("click", () =>
+                    imprimirDocumento(porEntrega(parseInt(btn.dataset.ciclo, 10)))
+                );
+            });
+
             contenedor.querySelectorAll(".btn-abonar-ciclo").forEach((btn) => {
                 btn.addEventListener("click", () =>
                     abrirModalAbono(
@@ -2741,6 +2741,9 @@
                        data-periodo="${esc(c.periodo)}" data-saldo="${c.saldo}">Registrar abono</button>`
                 : "";
 
+        const botonRecibo = `<button class="boton-secundario btn-recibo-ciclo"
+                data-ciclo="${c.asignacion_id}">Imprimir recibo</button>`;
+
         return `
         <div class="ciclo-cartera">
             <div class="ciclo-cartera-encabezado">
@@ -2750,7 +2753,7 @@
                         ${c.cerrada ? "cerrado" : "abierto"}
                     </span>
                 </div>
-                ${botonAbonar}
+                <div class="acciones-ciclo">${botonRecibo}${botonAbonar}</div>
             </div>
             <div class="ciclo-cartera-cifras">
                 <span>Recibido <strong>${formatoMoneda(c.recibido)}</strong></span>
@@ -2842,13 +2845,18 @@
 
     function filtrosVentas() {
         const filtros = {};
+        const numero = document.getElementById("filtro-ventas-numero").value;
+        const tipo = document.getElementById("filtro-ventas-tipo").value;
         const vendedor = document.getElementById("filtro-ventas-vendedor").value;
-        const pago = document.getElementById("filtro-ventas-pago").value;
         const desde = document.getElementById("filtro-ventas-desde").value;
         const hasta = document.getElementById("filtro-ventas-hasta").value;
 
-        if (vendedor) filtros.empleado_id = parseInt(vendedor, 10);
+        const pago = document.getElementById("filtro-ventas-pago").value;
+
+        if (numero) filtros.numero = parseInt(numero, 10);
+        if (tipo) filtros.tipo = tipo;
         if (pago) filtros.tipo_pago = pago;
+        if (vendedor) filtros.empleado_id = parseInt(vendedor, 10);
         if (desde) filtros.desde = desde;
         if (hasta) filtros.hasta = hasta;
         return filtros;
@@ -2867,25 +2875,25 @@
         tbody.innerHTML = "";
         vacio.style.display = registroVentas.length === 0 ? "block" : "none";
 
-        registroVentas.forEach((v) => {
-            const productos = v.productos.map((p) => `${p.nombre} (${p.cantidad})`).join(", ");
+        registroVentas.forEach((r) => {
+            const esEntrega = r.tipo === "entrega_vendedor";
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${v.consecutivo}</td>
-                <td>${v.fecha}</td>
-                <td>${esc(v.vendedor)}</td>
-                <td>${esc(v.cliente)}</td>
-                <td>${esc(productos)}</td>
-                <td>${v.forma_pago}</td>
-                <td>${formatoMoneda(v.recibido)}</td>
-                <td class="${claseSaldo(v.pendiente)}">${v.pendiente ? formatoMoneda(v.pendiente) : "—"}</td>
-                <td>${formatoMoneda(v.total)}</td>
+                <td>${r.numero}</td>
+                <td><span class="etiqueta-estado ${esEntrega ? "abierta" : "cerrada"}">${r.tipo_etiqueta}</span></td>
+                <td>${r.fecha}</td>
+                <td>${esc(r.descripcion)}</td>
+                <td>${r.unidades}</td>
+                <td>${r.forma_pago}</td>
+                <td>${formatoMoneda(r.recibido)}</td>
+                <td class="${claseSaldo(r.pendiente)}">${r.pendiente ? formatoMoneda(r.pendiente) : "—"}</td>
+                <td>${formatoMoneda(r.total)}</td>
                 <td>
                     <div class="acciones-fila-tabla">
-                        <button class="btn-icono-editar btn-registro-imprimir" data-id="${v.id}" title="Imprimir factura">
+                        <button class="btn-icono-editar btn-registro-imprimir" data-numero="${r.numero_crudo}" title="Imprimir recibo">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                         </button>
-                        <button class="btn-icono-editar btn-registro-pdf" data-id="${v.id}" title="Exportar factura a PDF">
+                        <button class="btn-icono-editar btn-registro-pdf" data-numero="${r.numero_crudo}" title="Exportar recibo a PDF">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>
                         </button>
                     </div>
@@ -2895,22 +2903,30 @@
         });
 
         tbody.querySelectorAll(".btn-registro-imprimir").forEach((btn) => {
-            btn.addEventListener("click", () => imprimirFactura(parseInt(btn.dataset.id, 10)));
+            btn.addEventListener("click", () => imprimirDocumento(porRecibo(parseInt(btn.dataset.numero, 10))));
         });
         tbody.querySelectorAll(".btn-registro-pdf").forEach((btn) => {
-            btn.addEventListener("click", () => exportarFacturaPdf(parseInt(btn.dataset.id, 10)));
+            btn.addEventListener("click", () => exportarDocumentoPdf(porRecibo(parseInt(btn.dataset.numero, 10))));
         });
     }
 
-    ["filtro-ventas-vendedor", "filtro-ventas-pago", "filtro-ventas-desde", "filtro-ventas-hasta"].forEach(
-        (id) => document.getElementById(id).addEventListener("change", cargarRegistroVentas)
-    );
+    const FILTROS_REGISTRO = [
+        "filtro-ventas-numero",
+        "filtro-ventas-tipo",
+        "filtro-ventas-vendedor",
+        "filtro-ventas-pago",
+        "filtro-ventas-desde",
+        "filtro-ventas-hasta",
+    ];
+
+    FILTROS_REGISTRO.forEach((id) => {
+        const campo = document.getElementById(id);
+        // El número se escribe dígito a dígito: "input" responde sin esperar el blur.
+        campo.addEventListener(id === "filtro-ventas-numero" ? "input" : "change", cargarRegistroVentas);
+    });
 
     document.getElementById("btn-limpiar-filtros-ventas").addEventListener("click", () => {
-        document.getElementById("filtro-ventas-vendedor").value = "";
-        document.getElementById("filtro-ventas-pago").value = "";
-        document.getElementById("filtro-ventas-desde").value = "";
-        document.getElementById("filtro-ventas-hasta").value = "";
+        FILTROS_REGISTRO.forEach((id) => (document.getElementById(id).value = ""));
         cargarRegistroVentas();
     });
 

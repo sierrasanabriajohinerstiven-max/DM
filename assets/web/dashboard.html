@@ -358,7 +358,7 @@
                 <div class="pestanas" id="pestanas-cartera">
                     <button class="pestana activa" data-pestana="vendedores">Vendedores</button>
                     <button class="pestana" data-pestana="clientes">Clientes</button>
-                    <button class="pestana" data-pestana="ventas">Registro de ventas</button>
+                    <button class="pestana" data-pestana="ventas">Registro de recibos</button>
                 </div>
 
                 <!-- ----- Pestaña: deuda de los vendedores ----- -->
@@ -435,6 +435,18 @@
                 <div class="panel-pestana" id="pestana-cartera-ventas">
                     <div class="filtros-ventas">
                         <div class="campo-modal">
+                            <label>N.º de recibo</label>
+                            <input type="number" id="filtro-ventas-numero" min="1" placeholder="Todos" />
+                        </div>
+                        <div class="campo-modal">
+                            <label>Tipo</label>
+                            <select id="filtro-ventas-tipo">
+                                <option value="">Todos</option>
+                                <option value="venta">Ventas a clientes</option>
+                                <option value="entrega_vendedor">Entregas a vendedores</option>
+                            </select>
+                        </div>
+                        <div class="campo-modal">
                             <label>Vendedor</label>
                             <select id="filtro-ventas-vendedor"><option value="">Todos</option></select>
                         </div>
@@ -461,15 +473,15 @@
                         <table class="tabla-inventario">
                             <thead>
                                 <tr>
-                                    <th>N.º</th><th>Fecha</th><th>Vendedor</th><th>Cliente</th>
-                                    <th>Productos</th><th>Pago</th><th>Recibido</th><th>Pendiente</th>
-                                    <th>Total</th><th>Factura</th>
+                                    <th>N.º</th><th>Tipo</th><th>Fecha</th><th>Descripción</th>
+                                    <th>Unid.</th><th>Pago</th><th>Recibido</th><th>Pendiente</th>
+                                    <th>Total</th><th>Recibo</th>
                                 </tr>
                             </thead>
                             <tbody id="tabla-registro-ventas-body"></tbody>
                         </table>
                         <div class="estado-vacio" id="vacio-registro-ventas" style="display:none; padding:40px;">
-                            <p>No hay ventas que coincidan con los filtros.</p>
+                            <p>No hay recibos que coincidan con los filtros.</p>
                         </div>
                     </div>
                 </div>
@@ -1731,18 +1743,6 @@
 </div>
 
 <!-- ---------- Areas imprimibles (solo se muestra la activa al imprimir / exportar PDF) ---------- -->
-<div id="area-imprimible" class="area-imprimible">
-    <h1 id="imprimible-titulo">Mercancía asignada</h1>
-    <p id="imprimible-fecha-limite"></p>
-    <table id="imprimible-tabla">
-        <thead>
-            <tr><th>Producto</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr>
-        </thead>
-        <tbody id="imprimible-tabla-body"></tbody>
-    </table>
-    <p id="imprimible-totales"></p>
-</div>
-
 <div id="area-imprimible-cierre" class="area-imprimible">
     <h1 id="imprimible-cierre-titulo">Cierre de Ruta</h1>
     <p id="imprimible-cierre-fecha"></p>

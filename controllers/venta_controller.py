@@ -1,6 +1,5 @@
 from datetime import date, datetime
 
-from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from config import EMPRESA
@@ -12,7 +11,8 @@ from models.empleado import Empleado
 from models.venta import Venta, VentaDetalle, TipoPago
 from models.deuda import Deuda, EstadoDeuda
 from models.historial import TipoAccionHistorial
-from models.consecutivo import Consecutivo, NOMBRE_FACTURA
+from models.consecutivo import siguiente_numero
+from models.recibo import Recibo, TipoRecibo
 from controllers.historial_controller import HistorialController
 from utils.numero_a_letras import pesos_en_letras
 from utils.fechas import etiquetas_de_ciclos
@@ -40,20 +40,6 @@ def _rango_periodo():
 class VentaController:
     def __init__(self):
         self.historial = HistorialController()
-
-    def _siguiente_consecutivo(self, session) -> int:
-        """Numero de la proxima factura. Solo sube: si se borra una venta, su
-        numero no se reparte otra vez, porque esa factura ya la tiene el cliente."""
-        contador = session.get(Consecutivo, NOMBRE_FACTURA)
-        if contador is None:
-            # Base que ya traia ventas: el contador arranca en la factura mas alta.
-            maximo = session.query(func.max(Venta.consecutivo)).scalar() or 0
-            contador = Consecutivo(nombre=NOMBRE_FACTURA, valor=maximo)
-            session.add(contador)
-            session.flush()
-
-        contador.valor += 1
-        return contador.valor
 
     def asignaciones_del_vendedor(self, empleado_id: int) -> list[dict]:
         """Ciclos de mercancia a los que se le puede afiliar una venta. Sirve para
@@ -180,7 +166,7 @@ class VentaController:
                         "error": f"No hay suficiente mercancía de {nombre} en poder del vendedor. Disponible: {disponible}.",
                     }
 
-            siguiente = self._siguiente_consecutivo(session)
+            siguiente = siguiente_numero(session)
 
             venta = Venta(
                 consecutivo=siguiente,
@@ -231,6 +217,17 @@ class VentaController:
             nombre_empleado = session.get(Empleado, empleado_id).nombre
             nombre_cliente = session.get(Cliente, cliente_id).nombre
 
+            # Queda anotada en el libro unico, junto a las entregas a vendedores.
+            session.add(
+                Recibo(
+                    numero=siguiente,
+                    tipo=TipoRecibo.VENTA,
+                    fecha=fecha_venta,
+                    descripcion=f"Venta a {nombre_cliente} · vendió {nombre_empleado}",
+                    venta_id=venta.id,
+                )
+            )
+
             session.commit()
 
             # Se leen antes de cerrar la sesion: el front los necesita para
@@ -250,72 +247,6 @@ class VentaController:
             f"{nombre_empleado}, {nombre_cliente}",
         )
         return {"ok": True, "venta_id": venta_id, "consecutivo": consecutivo}
-
-    def listar_ventas(self, filtros: dict | None = None) -> list[dict]:
-        """Registro de ventas para la Cartera. Filtros opcionales: empleado_id,
-        cliente_id, desde, hasta (ISO) y tipo_pago."""
-        filtros = filtros or {}
-
-        with SessionLocal() as session:
-            consulta = session.query(Venta).options(
-                joinedload(Venta.detalles).joinedload(VentaDetalle.producto),
-                joinedload(Venta.cliente),
-                joinedload(Venta.empleado),
-            )
-
-            if filtros.get("empleado_id"):
-                consulta = consulta.filter(Venta.empleado_id == int(filtros["empleado_id"]))
-            if filtros.get("cliente_id"):
-                consulta = consulta.filter(Venta.cliente_id == int(filtros["cliente_id"]))
-            if filtros.get("tipo_pago"):
-                consulta = consulta.filter(Venta.tipo_pago == TipoPago(filtros["tipo_pago"]))
-            if filtros.get("desde"):
-                consulta = consulta.filter(Venta.fecha >= datetime.fromisoformat(filtros["desde"]))
-            if filtros.get("hasta"):
-                # El 'hasta' se entiende inclusive: se compara contra el final de ese dia.
-                fin = datetime.fromisoformat(filtros["hasta"]).replace(
-                    hour=23, minute=59, second=59
-                )
-                consulta = consulta.filter(Venta.fecha <= fin)
-
-            ventas = consulta.order_by(Venta.fecha.desc(), Venta.id.desc()).all()
-
-            resultado = []
-            for v in ventas:
-                total = sum(d.cantidad * d.precio_unitario for d in v.detalles)
-                recibido = v.monto_efectivo + v.monto_electronico
-                resultado.append(
-                    {
-                        "id": v.id,
-                        "consecutivo": f"{v.consecutivo:04d}",
-                        "fecha": v.fecha.strftime("%d/%m/%Y"),
-                        "fecha_hora": v.fecha.strftime("%d/%m/%Y %H:%M"),
-                        "vendedor": v.empleado.nombre,
-                        "empleado_id": v.empleado_id,
-                        "cliente": v.cliente.nombre,
-                        "cliente_id": v.cliente_id,
-                        "tipo_pago": v.tipo_pago.value,
-                        "forma_pago": ETIQUETAS_PAGO[v.tipo_pago],
-                        "monto_efectivo": v.monto_efectivo,
-                        "monto_electronico": v.monto_electronico,
-                        "recibido": round(recibido, 2),
-                        "pendiente": round(max(0.0, total - recibido), 2),
-                        "total": round(total, 2),
-                        "unidades": sum(d.cantidad for d in v.detalles),
-                        "productos": [
-                            {
-                                "codigo": d.producto.codigo,
-                                "nombre": d.producto.nombre,
-                                "descripcion": d.producto.descripcion,
-                                "cantidad": d.cantidad,
-                                "precio": d.precio_unitario,
-                                "subtotal": round(d.cantidad * d.precio_unitario, 2),
-                            }
-                            for d in v.detalles
-                        ],
-                    }
-                )
-            return resultado
 
     def datos_factura(self, venta_id: int) -> dict:
         """Todo lo que la plantilla necesita imprimir. Los campos sin dato van vacios."""
@@ -366,6 +297,9 @@ class VentaController:
                     "barrio": cliente.barrio or "",
                     "direccion": cliente.direccion or "",
                 },
+                "titulo_numero": "FACTURA DE VENTA No.",
+                "rotulo_vendedor": "VENDEDOR / COROCITO:",
+                "rotulo_firma": "FIRMA DEL CLIENTE",
                 "vendedor": venta.empleado.nombre,
                 "forma_pago": ETIQUETAS_PAGO[venta.tipo_pago],
                 "items": items,

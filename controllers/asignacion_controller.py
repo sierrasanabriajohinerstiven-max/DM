@@ -73,6 +73,7 @@ class AsignacionController:
             )
             if asignacion is None:
                 return {
+                    "asignacion_id": None,
                     "fecha_limite": None,
                     "detalles": [],
                     "entregas": [],
@@ -85,6 +86,7 @@ class AsignacionController:
             total_entregado = sum(e.monto for e in asignacion.entregas)
 
             return {
+                "asignacion_id": asignacion.id,
                 "fecha_limite": asignacion.fecha_limite.isoformat() if asignacion.fecha_limite else None,
                 "detalles": [
                     {
