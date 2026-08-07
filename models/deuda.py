@@ -23,7 +23,13 @@ class Deuda(Base):
     venta_id: Mapped[int | None] = mapped_column(ForeignKey("ventas.id"), nullable=True)
 
     cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
+    # cantidad * precio_unitario es el monto pendiente de esa linea (no un precio
+    # de producto real): al crear la venta a credito se reparte el saldo sin pagar
+    # proporcionalmente entre los productos vendidos.
     precio_unitario: Mapped[float] = mapped_column(Float, nullable=False)
+    # Cuanto ha abonado el cliente de esta linea. Cuando llega al monto total
+    # (cantidad * precio_unitario) la linea pasa sola a PAGADA.
+    monto_pagado: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     fecha: Mapped[date] = mapped_column(Date, nullable=False)
     estado: Mapped[EstadoDeuda] = mapped_column(Enum(EstadoDeuda), nullable=False, default=EstadoDeuda.PENDIENTE)
     fecha_pago: Mapped[date] = mapped_column(Date, nullable=True)

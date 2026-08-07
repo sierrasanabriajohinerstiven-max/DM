@@ -2756,7 +2756,7 @@
                 <div class="acciones-ciclo">${botonRecibo}${botonAbonar}</div>
             </div>
             <div class="ciclo-cartera-cifras">
-                <span>Recibido <strong>${formatoMoneda(c.recibido)}</strong></span>
+                <span>Mercancía entregada <strong>${formatoMoneda(c.recibido)}</strong></span>
                 <span>Abonado <strong>${formatoMoneda(c.abonado)}</strong></span>
                 <span>Devuelto <strong>${formatoMoneda(c.devuelto)}</strong></span>
                 <span>Saldo <strong class="${claseSaldo(c.saldo)}">${formatoMoneda(c.saldo)}</strong></span>
@@ -3059,6 +3059,9 @@
                         <button class="btn-icono-lista" data-id="${g.id}" title="Ver productos">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                         </button>
+                        <button class="btn-icono-editar btn-abonar-deuda" data-id="${g.id}" title="Registrar abono">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        </button>
                     </div>
                 </td>
             `
@@ -3068,6 +3071,13 @@
             btn.addEventListener("click", () => {
                 const grupo = panelDeudaGrupos.find((g) => g.id === btn.dataset.id);
                 if (grupo) abrirProductosPanelDeuda(grupo);
+            });
+        });
+
+        document.querySelectorAll("#panel-deuda-tabla-grupos .btn-abonar-deuda").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const grupo = panelDeudaGrupos.find((g) => g.id === btn.dataset.id);
+                if (grupo) abrirModalAbonoCliente(grupo);
             });
         });
     }
@@ -3086,6 +3096,71 @@
 
         mostrarVistaPanelDeuda("productos");
     }
+
+    // ----- Registrar abono de un cliente -----
+    let abonoClienteContexto = null;
+
+    function abrirModalAbonoCliente(grupo) {
+        abonoClienteContexto = { clienteId: panelDeudaActual.id, grupoId: grupo.id };
+        document.getElementById("abono-cliente-nombre").textContent = panelDeudaActual.nombre;
+        document.getElementById("abono-cliente-fecha").textContent = grupo.fecha;
+        document.getElementById("abono-cliente-saldo").textContent = formatoMoneda(grupo.monto);
+        document.getElementById("abono-cliente-monto").value = "";
+        document.getElementById("abono-cliente-observaciones").value = "";
+        document.getElementById("error-abono-cliente").style.display = "none";
+        document.getElementById("overlay-abono-cliente").classList.add("abierto");
+    }
+
+    function cerrarModalAbonoCliente() {
+        document.getElementById("overlay-abono-cliente").classList.remove("abierto");
+        abonoClienteContexto = null;
+    }
+
+    document.getElementById("btn-cancelar-abono-cliente").addEventListener("click", cerrarModalAbonoCliente);
+    document.getElementById("overlay-abono-cliente").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-abono-cliente") cerrarModalAbonoCliente();
+    });
+
+    document.getElementById("btn-guardar-abono-cliente").addEventListener("click", () => {
+        if (!abonoClienteContexto) return;
+        const monto = parseFloat(document.getElementById("abono-cliente-monto").value) || 0;
+        const error = document.getElementById("error-abono-cliente");
+
+        if (monto <= 0) {
+            error.textContent = "El monto debe ser mayor a cero.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.registrarAbonoCliente(
+            abonoClienteContexto.clienteId,
+            abonoClienteContexto.grupoId,
+            monto,
+            document.getElementById("abono-cliente-observaciones").value,
+            (json) => {
+                const res = JSON.parse(json);
+                if (!res.ok) {
+                    error.textContent = res.error;
+                    error.style.display = "block";
+                    return;
+                }
+                const deudor = panelDeudaActual;
+                cerrarModalAbonoCliente();
+                cargarDeudores();
+                // Vuelve a abrir el panel para reflejar el saldo ya actualizado, y si
+                // la deuda quedo completamente saldada, cerrarPanelDeuda la deja limpia.
+                bridge.listarDeudasPorCliente(deudor.id, (json2) => {
+                    const grupos = JSON.parse(json2);
+                    const total = grupos.reduce((s, g) => s + g.monto, 0);
+                    if (total <= 0.01) {
+                        cerrarPanelDeuda();
+                    } else {
+                        abrirPanelDeuda({ ...deudor, monto: total });
+                    }
+                });
+            }
+        );
+    });
 
     // ---------- Historial de acciones ----------
     let historialData = [];
