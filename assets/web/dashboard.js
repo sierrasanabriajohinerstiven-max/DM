@@ -3,7 +3,6 @@
 
     let bridge = null;
 
-    const STOCK_MINIMO_ALERTA = 15;
     const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
     const ETIQUETAS_UNIDAD_SINGULAR = { l: "Litro", gal: "Galón" };
     const ETIQUETAS_RECIPIENTE = {
@@ -280,16 +279,22 @@
         vacioBusqueda.style.display = "none";
 
         productos.forEach((p) => {
-            const bajo = p.stock < STOCK_MINIMO_ALERTA;
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${p.codigo || ""}</td>
                 <td>${p.nombre}</td>
                 <td>${formatoMoneda(p.precio)}</td>
-                <td class="${bajo ? "badge-stock-bajo" : ""}">${p.stock}</td>
+                <td class="${p.bajo_stock ? "badge-stock-bajo" : ""}">${p.stock}</td>
+                <td>${p.stock_minimo}</td>
                 <td>${p.descripcion || ""}</td>
                 <td>
                     <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar btn-producir" data-id="${p.id}" title="Registrar producción">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </button>
+                        <button class="btn-icono-editar btn-ajustar" data-id="${p.id}" title="Ajustar stock">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                        </button>
                         <button class="btn-icono-editar" data-id="${p.id}" title="Editar">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
                         </button>
@@ -302,7 +307,22 @@
             tbody.appendChild(tr);
         });
 
-        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
+        tbody.querySelectorAll(".btn-producir").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const p = productosInventario.find((x) => x.id === parseInt(btn.dataset.id, 10));
+                if (p) abrirModalProduccion(p);
+            });
+        });
+
+        tbody.querySelectorAll(".btn-ajustar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const p = productosInventario.find((x) => x.id === parseInt(btn.dataset.id, 10));
+                if (p) abrirModalAjuste(p);
+            });
+        });
+
+        // El de editar es el único .btn-icono-editar sin clase propia.
+        tbody.querySelectorAll(".btn-icono-editar:not(.btn-producir):not(.btn-ajustar)").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const producto = productosInventario.find((p) => p.id === parseInt(btn.dataset.id, 10));
                 if (producto) abrirModal(producto);
@@ -335,13 +355,17 @@
     const abrirModal = (producto) => {
         productoEditandoId = producto ? producto.id : null;
         document.getElementById("titulo-modal-producto").textContent = producto ? "Editar producto" : "Nuevo producto";
-        document.getElementById("label-stock-producto").textContent = producto ? "Stock" : "Stock inicial";
         document.getElementById("btn-guardar-producto").textContent = producto ? "Guardar cambios" : "Guardar";
+
+        // Al editar no se toca el stock: se mueve con producción o ajuste.
+        document.getElementById("campo-stock-inicial").style.display = producto ? "none" : "block";
+        document.getElementById("ayuda-stock-editar").style.display = producto ? "block" : "none";
 
         document.getElementById("input-codigo-producto").value = producto ? producto.codigo : "";
         document.getElementById("input-nombre-producto").value = producto ? producto.nombre : "";
         document.getElementById("input-precio-producto").value = producto ? producto.precio : "";
-        document.getElementById("input-stock-producto").value = producto ? producto.stock : "";
+        document.getElementById("input-stock-producto").value = "";
+        document.getElementById("input-stock-minimo-producto").value = producto ? producto.stock_minimo : "";
         document.getElementById("input-recipiente-producto").value = producto ? producto.recipiente : "unidad";
         // El peso es opcional: 0 significa que no se cargó, así que el campo va vacío.
         document.getElementById("input-cantidad-producto").value =
@@ -388,6 +412,7 @@
         const nombre = document.getElementById("input-nombre-producto").value.trim();
         const precio = parseFloat(document.getElementById("input-precio-producto").value) || 0;
         const stock = parseInt(document.getElementById("input-stock-producto").value, 10) || 0;
+        const minimo = parseInt(document.getElementById("input-stock-minimo-producto").value, 10) || 15;
         const recipiente = document.getElementById("input-recipiente-producto").value;
         const cantidad = parseFloat(document.getElementById("input-cantidad-producto").value) || 0;
         const unidad = document.getElementById("input-unidad-producto").value;
@@ -405,12 +430,150 @@
 
         if (productoEditandoId !== null) {
             bridge.editarProducto(
-                productoEditandoId, codigo, nombre, precio, stock, recipiente, cantidad, unidad, alTerminar
+                productoEditandoId, codigo, nombre, precio, recipiente, cantidad, unidad, minimo, alTerminar
             );
         } else {
-            bridge.crearProducto(codigo, nombre, precio, stock, recipiente, cantidad, unidad, alTerminar);
+            bridge.crearProducto(codigo, nombre, precio, stock, recipiente, cantidad, unidad, minimo, alTerminar);
         }
     });
+
+    // ---------- Producción, ajuste y movimientos ----------
+    let productoEnMovimiento = null;
+
+    function abrirModalProduccion(producto) {
+        productoEnMovimiento = producto;
+        document.getElementById("produccion-producto").textContent = producto.nombre;
+        document.getElementById("produccion-stock-actual").textContent = producto.stock;
+        document.getElementById("produccion-cantidad").value = "";
+        document.getElementById("produccion-motivo").value = "";
+        document.getElementById("error-produccion").style.display = "none";
+        document.getElementById("overlay-produccion").classList.add("abierto");
+    }
+
+    function cerrarModalProduccion() {
+        document.getElementById("overlay-produccion").classList.remove("abierto");
+        productoEnMovimiento = null;
+    }
+
+    document.getElementById("btn-cancelar-produccion").addEventListener("click", cerrarModalProduccion);
+    document.getElementById("overlay-produccion").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-produccion") cerrarModalProduccion();
+    });
+
+    document.getElementById("btn-guardar-produccion").addEventListener("click", () => {
+        if (!productoEnMovimiento) return;
+        const cantidad = parseInt(document.getElementById("produccion-cantidad").value, 10) || 0;
+        const error = document.getElementById("error-produccion");
+
+        if (cantidad <= 0) {
+            error.textContent = "La cantidad debe ser mayor a cero.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.registrarProduccion(
+            productoEnMovimiento.id,
+            cantidad,
+            document.getElementById("produccion-motivo").value,
+            (json) => {
+                const res = JSON.parse(json);
+                if (!res.ok) {
+                    error.textContent = res.error;
+                    error.style.display = "block";
+                    return;
+                }
+                cerrarModalProduccion();
+                cargarInventario();
+                cargarNotificaciones();
+            }
+        );
+    });
+
+    function abrirModalAjuste(producto) {
+        productoEnMovimiento = producto;
+        document.getElementById("ajuste-producto").textContent = producto.nombre;
+        document.getElementById("ajuste-stock-actual").textContent = producto.stock;
+        document.getElementById("ajuste-stock-real").value = producto.stock;
+        document.getElementById("ajuste-motivo").value = "";
+        document.getElementById("error-ajuste").style.display = "none";
+        document.getElementById("overlay-ajuste").classList.add("abierto");
+    }
+
+    function cerrarModalAjuste() {
+        document.getElementById("overlay-ajuste").classList.remove("abierto");
+        productoEnMovimiento = null;
+    }
+
+    document.getElementById("btn-cancelar-ajuste").addEventListener("click", cerrarModalAjuste);
+    document.getElementById("overlay-ajuste").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-ajuste") cerrarModalAjuste();
+    });
+
+    document.getElementById("btn-guardar-ajuste").addEventListener("click", () => {
+        if (!productoEnMovimiento) return;
+        const stockReal = parseInt(document.getElementById("ajuste-stock-real").value, 10);
+        const motivo = document.getElementById("ajuste-motivo").value.trim();
+        const error = document.getElementById("error-ajuste");
+
+        if (Number.isNaN(stockReal) || stockReal < 0) {
+            error.textContent = "Escribe cuántas unidades hay de verdad.";
+            error.style.display = "block";
+            return;
+        }
+        if (!motivo) {
+            error.textContent = "Explica el motivo del ajuste.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.registrarAjusteInventario(productoEnMovimiento.id, stockReal, motivo, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
+            cerrarModalAjuste();
+            cargarInventario();
+            cargarNotificaciones();
+        });
+    });
+
+    document.getElementById("btn-ver-movimientos").addEventListener("click", () => {
+        // 0 = todos los productos
+        bridge.listarMovimientosInventario(0, (json) => {
+            renderizarMovimientos(JSON.parse(json));
+            document.getElementById("overlay-movimientos").classList.add("abierto");
+        });
+    });
+
+    document.getElementById("btn-cerrar-movimientos").addEventListener("click", () => {
+        document.getElementById("overlay-movimientos").classList.remove("abierto");
+    });
+    document.getElementById("overlay-movimientos").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-movimientos") e.target.classList.remove("abierto");
+    });
+
+    function renderizarMovimientos(movimientos) {
+        const tbody = document.getElementById("tabla-movimientos-body");
+        const vacio = document.getElementById("vacio-movimientos");
+        tbody.innerHTML = "";
+        vacio.style.display = movimientos.length === 0 ? "block" : "none";
+
+        movimientos.forEach((m) => {
+            const entra = m.cantidad > 0;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${m.fecha}</td>
+                <td>${esc(m.producto)}</td>
+                <td><span class="etiqueta-estado ${entra ? "abierta" : "cerrada"}">${m.tipo_etiqueta}</span></td>
+                <td class="${entra ? "saldo-cero" : "saldo-pendiente"}">${entra ? "+" : ""}${m.cantidad}</td>
+                <td>${m.stock_resultante}</td>
+                <td>${esc(m.motivo)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
 
     // ---------- Ubicaciones (catálogo compartido) ----------
     let ubicacionesData = [];
