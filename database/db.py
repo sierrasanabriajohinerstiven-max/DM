@@ -49,6 +49,19 @@ def _migrar_columnas_nuevas():
             conn.exec_driver_sql("ALTER TABLE deudas ADD COLUMN venta_id INTEGER REFERENCES ventas(id)")
             conn.commit()
 
+        if "monto_pagado" not in columnas_deudas:
+            conn.exec_driver_sql("ALTER TABLE deudas ADD COLUMN monto_pagado FLOAT NOT NULL DEFAULT 0")
+            # Las deudas ya marcadas PAGADA se dan por completamente abonadas: sin
+            # esto, la pendiente calculada como cantidad*precio - monto_pagado les
+            # mostraria el monto entero como si nunca se hubiera pagado.
+            conn.exec_driver_sql(
+                """
+                UPDATE deudas SET monto_pagado = cantidad * precio_unitario
+                WHERE estado = 'PAGADA'
+                """
+            )
+            conn.commit()
+
         columnas_detalle = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignacion_detalle)")}
         if "sobrante_resuelto" not in columnas_detalle:
             conn.exec_driver_sql(

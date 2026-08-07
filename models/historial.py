@@ -14,6 +14,7 @@ class TipoAccionHistorial(enum.Enum):
     DEVOLUCION_INVENTARIO = "devolucion_inventario"
     TRASLADO_ASIGNACION = "traslado_asignacion"
     ENTREGA_DINERO = "entrega_dinero"
+    ABONO_CLIENTE = "abono_cliente"
 
 
 class HistorialAccion(Base):
