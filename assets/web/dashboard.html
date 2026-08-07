@@ -95,7 +95,7 @@
         <hr class="sidebar-separador" />
 
         <ul class="sidebar-nav">
-            <li class="nav-item deshabilitado" data-seccion="backups" title="Copias de seguridad">
+            <li class="nav-item" data-seccion="backups" title="Copias de seguridad">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
                 <span class="texto-oculto">Copias de seguridad</span>
             </li>
@@ -1078,6 +1078,63 @@
                 </div>
             </section>
 
+            <!-- ---------- Seccion Copias de seguridad ---------- -->
+            <section class="seccion" id="seccion-backups">
+                <div class="encabezado-seccion">
+                    <h2>Copias de seguridad</h2>
+                    <div class="acciones-encabezado-seccion">
+                        <button class="boton-secundario" id="btn-importar-backup">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Importar copia
+                        </button>
+                        <button class="boton-primario" id="btn-crear-backup">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Crear copia ahora
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tarjeta panel panel-backups">
+                    <div class="backups-info">
+                        <div>
+                            <div class="backups-etiqueta">Última copia</div>
+                            <div class="backups-valor" id="backups-ultima">—</div>
+                        </div>
+                        <div>
+                            <div class="backups-etiqueta">Copias guardadas</div>
+                            <div class="backups-valor" id="backups-total">0</div>
+                        </div>
+                        <div class="backups-ruta-bloque">
+                            <div class="backups-etiqueta">Se guardan en</div>
+                            <div class="backups-ruta" id="backups-carpeta">—</div>
+                        </div>
+                        <button class="boton-secundario" id="btn-abrir-carpeta-backups">Abrir carpeta</button>
+                    </div>
+                    <p class="ayuda-modal backups-aviso">
+                        Las copias quedan en este mismo equipo: te protegen de un borrado accidental
+                        o de una base dañada, pero no de que se dañe el disco. Usa
+                        <strong>Exportar</strong> para guardar una en una USB o en una carpeta de nube.
+                    </p>
+                </div>
+
+                <p class="texto-error" id="error-backups" style="display: none"></p>
+                <p class="mensaje-ok" id="ok-backups" style="display: none"></p>
+
+                <div class="tabla-inventario-contenedor">
+                    <table class="tabla-inventario">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th><th>Tipo</th><th>Tamaño</th><th>Archivo</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-backups-body"></tbody>
+                    </table>
+                    <div class="estado-vacio" id="vacio-backups" style="display:none; padding:40px;">
+                        <p>Todavía no hay copias de seguridad.</p>
+                    </div>
+                </div>
+            </section>
+
             <!-- ---------- Secciones placeholder ---------- -->
             <section class="seccion" id="seccion-placeholder">
                 <div class="placeholder-proximamente">
@@ -1833,6 +1890,27 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-abono-cliente">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-abono-cliente">Registrar abono</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: confirmar restauracion de una copia ---------- -->
+<div class="overlay-modal" id="overlay-restaurar">
+    <div class="modal">
+        <h3>Restaurar esta copia</h3>
+        <p class="ayuda-modal">
+            Vas a reemplazar todos los datos actuales por los de la copia del
+            <strong id="restaurar-fecha"></strong>.
+        </p>
+        <p class="ayuda-modal">
+            Todo lo que hayas registrado después de esa fecha —ventas, abonos, mercancía
+            asignada— <strong>desaparecerá</strong>. Antes de reemplazar nada se guarda
+            automáticamente una copia del estado actual, por si te equivocas de copia.
+        </p>
+        <p class="texto-error" id="error-restaurar" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-restaurar">Cancelar</button>
+            <button class="boton-primario boton-peligro" id="btn-confirmar-restaurar">Sí, restaurar</button>
         </div>
     </div>
 </div>

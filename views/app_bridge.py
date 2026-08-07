@@ -18,6 +18,7 @@ from controllers.recibo_controller import ReciboController
 from controllers.historial_controller import HistorialController
 from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
+from controllers.backup_controller import BackupController
 
 
 class AppBridge(QObject):
@@ -42,6 +43,7 @@ class AppBridge(QObject):
         self.historial_controller = HistorialController()
         self.cierre_controller = CierreController()
         self.calendario_controller = CalendarioController()
+        self.backup_controller = BackupController()
 
     def set_view(self, view):
         self.view = view
@@ -420,3 +422,49 @@ class AppBridge(QObject):
     @Slot(result=str)
     def listarHistorial(self):
         return json.dumps(self.historial_controller.listar())
+
+    # ---------- Copias de seguridad ----------
+
+    @Slot(result=str)
+    def obtenerResumenBackups(self):
+        return json.dumps(self.backup_controller.resumen())
+
+    @Slot(result=str)
+    def crearBackup(self):
+        return json.dumps(self.backup_controller.crear("manual"))
+
+    @Slot(str, result=str)
+    def restaurarBackup(self, nombre):
+        return json.dumps(self.backup_controller.restaurar(nombre))
+
+    @Slot(str, result=str)
+    def eliminarBackup(self, nombre):
+        return json.dumps(self.backup_controller.eliminar(nombre))
+
+    @Slot(result=str)
+    def abrirCarpetaBackups(self):
+        return json.dumps(self.backup_controller.abrir_carpeta())
+
+    @Slot(str, result=str)
+    def exportarBackup(self, nombre):
+        if self.view is None:
+            return json.dumps({"ok": False, "error": "La ventana no está lista."})
+        ruta, _ = QFileDialog.getSaveFileName(
+            self.view, "Guardar copia de seguridad en...", nombre, "Base de datos (*.db)"
+        )
+        if not ruta:
+            return json.dumps({"ok": False, "error": "cancelado"})
+        if not ruta.lower().endswith(".db"):
+            ruta += ".db"
+        return json.dumps(self.backup_controller.exportar(nombre, ruta))
+
+    @Slot(result=str)
+    def importarBackup(self):
+        if self.view is None:
+            return json.dumps({"ok": False, "error": "La ventana no está lista."})
+        ruta, _ = QFileDialog.getOpenFileName(
+            self.view, "Elegir copia de seguridad", "", "Base de datos (*.db)"
+        )
+        if not ruta:
+            return json.dumps({"ok": False, "error": "cancelado"})
+        return json.dumps(self.backup_controller.importar(ruta))
