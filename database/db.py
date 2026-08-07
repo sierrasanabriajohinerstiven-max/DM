@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
@@ -35,6 +37,7 @@ def init_db():
     import models.asignacion_movimiento  # noqa: F401
     import models.consecutivo  # noqa: F401
     import models.recibo  # noqa: F401
+    import models.movimiento_inventario  # noqa: F401
 
     Base.metadata.create_all(engine)
     _migrar_columnas_nuevas()
@@ -179,6 +182,43 @@ def _migrar_columnas_nuevas():
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_productos_codigo ON productos (codigo)"
         )
         conn.commit()
+
+        if "stock_minimo" not in columnas_productos:
+            conn.exec_driver_sql(
+                "ALTER TABLE productos ADD COLUMN stock_minimo INTEGER NOT NULL DEFAULT 15"
+            )
+            conn.commit()
+
+        # El libro de movimientos arranca con un asiento de apertura por producto:
+        # sin el, la suma de los movimientos no explicaria el stock que ya existe
+        # y todo producto apareceria descuadrado desde el primer dia.
+        pendientes = conn.exec_driver_sql(
+            """
+            SELECT p.id, p.stock FROM productos p
+            WHERE p.stock <> 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM movimientos_inventario m WHERE m.producto_id = p.id
+              )
+            """
+        ).fetchall()
+        if pendientes:
+            ahora = datetime.now().isoformat(sep=" ", timespec="seconds")
+            for producto_id, stock in pendientes:
+                conn.exec_driver_sql(
+                    """
+                    INSERT INTO movimientos_inventario
+                        (producto_id, tipo, cantidad, stock_resultante, fecha, motivo)
+                    VALUES (?, 'AJUSTE', ?, ?, ?, ?)
+                    """,
+                    (
+                        producto_id,
+                        stock,
+                        stock,
+                        ahora,
+                        "Saldo inicial al empezar a registrar los movimientos",
+                    ),
+                )
+            conn.commit()
 
 
 def _migrar_asignaciones_sin_unique():

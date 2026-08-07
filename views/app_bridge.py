@@ -19,6 +19,7 @@ from controllers.historial_controller import HistorialController
 from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
 from controllers.backup_controller import BackupController
+from controllers.inventario_controller import InventarioController
 
 
 class AppBridge(QObject):
@@ -44,6 +45,7 @@ class AppBridge(QObject):
         self.cierre_controller = CierreController()
         self.calendario_controller = CalendarioController()
         self.backup_controller = BackupController()
+        self.inventario_controller = InventarioController()
 
     def set_view(self, view):
         self.view = view
@@ -92,6 +94,8 @@ class AppBridge(QObject):
                     "nombre": p.nombre,
                     "precio": p.precio,
                     "stock": p.stock,
+                    "stock_minimo": p.stock_minimo,
+                    "bajo_stock": p.stock < p.stock_minimo,
                     "recipiente": p.recipiente.value,
                     "cantidad_medida": p.cantidad_medida,
                     "unidad_medida": p.unidad_medida.value,
@@ -101,23 +105,37 @@ class AppBridge(QObject):
             ]
         )
 
-    @Slot(str, str, float, int, str, float, str, result=str)
-    def crearProducto(self, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida):
+    @Slot(str, str, float, int, str, float, str, int, result=str)
+    def crearProducto(
+        self, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida, stock_minimo
+    ):
         return json.dumps(
             self.producto_controller.crear(
-                codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+                codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida, stock_minimo
             )
         )
 
-    @Slot(int, str, str, float, int, str, float, str, result=str)
+    @Slot(int, str, str, float, str, float, str, int, result=str)
     def editarProducto(
-        self, producto_id, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+        self, producto_id, codigo, nombre, precio, recipiente, cantidad_medida, unidad_medida, stock_minimo
     ):
         return json.dumps(
             self.producto_controller.editar(
-                producto_id, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+                producto_id, codigo, nombre, precio, recipiente, cantidad_medida, unidad_medida, stock_minimo
             )
         )
+
+    @Slot(int, int, str, result=str)
+    def registrarProduccion(self, producto_id, cantidad, motivo):
+        return json.dumps(self.inventario_controller.registrar_produccion(producto_id, cantidad, motivo))
+
+    @Slot(int, int, str, result=str)
+    def registrarAjusteInventario(self, producto_id, stock_real, motivo):
+        return json.dumps(self.inventario_controller.registrar_ajuste(producto_id, stock_real, motivo))
+
+    @Slot(int, result=str)
+    def listarMovimientosInventario(self, producto_id):
+        return json.dumps(self.inventario_controller.listar_movimientos(producto_id or None))
 
     @Slot(int)
     def eliminarProducto(self, producto_id):

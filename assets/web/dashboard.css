@@ -1294,6 +1294,11 @@ table.tabla-inventario tr:last-child td {
     margin-bottom: 14px;
 }
 
+/* El libro de movimientos se lee de corrido: con 220px solo caben dos filas. */
+#overlay-movimientos .tabla-scroll-modal {
+    max-height: min(60vh, 520px);
+}
+
 .modal-ancho {
     width: min(640px, 94vw);
 }

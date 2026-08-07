@@ -257,6 +257,10 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-producto" placeholder="Buscar producto..." />
                         </div>
+                        <button class="boton-secundario" id="btn-ver-movimientos">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                            Movimientos
+                        </button>
                         <button class="boton-primario" id="btn-nuevo-producto">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                             Nuevo producto
@@ -267,7 +271,7 @@
                     <table class="tabla-inventario">
                         <thead>
                             <tr>
-                                <th>Código</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Descripción</th><th></th>
+                                <th>Código</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Mínimo</th><th>Descripción</th><th></th>
                             </tr>
                         </thead>
                         <tbody id="tabla-inventario-body"></tbody>
@@ -1164,14 +1168,23 @@
         </div>
         <div class="fila-dos-campos">
             <div class="campo-modal">
-                <label>Precio</label>
+                <label>Precio de venta</label>
                 <input type="number" id="input-precio-producto" min="0" step="1" />
             </div>
             <div class="campo-modal">
-                <label id="label-stock-producto">Stock inicial</label>
-                <input type="number" id="input-stock-producto" min="0" step="1" />
+                <label>Avisar cuando baje de</label>
+                <input type="number" id="input-stock-minimo-producto" min="0" step="1" placeholder="15" />
             </div>
         </div>
+        <div class="campo-modal" id="campo-stock-inicial">
+            <label>Stock inicial</label>
+            <input type="number" id="input-stock-producto" min="0" step="1" placeholder="0" />
+        </div>
+        <p class="ayuda-modal" id="ayuda-stock-editar" style="display: none">
+            El stock se mueve con <strong>Registrar producción</strong> o
+            <strong>Ajustar stock</strong>, para que siempre quede dicho de dónde
+            salió la diferencia.
+        </p>
         <div class="campo-modal">
             <label>Recipiente</label>
             <select id="input-recipiente-producto">
@@ -1202,6 +1215,77 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-producto">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-producto">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: registrar produccion ---------- -->
+<div class="overlay-modal" id="overlay-produccion">
+    <div class="modal">
+        <h3>Registrar producción</h3>
+        <p class="ayuda-modal">
+            <strong id="produccion-producto"></strong><br />
+            Stock actual: <strong id="produccion-stock-actual">0</strong>
+        </p>
+        <div class="campo-modal">
+            <label>Unidades producidas</label>
+            <input type="number" id="produccion-cantidad" min="1" step="1" placeholder="0" />
+        </div>
+        <div class="campo-modal">
+            <label>Nota (opcional)</label>
+            <input type="text" id="produccion-motivo" placeholder="Ej. lote del martes" />
+        </div>
+        <p class="texto-error" id="error-produccion" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-produccion">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-produccion">Registrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: ajustar stock ---------- -->
+<div class="overlay-modal" id="overlay-ajuste">
+    <div class="modal">
+        <h3>Ajustar stock</h3>
+        <p class="ayuda-modal">
+            <strong id="ajuste-producto"></strong><br />
+            El sistema tiene <strong id="ajuste-stock-actual">0</strong> unidades.
+            Escribe cuántas hay de verdad.
+        </p>
+        <div class="campo-modal">
+            <label>Stock real</label>
+            <input type="number" id="ajuste-stock-real" min="0" step="1" placeholder="0" />
+        </div>
+        <div class="campo-modal">
+            <label>Motivo del ajuste</label>
+            <input type="text" id="ajuste-motivo" placeholder="Ej. conteo físico, producto dañado" />
+        </div>
+        <p class="ayuda-modal">La diferencia queda anotada con este motivo en los movimientos.</p>
+        <p class="texto-error" id="error-ajuste" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-ajuste">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-ajuste">Ajustar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: movimientos de inventario ---------- -->
+<div class="overlay-modal" id="overlay-movimientos">
+    <div class="modal modal-ancho">
+        <h3 id="movimientos-titulo">Movimientos de inventario</h3>
+        <div class="tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead>
+                    <tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Stock</th><th>Motivo</th></tr>
+                </thead>
+                <tbody id="tabla-movimientos-body"></tbody>
+            </table>
+            <div class="estado-vacio" id="vacio-movimientos" style="padding:30px; display:none;">
+                <p>Todavía no hay movimientos registrados.</p>
+            </div>
+        </div>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cerrar-movimientos">Cerrar</button>
         </div>
     </div>
 </div>
