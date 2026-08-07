@@ -9,6 +9,16 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "bluss.db"
 DATABASE_URL = f"sqlite:///{DB_PATH}"
 
+# Las copias NO pueden ir junto a la base: cuando la app corre sobre el Python de
+# la Microsoft Store, todo lo que se escribe en AppData\Local se redirige a la
+# carpeta interna del paquete, donde el usuario nunca las encontraria. Documentos
+# no sufre esa redireccion, y ademas queda a la mano y se sincroniza si hay nube.
+BACKUPS_DIR = Path.home() / "Documents" / APP_NAME / "Copias de seguridad"
+
+# Copias automaticas que se conservan antes de ir borrando las mas viejas. Las
+# manuales, las importadas y las previas a una restauracion nunca se borran solas.
+BACKUPS_AUTOMATICAS_A_CONSERVAR = 15
+
 # Datos que salen impresos en el membrete de cada factura.
 # Es lo unico fijo de la plantilla: el resto de campos se llenan desde la venta.
 EMPRESA = {

@@ -39,7 +39,7 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "cartera", "cierre", "calendario", "historial"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "cartera", "cierre", "calendario", "historial", "backups"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
@@ -51,7 +51,7 @@
         cierre: { titulo: "Cierre de Ruta", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
         historial: { titulo: "Historial de acciones", subtitulo: "Todos los movimientos registrados en el sistema" },
-        backups: { titulo: "Copias de seguridad", subtitulo: "" },
+        backups: { titulo: "Copias de seguridad", subtitulo: "Respalda y restaura los datos del negocio" },
     };
 
     const navItems = document.querySelectorAll(".nav-item");
@@ -76,6 +76,7 @@
             if (nombre === "cierre") cargarTarjetasCierre();
             if (nombre === "calendario") cargarCalendario();
             if (nombre === "historial") cargarHistorial();
+            if (nombre === "backups") cargarBackups();
             if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
@@ -3160,6 +3161,169 @@
                 });
             }
         );
+    });
+
+    // ---------- Copias de seguridad ----------
+    let backupARestaurar = null;
+
+    const ETIQUETAS_TIPO_BACKUP = {
+        auto: "cerrada",
+        manual: "abierta",
+        importada: "abierta",
+        previa: "cerrada",
+    };
+
+    function mostrarMensajeBackup(texto, esError) {
+        const error = document.getElementById("error-backups");
+        const ok = document.getElementById("ok-backups");
+        error.style.display = esError ? "block" : "none";
+        ok.style.display = esError ? "none" : "block";
+        (esError ? error : ok).textContent = texto;
+    }
+
+    function limpiarMensajeBackup() {
+        document.getElementById("error-backups").style.display = "none";
+        document.getElementById("ok-backups").style.display = "none";
+    }
+
+    function cargarBackups() {
+        bridge.obtenerResumenBackups((json) => {
+            const datos = JSON.parse(json);
+            document.getElementById("backups-carpeta").textContent = datos.carpeta;
+            document.getElementById("backups-total").textContent = datos.total;
+            document.getElementById("backups-ultima").textContent = datos.ultima || "Ninguna todavía";
+            renderizarBackups(datos.copias);
+        });
+    }
+
+    function renderizarBackups(copias) {
+        const tbody = document.getElementById("tabla-backups-body");
+        const vacio = document.getElementById("vacio-backups");
+        tbody.innerHTML = "";
+        vacio.style.display = copias.length === 0 ? "block" : "none";
+
+        copias.forEach((c) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${c.fecha}</td>
+                <td><span class="etiqueta-estado ${ETIQUETAS_TIPO_BACKUP[c.tipo] || "cerrada"}">${c.tipo_etiqueta}</span></td>
+                <td>${c.tamano_kb} KB</td>
+                <td>${esc(c.nombre)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar btn-restaurar-backup" data-nombre="${esc(c.nombre)}" data-fecha="${c.fecha}" title="Restaurar esta copia">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 10 9 10"/></svg>
+                        </button>
+                        <button class="btn-icono-editar btn-exportar-backup" data-nombre="${esc(c.nombre)}" title="Exportar a otra ubicación">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        </button>
+                        <button class="btn-icono-eliminar btn-eliminar-backup" data-nombre="${esc(c.nombre)}" title="Eliminar copia">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-restaurar-backup").forEach((btn) => {
+            btn.addEventListener("click", () => abrirModalRestaurar(btn.dataset.nombre, btn.dataset.fecha));
+        });
+
+        tbody.querySelectorAll(".btn-exportar-backup").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.exportarBackup(btn.dataset.nombre, (json) => {
+                    const res = JSON.parse(json);
+                    if (!res.ok) {
+                        if (res.error !== "cancelado") mostrarMensajeBackup(res.error, true);
+                        return;
+                    }
+                    mostrarMensajeBackup(`Copia exportada a ${res.ruta}`, false);
+                });
+            });
+        });
+
+        tbody.querySelectorAll(".btn-eliminar-backup").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.eliminarBackup(btn.dataset.nombre, (json) => {
+                    const res = JSON.parse(json);
+                    if (!res.ok) return mostrarMensajeBackup(res.error, true);
+                    limpiarMensajeBackup();
+                    cargarBackups();
+                });
+            });
+        });
+    }
+
+    document.getElementById("btn-crear-backup").addEventListener("click", () => {
+        bridge.crearBackup((json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) return mostrarMensajeBackup(res.error, true);
+            mostrarMensajeBackup("Copia creada.", false);
+            cargarBackups();
+        });
+    });
+
+    document.getElementById("btn-importar-backup").addEventListener("click", () => {
+        bridge.importarBackup((json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                if (res.error !== "cancelado") mostrarMensajeBackup(res.error, true);
+                return;
+            }
+            mostrarMensajeBackup(
+                "Copia importada. Ya aparece en la lista; para usarla, restáurala desde ahí.",
+                false
+            );
+            cargarBackups();
+        });
+    });
+
+    document.getElementById("btn-abrir-carpeta-backups").addEventListener("click", () => {
+        bridge.abrirCarpetaBackups((json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) mostrarMensajeBackup(res.error, true);
+        });
+    });
+
+    // ----- Restaurar (destructivo: siempre pasa por confirmación) -----
+
+    function abrirModalRestaurar(nombre, fecha) {
+        backupARestaurar = nombre;
+        document.getElementById("restaurar-fecha").textContent = fecha;
+        document.getElementById("error-restaurar").style.display = "none";
+        document.getElementById("overlay-restaurar").classList.add("abierto");
+    }
+
+    function cerrarModalRestaurar() {
+        document.getElementById("overlay-restaurar").classList.remove("abierto");
+        backupARestaurar = null;
+    }
+
+    document.getElementById("btn-cancelar-restaurar").addEventListener("click", cerrarModalRestaurar);
+    document.getElementById("overlay-restaurar").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-restaurar") cerrarModalRestaurar();
+    });
+
+    document.getElementById("btn-confirmar-restaurar").addEventListener("click", () => {
+        if (!backupARestaurar) return;
+        bridge.restaurarBackup(backupARestaurar, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                const error = document.getElementById("error-restaurar");
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
+            cerrarModalRestaurar();
+            mostrarMensajeBackup(
+                `Datos restaurados. El estado anterior quedó guardado como ${res.copia_previa}.`,
+                false
+            );
+            // Los datos de toda la app cambiaron: se recarga lo que está a la vista.
+            cargarBackups();
+            cargarNotificaciones();
+        });
     });
 
     // ---------- Historial de acciones ----------
