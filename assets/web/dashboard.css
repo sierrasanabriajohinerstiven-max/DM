@@ -1031,6 +1031,12 @@ table.tabla-inventario tr:last-child td {
     display: flex;
 }
 
+/* Este modal se abre encima del panel flotante de deudas (.overlay-panel,
+   z-index 70), que se deja abierto detras para refrescarlo tras el abono. */
+#overlay-abono-cliente {
+    z-index: 80;
+}
+
 .modal {
     background: white;
     border-radius: 16px;
