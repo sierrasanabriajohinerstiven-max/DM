@@ -384,6 +384,12 @@ class AppBridge(QObject):
     def listarDeudasPorCliente(self, cliente_id):
         return json.dumps(self.deuda_controller.listar_deudas_por_cliente(cliente_id))
 
+    @Slot(int, str, float, str, result=str)
+    def registrarAbonoCliente(self, cliente_id, grupo_id, monto, observaciones):
+        return json.dumps(
+            self.deuda_controller.registrar_abono(cliente_id, grupo_id, monto, observaciones)
+        )
+
     @Slot(result=str)
     def obtenerCarteraVendedores(self):
         return json.dumps(self.cartera_controller.resumen_vendedores())
