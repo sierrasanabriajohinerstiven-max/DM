@@ -1609,25 +1609,123 @@
         const tbody = document.getElementById("tabla-detalle-mercancia-body");
         tbody.innerHTML = "";
 
+        const cerrada = asignacionDetalleActual.cerrada;
         let totalUnidades = 0;
         let totalValor = 0;
 
         detalles.forEach((d) => {
             totalUnidades += d.cantidad;
             totalValor += d.cantidad * d.precio;
+            // Solo se devuelve lo que todavía tiene en la mano, y solo mientras el
+            // ciclo siga abierto: en uno cerrado eso ya cuenta como mercancía sobrante.
+            const puedeDevolver = !cerrada && d.disponible > 0;
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${d.nombre}</td>
                 <td>${d.cantidad}</td>
+                <td>${d.disponible}</td>
+                <td>${d.devuelta > 0 ? d.devuelta : "-"}</td>
                 <td>${formatoMoneda(d.precio)}</td>
                 <td>${formatoMoneda(d.cantidad * d.precio)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        ${puedeDevolver ? `
+                        <button class="btn-icono-devolver" data-id="${d.detalle_id}" title="Devolver al inventario">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                        </button>` : ""}
+                    </div>
+                </td>
             `;
             tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-icono-devolver").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const detalle = detalles.find(
+                    (d) => d.detalle_id === parseInt(btn.dataset.id, 10)
+                );
+                if (detalle) abrirModalDevolucion(detalle);
+            });
         });
 
         document.getElementById("detalle-total-unidades").textContent = totalUnidades;
         document.getElementById("detalle-total-valor").textContent = formatoMoneda(totalValor);
     }
+
+    function recargarDetalleAsignacion() {
+        if (!asignacionEmpleadoActual) return;
+        bridge.obtenerAsignacion(asignacionEmpleadoActual.id, (json) => {
+            asignacionDetalleActual = JSON.parse(json);
+            renderizarDetalleMercancia();
+            renderizarEntregasMercancia();
+        });
+    }
+
+    // ---------------------------------------------------- devolver al inventario
+    let devolucionDetalleActual = null;
+
+    function abrirModalDevolucion(detalle) {
+        devolucionDetalleActual = detalle;
+        document.getElementById("devolucion-producto").textContent = detalle.nombre;
+        document.getElementById("devolucion-vendedor").textContent =
+            asignacionEmpleadoActual ? asignacionEmpleadoActual.nombre : "El vendedor";
+        document.getElementById("devolucion-en-mano").textContent = detalle.disponible;
+        const campoCantidad = document.getElementById("devolucion-cantidad");
+        campoCantidad.max = detalle.disponible;
+        campoCantidad.value = "";
+        document.getElementById("devolucion-motivo").value = "";
+        document.getElementById("error-devolucion").style.display = "none";
+        document.getElementById("overlay-devolucion").classList.add("abierto");
+        campoCantidad.focus();
+    }
+
+    function cerrarModalDevolucion() {
+        document.getElementById("overlay-devolucion").classList.remove("abierto");
+        devolucionDetalleActual = null;
+    }
+
+    function mostrarErrorDevolucion(mensaje) {
+        const el = document.getElementById("error-devolucion");
+        el.textContent = mensaje;
+        el.style.display = "block";
+    }
+
+    document.getElementById("btn-cancelar-devolucion")
+        .addEventListener("click", cerrarModalDevolucion);
+
+    document.getElementById("btn-guardar-devolucion").addEventListener("click", () => {
+        if (!devolucionDetalleActual) return;
+        const cantidad = parseInt(document.getElementById("devolucion-cantidad").value, 10);
+        if (!cantidad || cantidad <= 0) {
+            mostrarErrorDevolucion("Escribe cuántas unidades devuelve.");
+            return;
+        }
+        if (cantidad > devolucionDetalleActual.disponible) {
+            mostrarErrorDevolucion(`Solo tiene ${devolucionDetalleActual.disponible} en la mano.`);
+            return;
+        }
+        const motivo = document.getElementById("devolucion-motivo").value.trim();
+
+        bridge.registrarDevolucionMercancia(
+            devolucionDetalleActual.detalle_id,
+            cantidad,
+            motivo,
+            (json) => {
+                const resultado = JSON.parse(json);
+                if (!resultado.ok) {
+                    mostrarErrorDevolucion(resultado.error);
+                    return;
+                }
+                cerrarModalDevolucion();
+                recargarDetalleAsignacion();
+                // El inventario acaba de subir: la pantalla de productos y la lista
+                // desde la que se asigna mercancía tienen que reflejarlo sin
+                // necesidad de reabrir la aplicación.
+                cargarInventario();
+                cargarInventarioAsignacion();
+            }
+        );
+    });
 
     function renderizarEntregasMercancia() {
         const { entregas, valor_bruto: valorBruto, total_entregado: totalEntregado, saldo } = asignacionDetalleActual;
@@ -1681,11 +1779,7 @@
             }
             document.getElementById("entrega-monto").value = "";
             document.getElementById("entrega-observaciones").value = "";
-            bridge.obtenerAsignacion(asignacionEmpleadoActual.id, (json2) => {
-                asignacionDetalleActual = JSON.parse(json2);
-                renderizarDetalleMercancia();
-                renderizarEntregasMercancia();
-            });
+            recargarDetalleAsignacion();
         });
     });
 

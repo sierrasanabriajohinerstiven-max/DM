@@ -125,9 +125,7 @@ class ReciboController:
             "empleado_id": asignacion.empleado_id,
             "vendedor": EMPRESA["nombre"],
             "forma_pago": "Crédito",
-            "unidades": sum(
-                d.cantidad_nueva + d.cantidad_trasladada for d in asignacion.detalles
-            ),
+            "unidades": sum(d.cantidad_recibida for d in asignacion.detalles),
             "total": cuentas["recibido"],
             "recibido": cuentas["abonado"],
             "pendiente": max(0.0, cuentas["saldo"]),
@@ -152,17 +150,20 @@ class ReciboController:
             if asignacion is None:
                 return {"ok": False, "error": "No se encontró la asignación."}
 
+            # Va con lo recibido, nunca con lo que queda a cargo: este papel es el que
+            # firmo el vendedor el dia de la entrega. Si devuelve mercancia despues,
+            # eso baja su saldo en Cartera, pero el recibo impreso no puede cambiar.
             items = [
                 {
                     "codigo": d.producto.codigo,
                     "nombre": d.producto.nombre,
                     "descripcion": d.producto.descripcion,
-                    "cantidad": d.cantidad_nueva + d.cantidad_trasladada,
+                    "cantidad": d.cantidad_recibida,
                     "precio_unitario": d.precio_unitario,
-                    "total": round((d.cantidad_nueva + d.cantidad_trasladada) * d.precio_unitario, 2),
+                    "total": round(d.cantidad_recibida * d.precio_unitario, 2),
                 }
                 for d in asignacion.detalles
-                if (d.cantidad_nueva + d.cantidad_trasladada) > 0
+                if d.cantidad_recibida > 0
             ]
             if not items:
                 return {"ok": False, "error": "Este ciclo no tiene mercancía entregada."}

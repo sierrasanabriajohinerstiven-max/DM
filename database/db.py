@@ -67,6 +67,14 @@ def _migrar_columnas_nuevas():
             conn.commit()
 
         columnas_detalle = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignacion_detalle)")}
+        # Devoluciones a mitad de ciclo. Arranca en 0 para todos: hasta ahora la
+        # mercancia solo podia volver al inventario pasando por el cierre.
+        if "cantidad_devuelta" not in columnas_detalle:
+            conn.exec_driver_sql(
+                "ALTER TABLE asignacion_detalle ADD COLUMN cantidad_devuelta INTEGER NOT NULL DEFAULT 0"
+            )
+            conn.commit()
+
         if "sobrante_resuelto" not in columnas_detalle:
             conn.exec_driver_sql(
                 "ALTER TABLE asignacion_detalle ADD COLUMN sobrante_resuelto BOOLEAN NOT NULL DEFAULT 0"
