@@ -18,6 +18,7 @@ from controllers.historial_controller import HistorialController
 ETIQUETAS_MOVIMIENTO = {
     TipoMovimiento.PRODUCCION: "Producción",
     TipoMovimiento.SALIDA_ASIGNACION: "Salida a vendedor",
+    TipoMovimiento.SALIDA_VENTA: "Venta directa",
     TipoMovimiento.DEVOLUCION: "Devolución",
     TipoMovimiento.AJUSTE: "Ajuste",
 }

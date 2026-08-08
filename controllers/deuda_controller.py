@@ -2,6 +2,7 @@ from datetime import date
 
 from sqlalchemy.orm import joinedload
 
+from config import EMPRESA
 from database.db import SessionLocal
 from models.deuda import Deuda, EstadoDeuda
 from models.cliente import Cliente
@@ -71,7 +72,7 @@ class DeudaController:
                     {
                         "id": clave,
                         "fecha": d.fecha.strftime("%d/%m/%Y"),
-                        "vendedor": d.empleado.nombre,
+                        "vendedor": d.empleado.nombre if d.empleado else EMPRESA["nombre"],
                         "monto": 0.0,
                         "productos": [],
                     },

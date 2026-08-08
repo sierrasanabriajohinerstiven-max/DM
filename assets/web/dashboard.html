@@ -471,6 +471,10 @@
                             <input type="date" id="filtro-ventas-hasta" />
                         </div>
                         <button class="boton-secundario" id="btn-limpiar-filtros-ventas">Limpiar</button>
+                        <button class="boton-primario" id="btn-venta-directa">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Venta directa
+                        </button>
                     </div>
 
                     <div class="tabla-inventario-contenedor">
@@ -1648,6 +1652,78 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-venta">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-venta">Guardar venta</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: venta directa de la empresa al cliente ---------- -->
+<div class="overlay-modal" id="overlay-venta-directa">
+    <div class="modal modal-ancho">
+        <h3>Venta directa de la empresa</h3>
+        <p class="ayuda-modal">
+            La mercancía sale del inventario general. Si el cliente queda debiendo,
+            esa deuda es de la empresa: no se le carga a ningún vendedor.
+        </p>
+
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Cliente</label>
+                <select id="directa-cliente"></select>
+            </div>
+            <div class="campo-modal">
+                <label>Fecha de la venta</label>
+                <input type="date" id="directa-fecha" />
+            </div>
+        </div>
+
+        <p class="texto-error" id="error-venta-directa" style="display:none;"></p>
+
+        <p class="modal-subtitulo">Inventario disponible</p>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead><tr><th>Producto</th><th>Precio</th><th>Disponible</th><th>Cantidad</th><th></th></tr></thead>
+                <tbody id="tabla-directa-productos-body"></tbody>
+            </table>
+        </div>
+
+        <p class="modal-subtitulo">Productos en esta venta</p>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead><tr><th>Producto</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+                <tbody id="tabla-directa-borrador-body"></tbody>
+            </table>
+            <div class="estado-vacio" id="vacio-directa-borrador" style="padding:16px;">
+                <p>Aún no has agregado productos a la venta.</p>
+            </div>
+        </div>
+        <div class="resumen-asignacion">
+            <div class="resumen-asignacion-item">
+                <span>Total de la venta</span>
+                <strong id="directa-total-valor">$0</strong>
+            </div>
+        </div>
+
+        <p class="modal-subtitulo">Pago recibido del cliente</p>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Efectivo</label>
+                <input type="number" id="directa-monto-efectivo" min="0" step="1" placeholder="0" />
+            </div>
+            <div class="campo-modal">
+                <label>Electrónico (transferencia)</label>
+                <input type="number" id="directa-monto-electronico" min="0" step="1" placeholder="0" />
+            </div>
+        </div>
+        <div class="resumen-asignacion">
+            <div class="resumen-asignacion-item">
+                <span>Queda como deuda del cliente</span>
+                <strong id="directa-monto-pendiente">$0</strong>
+            </div>
+        </div>
+
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-venta-directa">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-venta-directa">Guardar venta</button>
         </div>
     </div>
 </div>

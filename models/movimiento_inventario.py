@@ -10,6 +10,9 @@ from models.base import Base
 class TipoMovimiento(enum.Enum):
     PRODUCCION = "produccion"
     SALIDA_ASIGNACION = "salida_asignacion"
+    # Venta directa de la empresa al cliente: el producto sale del inventario
+    # general y no de la mercancia asignada a un vendedor.
+    SALIDA_VENTA = "salida_venta"
     DEVOLUCION = "devolucion"
     AJUSTE = "ajuste"
 

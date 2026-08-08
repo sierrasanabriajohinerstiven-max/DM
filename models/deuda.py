@@ -17,9 +17,13 @@ class Deuda(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id"), nullable=False)
-    empleado_id: Mapped[int] = mapped_column(ForeignKey("empleados.id"), nullable=False)
+    # Ambos quedan vacios cuando la venta a credito la hizo la empresa directamente:
+    # no hay vendedor que responda por ese fiado ni mercancia asignada de donde salio.
+    empleado_id: Mapped[int | None] = mapped_column(ForeignKey("empleados.id"), nullable=True)
     producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), nullable=False)
-    asignacion_detalle_id: Mapped[int] = mapped_column(ForeignKey("asignacion_detalle.id"), nullable=False)
+    asignacion_detalle_id: Mapped[int | None] = mapped_column(
+        ForeignKey("asignacion_detalle.id"), nullable=True
+    )
     venta_id: Mapped[int | None] = mapped_column(ForeignKey("ventas.id"), nullable=True)
 
     cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
