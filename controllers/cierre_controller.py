@@ -40,8 +40,7 @@ def _valor_en_poder(asignacion: Asignacion) -> float:
     Explica la parte del saldo que no es plata perdida sino producto sin entregar."""
     total = 0.0
     for d in asignacion.detalles:
-        recibido = d.cantidad_nueva + d.cantidad_trasladada
-        sin_registrar = max(0, recibido - d.cantidad_vendida - d.cantidad_sobrante)
+        sin_registrar = max(0, d.cantidad_disponible)
         sobrante_pendiente = 0 if d.sobrante_resuelto else d.cantidad_sobrante
         total += (sin_registrar + sobrante_pendiente) * d.precio_unitario
     return round(total, 2)
@@ -75,14 +74,16 @@ class CierreController:
 
             for d in asignacion.detalles:
                 precio = d.precio_unitario
-                total = d.cantidad_nueva + d.cantidad_trasladada
+                # Lo que tiene a cargo, no lo que se le entrego: la mercancia que ya
+                # devolvio durante el mes salio de sus cuentas y no entra a este cierre.
+                total = d.cantidad_a_cargo
                 entregada_valor += total * precio
                 entregada_unidades += total
                 vendida_valor += d.cantidad_vendida * precio
                 vendida_unidades += d.cantidad_vendida
 
                 remanente = d.cantidad_sobrante if asignacion.estado == EstadoAsignacion.CERRADA else (
-                    total - d.cantidad_vendida - d.cantidad_sobrante
+                    d.cantidad_disponible
                 )
                 devuelta_valor += remanente * precio
                 devuelta_unidades += remanente
@@ -168,16 +169,6 @@ class CierreController:
 
             observaciones = (datos.get("observaciones") or "").strip() or None
 
-            # Se calcula la diferencia ANTES de mutar nada, para poder rechazar el cierre
-            # sin dejar cambios a medias si falta la explicacion de una perdida.
-            entregada_valor = 0.0
-            devuelta_valor = 0.0
-            for d in asignacion.detalles:
-                precio = d.precio_unitario
-                entregada_valor += (d.cantidad_nueva + d.cantidad_trasladada) * precio
-                remanente = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
-                devuelta_valor += (d.cantidad_sobrante + max(0, remanente)) * precio
-
             total_entregado = sum(e.monto for e in asignacion.entregas)
 
             inicio, fin = _rango_periodo()
@@ -192,7 +183,9 @@ class CierreController:
                 .all()
             )
             deuda_valor_total = sum(d.cantidad * d.precio_unitario for d in deudas)
-            # Mismo criterio que en obtener_resumen y que en Cartera.
+            # Mismo criterio que en obtener_resumen y que en Cartera. Se calcula ANTES
+            # de mutar nada, para poder rechazar el cierre sin dejar cambios a medias
+            # si falta la explicacion de una perdida.
             saldo_vendedor = cuentas_asignacion(asignacion)["saldo"]
             diferencia = round(
                 saldo_vendedor - deuda_valor_total - _valor_en_poder(asignacion), 2
@@ -215,7 +208,9 @@ class CierreController:
             session.add(cierre)
 
             for d in asignacion.detalles:
-                remanente = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
+                # cantidad_disponible ya descuenta lo devuelto durante el mes. Contarlo
+                # aqui otra vez lo volveria sobrante y entraria al inventario dos veces.
+                remanente = d.cantidad_disponible
                 if remanente > 0:
                     # El sobrante queda registrado pero NO vuelve al inventario todavia: al asignarle
                     # mercancia de nuevo a este vendedor se le preguntara si la pasa a la nueva ruta

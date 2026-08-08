@@ -11,6 +11,7 @@ from models.entrega_dinero import EntregaDinero
 from models.producto import Producto
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
+from controllers.cartera_controller import cuentas_asignacion
 from controllers.inventario_controller import registrar_movimiento
 from models.movimiento_inventario import TipoMovimiento
 from utils.festivos_colombia import ultimo_dia_habil_mes
@@ -26,7 +27,12 @@ def obtener_fecha_limite_mes_actual() -> str:
 
 
 def _cantidad_total(d: AsignacionDetalle) -> int:
-    return d.cantidad_nueva + d.cantidad_trasladada
+    """Lo que el vendedor tiene a su cargo: lo recibido menos lo que ya devolvio.
+
+    Es la medida que manda en las pantallas de mercancia y en su deuda. Lo vendido
+    sigue contando, porque vender no salda nada: cambia producto por plata que
+    todavia tiene que entregar."""
+    return d.cantidad_a_cargo
 
 
 def _formato_moneda(valor: float) -> str:
@@ -77,6 +83,7 @@ class AsignacionController:
                 return {
                     "asignacion_id": None,
                     "fecha_limite": None,
+                    "cerrada": False,
                     "detalles": [],
                     "entregas": [],
                     "valor_bruto": 0.0,
@@ -84,12 +91,17 @@ class AsignacionController:
                     "saldo": 0.0,
                 }
 
-            valor_bruto = sum(_cantidad_total(d) * d.precio_unitario for d in asignacion.detalles)
-            total_entregado = sum(e.monto for e in asignacion.entregas)
+            # Los tres numeros salen de la misma funcion que usan Cartera y Cierre.
+            # Calculados aparte, esta pantalla mostraba un saldo distinto del de Cartera
+            # apenas se resolvia un sobrante: alli ya habia abonado y aqui no.
+            cuentas = cuentas_asignacion(asignacion)
+            valor_bruto = round(cuentas["recibido"] - cuentas["devuelto"], 2)
+            total_entregado = cuentas["abonado"]
 
             return {
                 "asignacion_id": asignacion.id,
                 "fecha_limite": asignacion.fecha_limite.isoformat() if asignacion.fecha_limite else None,
+                "cerrada": asignacion.estado == EstadoAsignacion.CERRADA,
                 "detalles": [
                     {
                         "detalle_id": d.id,
@@ -97,6 +109,9 @@ class AsignacionController:
                         "nombre": d.producto.nombre,
                         "precio": d.precio_unitario,
                         "cantidad": _cantidad_total(d),
+                        "devuelta": d.cantidad_devuelta,
+                        # Tope de lo que se puede devolver: lo vendido ya no esta en la mano.
+                        "disponible": d.cantidad_disponible,
                     }
                     for d in asignacion.detalles
                     if _cantidad_total(d) > 0
@@ -112,7 +127,7 @@ class AsignacionController:
                 ],
                 "valor_bruto": valor_bruto,
                 "total_entregado": total_entregado,
-                "saldo": max(0.0, valor_bruto - total_entregado),
+                "saldo": cuentas["saldo"],
             }
 
     @staticmethod
@@ -120,7 +135,11 @@ class AsignacionController:
         """Suma mercancia al detalle y recalcula su precio como promedio ponderado.
 
         Sin esto, entregarle mas producto a un precio distinto revaluaria el que el
-        vendedor ya tenia en la mano y le moveria una deuda que ya estaba contraida."""
+        vendedor ya tenia en la mano y le moveria una deuda que ya estaba contraida.
+
+        El promedio se pondera sobre lo que tiene a cargo, no sobre lo recibido: si
+        devolvio unidades, esas ya salieron de su deuda y no pueden seguir pesando
+        en el precio de las que quedan."""
         cantidad_previa = _cantidad_total(detalle)
         valor_previo = cantidad_previa * (detalle.precio_unitario or 0.0)
         total = cantidad_previa + cantidad
@@ -258,6 +277,93 @@ class AsignacionController:
             TipoAccionHistorial.ASIGNACION,
             f"Se asignó mercancía a {nombre_empleado} "
             f"({len(cantidades_por_producto)} producto(s), {total_unidades} unidades, {_formato_moneda(total_valor)})",
+            nombre_empleado,
+        )
+        return {"ok": True}
+
+    def registrar_devolucion(self, detalle_id: int, cantidad: int, motivo: str | None = None) -> dict:
+        """El vendedor trae mercancia de vuelta sin esperar al cierre del mes.
+
+        Vuelve al inventario de inmediato y deja de pesar en su deuda. Solo se
+        permite sobre un ciclo abierto: en uno cerrado la mercancia que quedo ya
+        esta contabilizada como sobrante, y ese camino tiene su propio flujo
+        (ver resolver_sobrantes). Habilitar los dos a la vez la devolveria dos veces."""
+        try:
+            cantidad = int(cantidad)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "La cantidad no es válida."}
+        if cantidad <= 0:
+            return {"ok": False, "error": "La cantidad debe ser mayor a cero."}
+
+        with SessionLocal() as session:
+            detalle = (
+                session.query(AsignacionDetalle)
+                .options(
+                    joinedload(AsignacionDetalle.producto),
+                    joinedload(AsignacionDetalle.asignacion).joinedload(Asignacion.empleado),
+                )
+                .filter(AsignacionDetalle.id == detalle_id)
+                .first()
+            )
+            if detalle is None:
+                return {"ok": False, "error": "Ese producto ya no está en la mercancía."}
+
+            asignacion = detalle.asignacion
+            if asignacion.estado == EstadoAsignacion.CERRADA:
+                return {
+                    "ok": False,
+                    "error": (
+                        "Este ciclo ya fue cerrado. Lo que quedó sin vender se maneja "
+                        "como mercancía sobrante al asignarle la siguiente ruta."
+                    ),
+                }
+
+            disponible = detalle.cantidad_disponible
+            if cantidad > disponible:
+                return {
+                    "ok": False,
+                    "error": (
+                        f"El vendedor solo tiene {disponible} de {detalle.producto.nombre} "
+                        f"en la mano. No puede devolver {cantidad}."
+                    ),
+                }
+
+            producto = session.get(Producto, detalle.producto_id)
+            if producto is None:
+                return {"ok": False, "error": "Ese producto ya no existe en el inventario."}
+
+            nombre_empleado = asignacion.empleado.nombre
+            nota = (motivo or "").strip()
+            texto_motivo = f"Devolución de {nombre_empleado}"
+            if nota:
+                texto_motivo += f": {nota}"
+
+            detalle.cantidad_devuelta += cantidad
+            registrar_movimiento(
+                session, producto, TipoMovimiento.DEVOLUCION, cantidad,
+                texto_motivo,
+                asignacion_id=asignacion.id,
+            )
+            # Negativo para que "cuanto tenia el vendedor hasta el dia X", que se
+            # reconstruye sumando estos movimientos, siga cuadrando despues de devolver.
+            session.add(
+                AsignacionMovimiento(
+                    asignacion_id=asignacion.id,
+                    producto_id=detalle.producto_id,
+                    fecha=datetime.now(),
+                    cantidad=-cantidad,
+                    precio_unitario=detalle.precio_unitario,
+                )
+            )
+
+            valor = cantidad * detalle.precio_unitario
+            nombre_producto = producto.nombre
+            session.commit()
+
+        self.historial.registrar(
+            TipoAccionHistorial.DEVOLUCION_INVENTARIO,
+            f"{nombre_empleado} devolvió al inventario {cantidad} de {nombre_producto} "
+            f"({_formato_moneda(valor)})" + (f" — {nota}" if nota else ""),
             nombre_empleado,
         )
         return {"ok": True}
@@ -499,17 +605,33 @@ class AsignacionController:
 
             return {"ok": True}
 
-    def eliminar_detalle(self, detalle_id: int) -> None:
+    def eliminar_detalle(self, detalle_id: int) -> dict:
+        """Borra un renglon recien agregado por error y regresa todo al inventario.
+
+        Solo sirve mientras nada haya pasado con ese producto. Apenas hay ventas,
+        devoluciones o sobrante de por medio, borrar el renglon perderia el rastro
+        de esos movimientos: para esos casos esta registrar_devolucion."""
         with SessionLocal() as session:
             detalle = session.get(AsignacionDetalle, detalle_id)
             if detalle is None:
-                return
+                return {"ok": False, "error": "Ese producto ya no está en la mercancía."}
+
+            if detalle.cantidad_vendida or detalle.cantidad_devuelta or detalle.cantidad_sobrante:
+                return {
+                    "ok": False,
+                    "error": (
+                        "Este producto ya tiene movimientos registrados. Usa "
+                        "\"Devolver al inventario\" para regresar lo que quede sin vender."
+                    ),
+                }
+
             producto = session.get(Producto, detalle.producto_id)
             if producto is not None:
                 registrar_movimiento(
-                    session, producto, TipoMovimiento.DEVOLUCION, detalle.cantidad_nueva,
+                    session, producto, TipoMovimiento.DEVOLUCION, detalle.cantidad_recibida,
                     "Se quitó el producto de la asignación",
                     asignacion_id=detalle.asignacion_id,
                 )
             session.delete(detalle)
             session.commit()
+        return {"ok": True}
