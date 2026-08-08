@@ -228,6 +228,69 @@
                 <td>${v.vendedor}</td><td>${formatoMoneda(v.ventas)}</td><td>${formatoMoneda(v.recaudado)}</td><td>${v.recibos}</td>
             `);
         });
+
+        bridge.obtenerVentasUltimosDias((json) => renderizarVentas7Dias(JSON.parse(json)));
+        bridge.obtenerProductosMasVendidos((json) => renderizarMasVendidos(JSON.parse(json)));
+    }
+
+    function renderizarVentas7Dias(dias) {
+        const grafico = document.getElementById("grafico-ventas-7d");
+        const vacio = document.getElementById("vacio-ventas-7d");
+        const maximo = Math.max(...dias.map((d) => d.monto), 0);
+
+        if (maximo <= 0) {
+            grafico.style.display = "none";
+            vacio.style.display = "block";
+            return;
+        }
+        grafico.style.display = "flex";
+        vacio.style.display = "none";
+
+        grafico.innerHTML = dias
+            .map((d) => {
+                // Un día con ventas siempre deja ver algo: sin ese mínimo, un día
+                // flojo al lado de uno muy bueno se vuelve una barra invisible.
+                const alto = d.monto > 0 ? Math.max(4, (d.monto / maximo) * 100) : 0;
+                return `
+                    <div class="barra-dia" title="${d.etiqueta} ${d.dia_mes}: ${formatoMoneda(d.monto)}">
+                        <div class="barra-pista">
+                            <div class="barra-columna" style="height:${alto}%">
+                                ${d.monto > 0 ? `<span class="barra-valor">${formatoMoneda(d.monto)}</span>` : ""}
+                                <div class="barra-relleno"></div>
+                            </div>
+                        </div>
+                        <div class="barra-etiqueta">${d.etiqueta}<span>${d.dia_mes}</span></div>
+                    </div>`;
+            })
+            .join("");
+    }
+
+    function renderizarMasVendidos(productos) {
+        const lista = document.getElementById("lista-mas-vendidos");
+        const vacio = document.getElementById("vacio-mas-vendidos");
+
+        if (!productos.length) {
+            lista.style.display = "none";
+            vacio.style.display = "block";
+            return;
+        }
+        lista.style.display = "block";
+        vacio.style.display = "none";
+
+        const maximo = Math.max(...productos.map((p) => p.monto));
+        lista.innerHTML = productos
+            .map(
+                (p) => `
+                <li class="fila-ranking">
+                    <div class="ranking-texto">
+                        <span class="ranking-nombre">${esc(p.nombre)}</span>
+                        <span class="ranking-monto">${formatoMoneda(p.monto)}</span>
+                    </div>
+                    <div class="ranking-pista"><div class="ranking-relleno" style="width:${(p.monto / maximo) * 100}%"></div></div>
+                    <span class="ranking-unidades">${p.unidades} unidades</span>
+                </li>`
+            )
+            .join("");
     }
 
     function llenarTabla(idTabla, idVacio, items, filaHtml) {
