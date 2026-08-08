@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
@@ -35,10 +37,12 @@ def init_db():
     import models.asignacion_movimiento  # noqa: F401
     import models.consecutivo  # noqa: F401
     import models.recibo  # noqa: F401
+    import models.movimiento_inventario  # noqa: F401
 
     Base.metadata.create_all(engine)
     _migrar_columnas_nuevas()
     _migrar_asignaciones_sin_unique()
+    _migrar_ventas_sin_vendedor()
 
 
 def _migrar_columnas_nuevas():
@@ -179,6 +183,136 @@ def _migrar_columnas_nuevas():
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_productos_codigo ON productos (codigo)"
         )
         conn.commit()
+
+        if "stock_minimo" not in columnas_productos:
+            conn.exec_driver_sql(
+                "ALTER TABLE productos ADD COLUMN stock_minimo INTEGER NOT NULL DEFAULT 15"
+            )
+            conn.commit()
+
+        # El libro de movimientos arranca con un asiento de apertura por producto:
+        # sin el, la suma de los movimientos no explicaria el stock que ya existe
+        # y todo producto apareceria descuadrado desde el primer dia.
+        pendientes = conn.exec_driver_sql(
+            """
+            SELECT p.id, p.stock FROM productos p
+            WHERE p.stock <> 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM movimientos_inventario m WHERE m.producto_id = p.id
+              )
+            """
+        ).fetchall()
+        if pendientes:
+            ahora = datetime.now().isoformat(sep=" ", timespec="seconds")
+            for producto_id, stock in pendientes:
+                conn.exec_driver_sql(
+                    """
+                    INSERT INTO movimientos_inventario
+                        (producto_id, tipo, cantidad, stock_resultante, fecha, motivo)
+                    VALUES (?, 'AJUSTE', ?, ?, ?, ?)
+                    """,
+                    (
+                        producto_id,
+                        stock,
+                        stock,
+                        ahora,
+                        "Saldo inicial al empezar a registrar los movimientos",
+                    ),
+                )
+            conn.commit()
+
+
+def _migrar_ventas_sin_vendedor():
+    """La empresa tambien vende directo al cliente, sin vendedor de por medio.
+
+    'ventas.empleado_id' y, en las deudas, 'empleado_id' y 'asignacion_detalle_id'
+    eran NOT NULL. SQLite no permite quitar esa restriccion con ALTER TABLE, asi
+    que se reconstruyen las dos tablas conservando los ids: 'venta_detalle',
+    'deudas' y 'recibos' apuntan a 'ventas' y sus referencias deben seguir validas.
+    """
+    with engine.connect() as conn:
+        definicion_ventas = conn.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='ventas'"
+        ).fetchone()
+        # Si empleado_id ya admite nulos, la migracion no tiene nada que hacer.
+        necesita_ventas = definicion_ventas is not None and (
+            "empleado_id INTEGER NOT NULL" in definicion_ventas[0]
+        )
+
+        definicion_deudas = conn.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='deudas'"
+        ).fetchone()
+        necesita_deudas = definicion_deudas is not None and (
+            "empleado_id INTEGER NOT NULL" in definicion_deudas[0]
+            or "asignacion_detalle_id INTEGER NOT NULL" in definicion_deudas[0]
+        )
+
+        if not necesita_ventas and not necesita_deudas:
+            return
+
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+
+        if necesita_ventas:
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE ventas_nueva (
+                    id INTEGER NOT NULL,
+                    consecutivo INTEGER NOT NULL,
+                    empleado_id INTEGER,
+                    cliente_id INTEGER NOT NULL,
+                    fecha DATETIME NOT NULL,
+                    tipo_pago VARCHAR(7) NOT NULL,
+                    monto_efectivo FLOAT NOT NULL DEFAULT 0,
+                    monto_electronico FLOAT NOT NULL DEFAULT 0,
+                    PRIMARY KEY (id),
+                    UNIQUE (consecutivo),
+                    FOREIGN KEY(empleado_id) REFERENCES empleados (id),
+                    FOREIGN KEY(cliente_id) REFERENCES clientes (id)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO ventas_nueva SELECT id, consecutivo, empleado_id, cliente_id, "
+                "fecha, tipo_pago, monto_efectivo, monto_electronico FROM ventas"
+            )
+            conn.exec_driver_sql("DROP TABLE ventas")
+            conn.exec_driver_sql("ALTER TABLE ventas_nueva RENAME TO ventas")
+
+        if necesita_deudas:
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE deudas_nueva (
+                    id INTEGER NOT NULL,
+                    cliente_id INTEGER NOT NULL,
+                    empleado_id INTEGER,
+                    producto_id INTEGER NOT NULL,
+                    asignacion_detalle_id INTEGER,
+                    venta_id INTEGER,
+                    cantidad INTEGER NOT NULL,
+                    precio_unitario FLOAT NOT NULL,
+                    monto_pagado FLOAT NOT NULL DEFAULT 0,
+                    fecha DATE NOT NULL,
+                    estado VARCHAR(9) NOT NULL,
+                    fecha_pago DATE,
+                    PRIMARY KEY (id),
+                    FOREIGN KEY(cliente_id) REFERENCES clientes (id),
+                    FOREIGN KEY(empleado_id) REFERENCES empleados (id),
+                    FOREIGN KEY(producto_id) REFERENCES productos (id),
+                    FOREIGN KEY(asignacion_detalle_id) REFERENCES asignacion_detalle (id),
+                    FOREIGN KEY(venta_id) REFERENCES ventas (id)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO deudas_nueva SELECT id, cliente_id, empleado_id, producto_id, "
+                "asignacion_detalle_id, venta_id, cantidad, precio_unitario, monto_pagado, "
+                "fecha, estado, fecha_pago FROM deudas"
+            )
+            conn.exec_driver_sql("DROP TABLE deudas")
+            conn.exec_driver_sql("ALTER TABLE deudas_nueva RENAME TO deudas")
+
+        conn.commit()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
 
 
 def _migrar_asignaciones_sin_unique():

@@ -95,7 +95,7 @@
         <hr class="sidebar-separador" />
 
         <ul class="sidebar-nav">
-            <li class="nav-item deshabilitado" data-seccion="backups" title="Copias de seguridad">
+            <li class="nav-item" data-seccion="backups" title="Copias de seguridad">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
                 <span class="texto-oculto">Copias de seguridad</span>
             </li>
@@ -257,6 +257,10 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-producto" placeholder="Buscar producto..." />
                         </div>
+                        <button class="boton-secundario" id="btn-ver-movimientos">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                            Movimientos
+                        </button>
                         <button class="boton-primario" id="btn-nuevo-producto">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                             Nuevo producto
@@ -267,7 +271,7 @@
                     <table class="tabla-inventario">
                         <thead>
                             <tr>
-                                <th>Código</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Descripción</th><th></th>
+                                <th>Código</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Mínimo</th><th>Descripción</th><th></th>
                             </tr>
                         </thead>
                         <tbody id="tabla-inventario-body"></tbody>
@@ -467,6 +471,10 @@
                             <input type="date" id="filtro-ventas-hasta" />
                         </div>
                         <button class="boton-secundario" id="btn-limpiar-filtros-ventas">Limpiar</button>
+                        <button class="boton-primario" id="btn-venta-directa">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Venta directa
+                        </button>
                     </div>
 
                     <div class="tabla-inventario-contenedor">
@@ -1078,6 +1086,63 @@
                 </div>
             </section>
 
+            <!-- ---------- Seccion Copias de seguridad ---------- -->
+            <section class="seccion" id="seccion-backups">
+                <div class="encabezado-seccion">
+                    <h2>Copias de seguridad</h2>
+                    <div class="acciones-encabezado-seccion">
+                        <button class="boton-secundario" id="btn-importar-backup">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Importar copia
+                        </button>
+                        <button class="boton-primario" id="btn-crear-backup">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Crear copia ahora
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tarjeta panel panel-backups">
+                    <div class="backups-info">
+                        <div>
+                            <div class="backups-etiqueta">Última copia</div>
+                            <div class="backups-valor" id="backups-ultima">—</div>
+                        </div>
+                        <div>
+                            <div class="backups-etiqueta">Copias guardadas</div>
+                            <div class="backups-valor" id="backups-total">0</div>
+                        </div>
+                        <div class="backups-ruta-bloque">
+                            <div class="backups-etiqueta">Se guardan en</div>
+                            <div class="backups-ruta" id="backups-carpeta">—</div>
+                        </div>
+                        <button class="boton-secundario" id="btn-abrir-carpeta-backups">Abrir carpeta</button>
+                    </div>
+                    <p class="ayuda-modal backups-aviso">
+                        Las copias quedan en este mismo equipo: te protegen de un borrado accidental
+                        o de una base dañada, pero no de que se dañe el disco. Usa
+                        <strong>Exportar</strong> para guardar una en una USB o en una carpeta de nube.
+                    </p>
+                </div>
+
+                <p class="texto-error" id="error-backups" style="display: none"></p>
+                <p class="mensaje-ok" id="ok-backups" style="display: none"></p>
+
+                <div class="tabla-inventario-contenedor">
+                    <table class="tabla-inventario">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th><th>Tipo</th><th>Tamaño</th><th>Archivo</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-backups-body"></tbody>
+                    </table>
+                    <div class="estado-vacio" id="vacio-backups" style="display:none; padding:40px;">
+                        <p>Todavía no hay copias de seguridad.</p>
+                    </div>
+                </div>
+            </section>
+
             <!-- ---------- Secciones placeholder ---------- -->
             <section class="seccion" id="seccion-placeholder">
                 <div class="placeholder-proximamente">
@@ -1107,14 +1172,23 @@
         </div>
         <div class="fila-dos-campos">
             <div class="campo-modal">
-                <label>Precio</label>
+                <label>Precio de venta</label>
                 <input type="number" id="input-precio-producto" min="0" step="1" />
             </div>
             <div class="campo-modal">
-                <label id="label-stock-producto">Stock inicial</label>
-                <input type="number" id="input-stock-producto" min="0" step="1" />
+                <label>Avisar cuando baje de</label>
+                <input type="number" id="input-stock-minimo-producto" min="0" step="1" placeholder="15" />
             </div>
         </div>
+        <div class="campo-modal" id="campo-stock-inicial">
+            <label>Stock inicial</label>
+            <input type="number" id="input-stock-producto" min="0" step="1" placeholder="0" />
+        </div>
+        <p class="ayuda-modal" id="ayuda-stock-editar" style="display: none">
+            El stock se mueve con <strong>Registrar producción</strong> o
+            <strong>Ajustar stock</strong>, para que siempre quede dicho de dónde
+            salió la diferencia.
+        </p>
         <div class="campo-modal">
             <label>Recipiente</label>
             <select id="input-recipiente-producto">
@@ -1145,6 +1219,77 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-producto">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-producto">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: registrar produccion ---------- -->
+<div class="overlay-modal" id="overlay-produccion">
+    <div class="modal">
+        <h3>Registrar producción</h3>
+        <p class="ayuda-modal">
+            <strong id="produccion-producto"></strong><br />
+            Stock actual: <strong id="produccion-stock-actual">0</strong>
+        </p>
+        <div class="campo-modal">
+            <label>Unidades producidas</label>
+            <input type="number" id="produccion-cantidad" min="1" step="1" placeholder="0" />
+        </div>
+        <div class="campo-modal">
+            <label>Nota (opcional)</label>
+            <input type="text" id="produccion-motivo" placeholder="Ej. lote del martes" />
+        </div>
+        <p class="texto-error" id="error-produccion" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-produccion">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-produccion">Registrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: ajustar stock ---------- -->
+<div class="overlay-modal" id="overlay-ajuste">
+    <div class="modal">
+        <h3>Ajustar stock</h3>
+        <p class="ayuda-modal">
+            <strong id="ajuste-producto"></strong><br />
+            El sistema tiene <strong id="ajuste-stock-actual">0</strong> unidades.
+            Escribe cuántas hay de verdad.
+        </p>
+        <div class="campo-modal">
+            <label>Stock real</label>
+            <input type="number" id="ajuste-stock-real" min="0" step="1" placeholder="0" />
+        </div>
+        <div class="campo-modal">
+            <label>Motivo del ajuste</label>
+            <input type="text" id="ajuste-motivo" placeholder="Ej. conteo físico, producto dañado" />
+        </div>
+        <p class="ayuda-modal">La diferencia queda anotada con este motivo en los movimientos.</p>
+        <p class="texto-error" id="error-ajuste" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-ajuste">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-ajuste">Ajustar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: movimientos de inventario ---------- -->
+<div class="overlay-modal" id="overlay-movimientos">
+    <div class="modal modal-ancho">
+        <h3 id="movimientos-titulo">Movimientos de inventario</h3>
+        <div class="tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead>
+                    <tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Stock</th><th>Motivo</th></tr>
+                </thead>
+                <tbody id="tabla-movimientos-body"></tbody>
+            </table>
+            <div class="estado-vacio" id="vacio-movimientos" style="padding:30px; display:none;">
+                <p>Todavía no hay movimientos registrados.</p>
+            </div>
+        </div>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cerrar-movimientos">Cerrar</button>
         </div>
     </div>
 </div>
@@ -1511,6 +1656,78 @@
     </div>
 </div>
 
+<!-- ---------- Modal: venta directa de la empresa al cliente ---------- -->
+<div class="overlay-modal" id="overlay-venta-directa">
+    <div class="modal modal-ancho">
+        <h3>Venta directa de la empresa</h3>
+        <p class="ayuda-modal">
+            La mercancía sale del inventario general. Si el cliente queda debiendo,
+            esa deuda es de la empresa: no se le carga a ningún vendedor.
+        </p>
+
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Cliente</label>
+                <select id="directa-cliente"></select>
+            </div>
+            <div class="campo-modal">
+                <label>Fecha de la venta</label>
+                <input type="date" id="directa-fecha" />
+            </div>
+        </div>
+
+        <p class="texto-error" id="error-venta-directa" style="display:none;"></p>
+
+        <p class="modal-subtitulo">Inventario disponible</p>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead><tr><th>Producto</th><th>Precio</th><th>Disponible</th><th>Cantidad</th><th></th></tr></thead>
+                <tbody id="tabla-directa-productos-body"></tbody>
+            </table>
+        </div>
+
+        <p class="modal-subtitulo">Productos en esta venta</p>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead><tr><th>Producto</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+                <tbody id="tabla-directa-borrador-body"></tbody>
+            </table>
+            <div class="estado-vacio" id="vacio-directa-borrador" style="padding:16px;">
+                <p>Aún no has agregado productos a la venta.</p>
+            </div>
+        </div>
+        <div class="resumen-asignacion">
+            <div class="resumen-asignacion-item">
+                <span>Total de la venta</span>
+                <strong id="directa-total-valor">$0</strong>
+            </div>
+        </div>
+
+        <p class="modal-subtitulo">Pago recibido del cliente</p>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Efectivo</label>
+                <input type="number" id="directa-monto-efectivo" min="0" step="1" placeholder="0" />
+            </div>
+            <div class="campo-modal">
+                <label>Electrónico (transferencia)</label>
+                <input type="number" id="directa-monto-electronico" min="0" step="1" placeholder="0" />
+            </div>
+        </div>
+        <div class="resumen-asignacion">
+            <div class="resumen-asignacion-item">
+                <span>Queda como deuda del cliente</span>
+                <strong id="directa-monto-pendiente">$0</strong>
+            </div>
+        </div>
+
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-venta-directa">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-venta-directa">Guardar venta</button>
+        </div>
+    </div>
+</div>
+
 <!-- ---------- Modal mercancia sobrante de una ronda anterior ---------- -->
 <div class="overlay-modal" id="overlay-sobrantes">
     <div class="modal modal-ancho">
@@ -1833,6 +2050,27 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-abono-cliente">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-abono-cliente">Registrar abono</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: confirmar restauracion de una copia ---------- -->
+<div class="overlay-modal" id="overlay-restaurar">
+    <div class="modal">
+        <h3>Restaurar esta copia</h3>
+        <p class="ayuda-modal">
+            Vas a reemplazar todos los datos actuales por los de la copia del
+            <strong id="restaurar-fecha"></strong>.
+        </p>
+        <p class="ayuda-modal">
+            Todo lo que hayas registrado después de esa fecha —ventas, abonos, mercancía
+            asignada— <strong>desaparecerá</strong>. Antes de reemplazar nada se guarda
+            automáticamente una copia del estado actual, por si te equivocas de copia.
+        </p>
+        <p class="texto-error" id="error-restaurar" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-restaurar">Cancelar</button>
+            <button class="boton-primario boton-peligro" id="btn-confirmar-restaurar">Sí, restaurar</button>
         </div>
     </div>
 </div>

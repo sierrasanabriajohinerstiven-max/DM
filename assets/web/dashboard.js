@@ -3,7 +3,6 @@
 
     let bridge = null;
 
-    const STOCK_MINIMO_ALERTA = 15;
     const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
     const ETIQUETAS_UNIDAD_SINGULAR = { l: "Litro", gal: "Galón" };
     const ETIQUETAS_RECIPIENTE = {
@@ -39,7 +38,7 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "cartera", "cierre", "calendario", "historial"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "cartera", "cierre", "calendario", "historial", "backups"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
@@ -51,7 +50,7 @@
         cierre: { titulo: "Cierre de Ruta", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
         historial: { titulo: "Historial de acciones", subtitulo: "Todos los movimientos registrados en el sistema" },
-        backups: { titulo: "Copias de seguridad", subtitulo: "" },
+        backups: { titulo: "Copias de seguridad", subtitulo: "Respalda y restaura los datos del negocio" },
     };
 
     const navItems = document.querySelectorAll(".nav-item");
@@ -76,6 +75,7 @@
             if (nombre === "cierre") cargarTarjetasCierre();
             if (nombre === "calendario") cargarCalendario();
             if (nombre === "historial") cargarHistorial();
+            if (nombre === "backups") cargarBackups();
             if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
@@ -279,16 +279,22 @@
         vacioBusqueda.style.display = "none";
 
         productos.forEach((p) => {
-            const bajo = p.stock < STOCK_MINIMO_ALERTA;
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${p.codigo || ""}</td>
                 <td>${p.nombre}</td>
                 <td>${formatoMoneda(p.precio)}</td>
-                <td class="${bajo ? "badge-stock-bajo" : ""}">${p.stock}</td>
+                <td class="${p.bajo_stock ? "badge-stock-bajo" : ""}">${p.stock}</td>
+                <td>${p.stock_minimo}</td>
                 <td>${p.descripcion || ""}</td>
                 <td>
                     <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar btn-producir" data-id="${p.id}" title="Registrar producción">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </button>
+                        <button class="btn-icono-editar btn-ajustar" data-id="${p.id}" title="Ajustar stock">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                        </button>
                         <button class="btn-icono-editar" data-id="${p.id}" title="Editar">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
                         </button>
@@ -301,7 +307,22 @@
             tbody.appendChild(tr);
         });
 
-        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
+        tbody.querySelectorAll(".btn-producir").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const p = productosInventario.find((x) => x.id === parseInt(btn.dataset.id, 10));
+                if (p) abrirModalProduccion(p);
+            });
+        });
+
+        tbody.querySelectorAll(".btn-ajustar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const p = productosInventario.find((x) => x.id === parseInt(btn.dataset.id, 10));
+                if (p) abrirModalAjuste(p);
+            });
+        });
+
+        // El de editar es el único .btn-icono-editar sin clase propia.
+        tbody.querySelectorAll(".btn-icono-editar:not(.btn-producir):not(.btn-ajustar)").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const producto = productosInventario.find((p) => p.id === parseInt(btn.dataset.id, 10));
                 if (producto) abrirModal(producto);
@@ -334,13 +355,17 @@
     const abrirModal = (producto) => {
         productoEditandoId = producto ? producto.id : null;
         document.getElementById("titulo-modal-producto").textContent = producto ? "Editar producto" : "Nuevo producto";
-        document.getElementById("label-stock-producto").textContent = producto ? "Stock" : "Stock inicial";
         document.getElementById("btn-guardar-producto").textContent = producto ? "Guardar cambios" : "Guardar";
+
+        // Al editar no se toca el stock: se mueve con producción o ajuste.
+        document.getElementById("campo-stock-inicial").style.display = producto ? "none" : "block";
+        document.getElementById("ayuda-stock-editar").style.display = producto ? "block" : "none";
 
         document.getElementById("input-codigo-producto").value = producto ? producto.codigo : "";
         document.getElementById("input-nombre-producto").value = producto ? producto.nombre : "";
         document.getElementById("input-precio-producto").value = producto ? producto.precio : "";
-        document.getElementById("input-stock-producto").value = producto ? producto.stock : "";
+        document.getElementById("input-stock-producto").value = "";
+        document.getElementById("input-stock-minimo-producto").value = producto ? producto.stock_minimo : "";
         document.getElementById("input-recipiente-producto").value = producto ? producto.recipiente : "unidad";
         // El peso es opcional: 0 significa que no se cargó, así que el campo va vacío.
         document.getElementById("input-cantidad-producto").value =
@@ -387,6 +412,7 @@
         const nombre = document.getElementById("input-nombre-producto").value.trim();
         const precio = parseFloat(document.getElementById("input-precio-producto").value) || 0;
         const stock = parseInt(document.getElementById("input-stock-producto").value, 10) || 0;
+        const minimo = parseInt(document.getElementById("input-stock-minimo-producto").value, 10) || 15;
         const recipiente = document.getElementById("input-recipiente-producto").value;
         const cantidad = parseFloat(document.getElementById("input-cantidad-producto").value) || 0;
         const unidad = document.getElementById("input-unidad-producto").value;
@@ -404,12 +430,150 @@
 
         if (productoEditandoId !== null) {
             bridge.editarProducto(
-                productoEditandoId, codigo, nombre, precio, stock, recipiente, cantidad, unidad, alTerminar
+                productoEditandoId, codigo, nombre, precio, recipiente, cantidad, unidad, minimo, alTerminar
             );
         } else {
-            bridge.crearProducto(codigo, nombre, precio, stock, recipiente, cantidad, unidad, alTerminar);
+            bridge.crearProducto(codigo, nombre, precio, stock, recipiente, cantidad, unidad, minimo, alTerminar);
         }
     });
+
+    // ---------- Producción, ajuste y movimientos ----------
+    let productoEnMovimiento = null;
+
+    function abrirModalProduccion(producto) {
+        productoEnMovimiento = producto;
+        document.getElementById("produccion-producto").textContent = producto.nombre;
+        document.getElementById("produccion-stock-actual").textContent = producto.stock;
+        document.getElementById("produccion-cantidad").value = "";
+        document.getElementById("produccion-motivo").value = "";
+        document.getElementById("error-produccion").style.display = "none";
+        document.getElementById("overlay-produccion").classList.add("abierto");
+    }
+
+    function cerrarModalProduccion() {
+        document.getElementById("overlay-produccion").classList.remove("abierto");
+        productoEnMovimiento = null;
+    }
+
+    document.getElementById("btn-cancelar-produccion").addEventListener("click", cerrarModalProduccion);
+    document.getElementById("overlay-produccion").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-produccion") cerrarModalProduccion();
+    });
+
+    document.getElementById("btn-guardar-produccion").addEventListener("click", () => {
+        if (!productoEnMovimiento) return;
+        const cantidad = parseInt(document.getElementById("produccion-cantidad").value, 10) || 0;
+        const error = document.getElementById("error-produccion");
+
+        if (cantidad <= 0) {
+            error.textContent = "La cantidad debe ser mayor a cero.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.registrarProduccion(
+            productoEnMovimiento.id,
+            cantidad,
+            document.getElementById("produccion-motivo").value,
+            (json) => {
+                const res = JSON.parse(json);
+                if (!res.ok) {
+                    error.textContent = res.error;
+                    error.style.display = "block";
+                    return;
+                }
+                cerrarModalProduccion();
+                cargarInventario();
+                cargarNotificaciones();
+            }
+        );
+    });
+
+    function abrirModalAjuste(producto) {
+        productoEnMovimiento = producto;
+        document.getElementById("ajuste-producto").textContent = producto.nombre;
+        document.getElementById("ajuste-stock-actual").textContent = producto.stock;
+        document.getElementById("ajuste-stock-real").value = producto.stock;
+        document.getElementById("ajuste-motivo").value = "";
+        document.getElementById("error-ajuste").style.display = "none";
+        document.getElementById("overlay-ajuste").classList.add("abierto");
+    }
+
+    function cerrarModalAjuste() {
+        document.getElementById("overlay-ajuste").classList.remove("abierto");
+        productoEnMovimiento = null;
+    }
+
+    document.getElementById("btn-cancelar-ajuste").addEventListener("click", cerrarModalAjuste);
+    document.getElementById("overlay-ajuste").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-ajuste") cerrarModalAjuste();
+    });
+
+    document.getElementById("btn-guardar-ajuste").addEventListener("click", () => {
+        if (!productoEnMovimiento) return;
+        const stockReal = parseInt(document.getElementById("ajuste-stock-real").value, 10);
+        const motivo = document.getElementById("ajuste-motivo").value.trim();
+        const error = document.getElementById("error-ajuste");
+
+        if (Number.isNaN(stockReal) || stockReal < 0) {
+            error.textContent = "Escribe cuántas unidades hay de verdad.";
+            error.style.display = "block";
+            return;
+        }
+        if (!motivo) {
+            error.textContent = "Explica el motivo del ajuste.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.registrarAjusteInventario(productoEnMovimiento.id, stockReal, motivo, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
+            cerrarModalAjuste();
+            cargarInventario();
+            cargarNotificaciones();
+        });
+    });
+
+    document.getElementById("btn-ver-movimientos").addEventListener("click", () => {
+        // 0 = todos los productos
+        bridge.listarMovimientosInventario(0, (json) => {
+            renderizarMovimientos(JSON.parse(json));
+            document.getElementById("overlay-movimientos").classList.add("abierto");
+        });
+    });
+
+    document.getElementById("btn-cerrar-movimientos").addEventListener("click", () => {
+        document.getElementById("overlay-movimientos").classList.remove("abierto");
+    });
+    document.getElementById("overlay-movimientos").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-movimientos") e.target.classList.remove("abierto");
+    });
+
+    function renderizarMovimientos(movimientos) {
+        const tbody = document.getElementById("tabla-movimientos-body");
+        const vacio = document.getElementById("vacio-movimientos");
+        tbody.innerHTML = "";
+        vacio.style.display = movimientos.length === 0 ? "block" : "none";
+
+        movimientos.forEach((m) => {
+            const entra = m.cantidad > 0;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${m.fecha}</td>
+                <td>${esc(m.producto)}</td>
+                <td><span class="etiqueta-estado ${entra ? "abierta" : "cerrada"}">${m.tipo_etiqueta}</span></td>
+                <td class="${entra ? "saldo-cero" : "saldo-pendiente"}">${entra ? "+" : ""}${m.cantidad}</td>
+                <td>${m.stock_resultante}</td>
+                <td>${esc(m.motivo)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
 
     // ---------- Ubicaciones (catálogo compartido) ----------
     let ubicacionesData = [];
@@ -2930,6 +3094,206 @@
         cargarRegistroVentas();
     });
 
+    // ---------- Venta directa de la empresa al cliente ----------
+    // Estado propio, separado del de la venta del vendedor: son dos flujos
+    // distintos y compartir el borrador los enredaría.
+    let directaBorrador = [];
+    let directaDisponibles = [];
+
+    function mostrarErrorDirecta(mensaje) {
+        const el = document.getElementById("error-venta-directa");
+        el.textContent = mensaje;
+        el.style.display = "block";
+    }
+
+    function ocultarErrorDirecta() {
+        document.getElementById("error-venta-directa").style.display = "none";
+    }
+
+    function cantidadEnDirecta(productoId) {
+        const item = directaBorrador.find((i) => i.producto_id === productoId);
+        return item ? item.cantidad : 0;
+    }
+
+    function pendientesDirecta(tbody) {
+        const valores = {};
+        tbody.querySelectorAll(".input-cantidad-directa").forEach((input) => {
+            const n = parseInt(input.value, 10);
+            if (n > 0) valores[parseInt(input.dataset.id, 10)] = n;
+        });
+        return valores;
+    }
+
+    function renderizarDisponiblesDirecta(cantidadesPendientes) {
+        const tbody = document.getElementById("tabla-directa-productos-body");
+        const pendientes = cantidadesPendientes || pendientesDirecta(tbody);
+        tbody.innerHTML = "";
+
+        directaDisponibles.forEach((p) => {
+            const restante = p.disponible - cantidadEnDirecta(p.producto_id);
+            const sinStock = restante <= 0;
+            const valor = pendientes[p.producto_id];
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${esc(p.nombre)}</td>
+                <td>${formatoMoneda(p.precio)}</td>
+                <td>${restante}</td>
+                <td><input type="number" min="1" max="${restante}" class="input-cantidad-directa" data-id="${p.producto_id}" placeholder="0" value="${valor && valor <= restante ? valor : ""}" ${sinStock ? "disabled" : ""} /></td>
+                <td><button class="boton-secundario btn-agregar-directa" data-id="${p.producto_id}" ${sinStock ? "disabled" : ""}>Agregar</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-agregar-directa").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const id = parseInt(btn.dataset.id, 10);
+                const producto = directaDisponibles.find((p) => p.producto_id === id);
+                const input = tbody.querySelector(`.input-cantidad-directa[data-id="${id}"]`);
+                const cantidad = parseInt(input.value, 10) || 0;
+                const restante = producto.disponible - cantidadEnDirecta(id);
+                ocultarErrorDirecta();
+
+                if (cantidad <= 0) return mostrarErrorDirecta("Escribe una cantidad válida.");
+                if (cantidad > restante) {
+                    return mostrarErrorDirecta(`Solo hay ${restante} unidades de ${producto.nombre} en inventario.`);
+                }
+
+                const existente = directaBorrador.find((i) => i.producto_id === id);
+                if (existente) {
+                    existente.cantidad += cantidad;
+                } else {
+                    directaBorrador.push({
+                        producto_id: id, nombre: producto.nombre,
+                        precio: producto.precio, cantidad,
+                    });
+                }
+
+                const restantes = pendientesDirecta(tbody);
+                delete restantes[id];
+                renderizarDisponiblesDirecta(restantes);
+                renderizarBorradorDirecta();
+            });
+        });
+    }
+
+    function renderizarBorradorDirecta() {
+        const tbody = document.getElementById("tabla-directa-borrador-body");
+        const vacio = document.getElementById("vacio-directa-borrador");
+        tbody.innerHTML = "";
+        let total = 0;
+
+        directaBorrador.forEach((item) => {
+            const subtotal = item.cantidad * item.precio;
+            total += subtotal;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${esc(item.nombre)}</td>
+                <td>${item.cantidad}</td>
+                <td>${formatoMoneda(subtotal)}</td>
+                <td><button class="btn-icono-eliminar btn-quitar-directa" data-id="${item.producto_id}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        vacio.style.display = directaBorrador.length === 0 ? "block" : "none";
+        document.getElementById("directa-total-valor").textContent = formatoMoneda(total);
+
+        tbody.querySelectorAll(".btn-quitar-directa").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const id = parseInt(btn.dataset.id, 10);
+                directaBorrador = directaBorrador.filter((i) => i.producto_id !== id);
+                renderizarDisponiblesDirecta();
+                renderizarBorradorDirecta();
+            });
+        });
+
+        actualizarPendienteDirecta();
+    }
+
+    function actualizarPendienteDirecta() {
+        const total = directaBorrador.reduce((s, i) => s + i.cantidad * i.precio, 0);
+        const efectivo = parseFloat(document.getElementById("directa-monto-efectivo").value) || 0;
+        const electronico = parseFloat(document.getElementById("directa-monto-electronico").value) || 0;
+        const pendiente = Math.max(0, total - efectivo - electronico);
+        const el = document.getElementById("directa-monto-pendiente");
+        el.textContent = formatoMoneda(pendiente);
+        el.classList.toggle("texto-pendiente-resaltado", pendiente > 0);
+    }
+
+    ["directa-monto-efectivo", "directa-monto-electronico"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", actualizarPendienteDirecta);
+    });
+
+    document.getElementById("btn-venta-directa").addEventListener("click", () => {
+        directaBorrador = [];
+        ocultarErrorDirecta();
+        document.getElementById("directa-monto-efectivo").value = "";
+        document.getElementById("directa-monto-electronico").value = "";
+        document.getElementById("directa-fecha").value = "";
+
+        bridge.listarClientes((json) => {
+            const select = document.getElementById("directa-cliente");
+            select.innerHTML = JSON.parse(json)
+                .map((c) => `<option value="${c.id}">${esc(c.nombre)} — ${esc(c.identificacion)}</option>`)
+                .join("");
+        });
+
+        bridge.productosConStock((json) => {
+            directaDisponibles = JSON.parse(json);
+            renderizarDisponiblesDirecta();
+            renderizarBorradorDirecta();
+        });
+
+        document.getElementById("overlay-venta-directa").classList.add("abierto");
+    });
+
+    function cerrarVentaDirecta() {
+        document.getElementById("overlay-venta-directa").classList.remove("abierto");
+    }
+
+    document.getElementById("btn-cancelar-venta-directa").addEventListener("click", cerrarVentaDirecta);
+    document.getElementById("overlay-venta-directa").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-venta-directa") cerrarVentaDirecta();
+    });
+
+    document.getElementById("btn-guardar-venta-directa").addEventListener("click", () => {
+        ocultarErrorDirecta();
+        const clienteId = parseInt(document.getElementById("directa-cliente").value, 10);
+        if (!clienteId) return mostrarErrorDirecta("Selecciona un cliente.");
+
+        const tbody = document.getElementById("tabla-directa-productos-body");
+        if (Object.keys(pendientesDirecta(tbody)).length > 0) {
+            return mostrarErrorDirecta("Tienes un producto pendiente por agregar a la venta.");
+        }
+        if (directaBorrador.length === 0) {
+            return mostrarErrorDirecta("Agrega al menos un producto a la venta.");
+        }
+
+        const items = directaBorrador.map((i) => ({
+            producto_id: i.producto_id,
+            cantidad: i.cantidad,
+            precio_unitario: i.precio,
+        }));
+
+        bridge.crearVentaDirecta(
+            clienteId,
+            parseFloat(document.getElementById("directa-monto-efectivo").value) || 0,
+            parseFloat(document.getElementById("directa-monto-electronico").value) || 0,
+            JSON.stringify(items),
+            document.getElementById("directa-fecha").value,
+            (json) => {
+                const res = JSON.parse(json);
+                if (!res.ok) return mostrarErrorDirecta(res.error);
+                cerrarVentaDirecta();
+                cargarRegistroVentas();
+                cargarNotificaciones();
+                mostrarModalFactura(res.venta_id, res.consecutivo);
+            }
+        );
+    });
+
     // ---------- Deudas ----------
     let deudoresData = [];
 
@@ -3160,6 +3524,169 @@
                 });
             }
         );
+    });
+
+    // ---------- Copias de seguridad ----------
+    let backupARestaurar = null;
+
+    const ETIQUETAS_TIPO_BACKUP = {
+        auto: "cerrada",
+        manual: "abierta",
+        importada: "abierta",
+        previa: "cerrada",
+    };
+
+    function mostrarMensajeBackup(texto, esError) {
+        const error = document.getElementById("error-backups");
+        const ok = document.getElementById("ok-backups");
+        error.style.display = esError ? "block" : "none";
+        ok.style.display = esError ? "none" : "block";
+        (esError ? error : ok).textContent = texto;
+    }
+
+    function limpiarMensajeBackup() {
+        document.getElementById("error-backups").style.display = "none";
+        document.getElementById("ok-backups").style.display = "none";
+    }
+
+    function cargarBackups() {
+        bridge.obtenerResumenBackups((json) => {
+            const datos = JSON.parse(json);
+            document.getElementById("backups-carpeta").textContent = datos.carpeta;
+            document.getElementById("backups-total").textContent = datos.total;
+            document.getElementById("backups-ultima").textContent = datos.ultima || "Ninguna todavía";
+            renderizarBackups(datos.copias);
+        });
+    }
+
+    function renderizarBackups(copias) {
+        const tbody = document.getElementById("tabla-backups-body");
+        const vacio = document.getElementById("vacio-backups");
+        tbody.innerHTML = "";
+        vacio.style.display = copias.length === 0 ? "block" : "none";
+
+        copias.forEach((c) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${c.fecha}</td>
+                <td><span class="etiqueta-estado ${ETIQUETAS_TIPO_BACKUP[c.tipo] || "cerrada"}">${c.tipo_etiqueta}</span></td>
+                <td>${c.tamano_kb} KB</td>
+                <td>${esc(c.nombre)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-editar btn-restaurar-backup" data-nombre="${esc(c.nombre)}" data-fecha="${c.fecha}" title="Restaurar esta copia">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 10 9 10"/></svg>
+                        </button>
+                        <button class="btn-icono-editar btn-exportar-backup" data-nombre="${esc(c.nombre)}" title="Exportar a otra ubicación">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        </button>
+                        <button class="btn-icono-eliminar btn-eliminar-backup" data-nombre="${esc(c.nombre)}" title="Eliminar copia">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-restaurar-backup").forEach((btn) => {
+            btn.addEventListener("click", () => abrirModalRestaurar(btn.dataset.nombre, btn.dataset.fecha));
+        });
+
+        tbody.querySelectorAll(".btn-exportar-backup").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.exportarBackup(btn.dataset.nombre, (json) => {
+                    const res = JSON.parse(json);
+                    if (!res.ok) {
+                        if (res.error !== "cancelado") mostrarMensajeBackup(res.error, true);
+                        return;
+                    }
+                    mostrarMensajeBackup(`Copia exportada a ${res.ruta}`, false);
+                });
+            });
+        });
+
+        tbody.querySelectorAll(".btn-eliminar-backup").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.eliminarBackup(btn.dataset.nombre, (json) => {
+                    const res = JSON.parse(json);
+                    if (!res.ok) return mostrarMensajeBackup(res.error, true);
+                    limpiarMensajeBackup();
+                    cargarBackups();
+                });
+            });
+        });
+    }
+
+    document.getElementById("btn-crear-backup").addEventListener("click", () => {
+        bridge.crearBackup((json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) return mostrarMensajeBackup(res.error, true);
+            mostrarMensajeBackup("Copia creada.", false);
+            cargarBackups();
+        });
+    });
+
+    document.getElementById("btn-importar-backup").addEventListener("click", () => {
+        bridge.importarBackup((json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                if (res.error !== "cancelado") mostrarMensajeBackup(res.error, true);
+                return;
+            }
+            mostrarMensajeBackup(
+                "Copia importada. Ya aparece en la lista; para usarla, restáurala desde ahí.",
+                false
+            );
+            cargarBackups();
+        });
+    });
+
+    document.getElementById("btn-abrir-carpeta-backups").addEventListener("click", () => {
+        bridge.abrirCarpetaBackups((json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) mostrarMensajeBackup(res.error, true);
+        });
+    });
+
+    // ----- Restaurar (destructivo: siempre pasa por confirmación) -----
+
+    function abrirModalRestaurar(nombre, fecha) {
+        backupARestaurar = nombre;
+        document.getElementById("restaurar-fecha").textContent = fecha;
+        document.getElementById("error-restaurar").style.display = "none";
+        document.getElementById("overlay-restaurar").classList.add("abierto");
+    }
+
+    function cerrarModalRestaurar() {
+        document.getElementById("overlay-restaurar").classList.remove("abierto");
+        backupARestaurar = null;
+    }
+
+    document.getElementById("btn-cancelar-restaurar").addEventListener("click", cerrarModalRestaurar);
+    document.getElementById("overlay-restaurar").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-restaurar") cerrarModalRestaurar();
+    });
+
+    document.getElementById("btn-confirmar-restaurar").addEventListener("click", () => {
+        if (!backupARestaurar) return;
+        bridge.restaurarBackup(backupARestaurar, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                const error = document.getElementById("error-restaurar");
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
+            cerrarModalRestaurar();
+            mostrarMensajeBackup(
+                `Datos restaurados. El estado anterior quedó guardado como ${res.copia_previa}.`,
+                false
+            );
+            // Los datos de toda la app cambiaron: se recarga lo que está a la vista.
+            cargarBackups();
+            cargarNotificaciones();
+        });
     });
 
     // ---------- Historial de acciones ----------

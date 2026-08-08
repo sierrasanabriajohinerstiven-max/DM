@@ -18,6 +18,8 @@ from controllers.recibo_controller import ReciboController
 from controllers.historial_controller import HistorialController
 from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
+from controllers.backup_controller import BackupController
+from controllers.inventario_controller import InventarioController
 
 
 class AppBridge(QObject):
@@ -42,6 +44,8 @@ class AppBridge(QObject):
         self.historial_controller = HistorialController()
         self.cierre_controller = CierreController()
         self.calendario_controller = CalendarioController()
+        self.backup_controller = BackupController()
+        self.inventario_controller = InventarioController()
 
     def set_view(self, view):
         self.view = view
@@ -90,6 +94,8 @@ class AppBridge(QObject):
                     "nombre": p.nombre,
                     "precio": p.precio,
                     "stock": p.stock,
+                    "stock_minimo": p.stock_minimo,
+                    "bajo_stock": p.stock < p.stock_minimo,
                     "recipiente": p.recipiente.value,
                     "cantidad_medida": p.cantidad_medida,
                     "unidad_medida": p.unidad_medida.value,
@@ -99,23 +105,37 @@ class AppBridge(QObject):
             ]
         )
 
-    @Slot(str, str, float, int, str, float, str, result=str)
-    def crearProducto(self, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida):
+    @Slot(str, str, float, int, str, float, str, int, result=str)
+    def crearProducto(
+        self, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida, stock_minimo
+    ):
         return json.dumps(
             self.producto_controller.crear(
-                codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+                codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida, stock_minimo
             )
         )
 
-    @Slot(int, str, str, float, int, str, float, str, result=str)
+    @Slot(int, str, str, float, str, float, str, int, result=str)
     def editarProducto(
-        self, producto_id, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+        self, producto_id, codigo, nombre, precio, recipiente, cantidad_medida, unidad_medida, stock_minimo
     ):
         return json.dumps(
             self.producto_controller.editar(
-                producto_id, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida
+                producto_id, codigo, nombre, precio, recipiente, cantidad_medida, unidad_medida, stock_minimo
             )
         )
+
+    @Slot(int, int, str, result=str)
+    def registrarProduccion(self, producto_id, cantidad, motivo):
+        return json.dumps(self.inventario_controller.registrar_produccion(producto_id, cantidad, motivo))
+
+    @Slot(int, int, str, result=str)
+    def registrarAjusteInventario(self, producto_id, stock_real, motivo):
+        return json.dumps(self.inventario_controller.registrar_ajuste(producto_id, stock_real, motivo))
+
+    @Slot(int, result=str)
+    def listarMovimientosInventario(self, producto_id):
+        return json.dumps(self.inventario_controller.listar_movimientos(producto_id or None))
 
     @Slot(int)
     def eliminarProducto(self, producto_id):
@@ -409,6 +429,33 @@ class AppBridge(QObject):
         filtros = json.loads(filtros_json) if filtros_json else {}
         return json.dumps(self.recibo_controller.listar(filtros))
 
+    @Slot(int, float, float, str, str, result=str)
+    def crearVentaDirecta(self, cliente_id, monto_efectivo, monto_electronico, items_json, fecha_iso):
+        return json.dumps(
+            self.venta_controller.crear_venta_directa(
+                cliente_id, monto_efectivo, monto_electronico,
+                json.loads(items_json), fecha_iso or None,
+            )
+        )
+
+    @Slot(result=str)
+    def productosConStock(self):
+        """Inventario disponible para una venta directa de la empresa."""
+        return json.dumps(
+            [
+                {
+                    "producto_id": p.id,
+                    "codigo": p.codigo,
+                    "nombre": p.nombre,
+                    "descripcion": p.descripcion,
+                    "precio": p.precio,
+                    "disponible": p.stock,
+                }
+                for p in self.producto_controller.listar()
+                if p.stock > 0
+            ]
+        )
+
     @Slot(int, result=str)
     def obtenerDatosEntrega(self, asignacion_id):
         return json.dumps(self.recibo_controller.datos_entrega(asignacion_id))
@@ -420,3 +467,49 @@ class AppBridge(QObject):
     @Slot(result=str)
     def listarHistorial(self):
         return json.dumps(self.historial_controller.listar())
+
+    # ---------- Copias de seguridad ----------
+
+    @Slot(result=str)
+    def obtenerResumenBackups(self):
+        return json.dumps(self.backup_controller.resumen())
+
+    @Slot(result=str)
+    def crearBackup(self):
+        return json.dumps(self.backup_controller.crear("manual"))
+
+    @Slot(str, result=str)
+    def restaurarBackup(self, nombre):
+        return json.dumps(self.backup_controller.restaurar(nombre))
+
+    @Slot(str, result=str)
+    def eliminarBackup(self, nombre):
+        return json.dumps(self.backup_controller.eliminar(nombre))
+
+    @Slot(result=str)
+    def abrirCarpetaBackups(self):
+        return json.dumps(self.backup_controller.abrir_carpeta())
+
+    @Slot(str, result=str)
+    def exportarBackup(self, nombre):
+        if self.view is None:
+            return json.dumps({"ok": False, "error": "La ventana no está lista."})
+        ruta, _ = QFileDialog.getSaveFileName(
+            self.view, "Guardar copia de seguridad en...", nombre, "Base de datos (*.db)"
+        )
+        if not ruta:
+            return json.dumps({"ok": False, "error": "cancelado"})
+        if not ruta.lower().endswith(".db"):
+            ruta += ".db"
+        return json.dumps(self.backup_controller.exportar(nombre, ruta))
+
+    @Slot(result=str)
+    def importarBackup(self):
+        if self.view is None:
+            return json.dumps({"ok": False, "error": "La ventana no está lista."})
+        ruta, _ = QFileDialog.getOpenFileName(
+            self.view, "Elegir copia de seguridad", "", "Base de datos (*.db)"
+        )
+        if not ruta:
+            return json.dumps({"ok": False, "error": "cancelado"})
+        return json.dumps(self.backup_controller.importar(ruta))

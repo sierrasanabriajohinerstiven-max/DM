@@ -14,6 +14,9 @@ from models.historial import TipoAccionHistorial
 from models.consecutivo import siguiente_numero
 from models.recibo import Recibo, TipoRecibo
 from controllers.historial_controller import HistorialController
+from models.producto import Producto
+from models.movimiento_inventario import TipoMovimiento
+from controllers.inventario_controller import registrar_movimiento
 from utils.numero_a_letras import pesos_en_letras
 from utils.fechas import etiquetas_de_ciclos
 
@@ -248,6 +251,144 @@ class VentaController:
         )
         return {"ok": True, "venta_id": venta_id, "consecutivo": consecutivo}
 
+    def crear_venta_directa(
+        self,
+        cliente_id: int,
+        monto_efectivo: float,
+        monto_electronico: float,
+        items: list[dict],
+        fecha_iso: str | None = None,
+    ) -> dict:
+        """Venta de la empresa al cliente, sin vendedor de por medio.
+
+        El producto sale del inventario general y no de una mercancia asignada,
+        y si queda saldo, la deuda es de la empresa: ningun vendedor responde
+        por ella ni entra en su cierre de ruta."""
+        if not items:
+            return {"ok": False, "error": "La venta no tiene productos."}
+
+        fecha_venta = datetime.now()
+        if fecha_iso:
+            try:
+                fecha_venta = datetime.fromisoformat(fecha_iso)
+            except ValueError:
+                return {"ok": False, "error": "La fecha de la venta no es válida."}
+            if fecha_venta > datetime.now():
+                return {"ok": False, "error": "La venta no puede tener una fecha futura."}
+
+        monto_efectivo = max(0.0, float(monto_efectivo))
+        monto_electronico = max(0.0, float(monto_electronico))
+
+        cantidades: dict[int, int] = {}
+        for item in items:
+            cantidad = int(item["cantidad"])
+            if cantidad <= 0:
+                return {"ok": False, "error": "Hay cantidades inválidas en la venta."}
+            producto_id = int(item["producto_id"])
+            cantidades[producto_id] = cantidades.get(producto_id, 0) + cantidad
+
+        total_venta = sum(float(i["precio_unitario"]) * int(i["cantidad"]) for i in items)
+        recibido = monto_efectivo + monto_electronico
+        if recibido > total_venta + 0.01:
+            return {"ok": False, "error": "El monto recibido no puede ser mayor al total de la venta."}
+        pendiente = max(0.0, total_venta - recibido)
+
+        with SessionLocal() as session:
+            productos = {pid: session.get(Producto, pid) for pid in cantidades}
+            for producto_id, cantidad in cantidades.items():
+                producto = productos[producto_id]
+                if producto is None:
+                    return {"ok": False, "error": "Uno de los productos ya no existe."}
+                if cantidad > producto.stock:
+                    return {
+                        "ok": False,
+                        "error": f"No hay suficiente {producto.nombre} en inventario. Disponible: {producto.stock}.",
+                    }
+
+            cliente = session.get(Cliente, cliente_id)
+            if cliente is None:
+                return {"ok": False, "error": "No se encontró el cliente."}
+
+            siguiente = siguiente_numero(session)
+            venta = Venta(
+                consecutivo=siguiente,
+                empleado_id=None,  # la vendió la empresa
+                cliente_id=cliente_id,
+                fecha=fecha_venta,
+                tipo_pago=TipoPago.CONTADO if pendiente <= 0.01 else TipoPago.CREDITO,
+                monto_efectivo=monto_efectivo,
+                monto_electronico=monto_electronico,
+            )
+            session.add(venta)
+            session.flush()
+
+            fraccion_pendiente = (pendiente / total_venta) if total_venta > 0 else 0.0
+
+            for item in items:
+                producto_id = int(item["producto_id"])
+                cantidad = int(item["cantidad"])
+                precio_unitario = float(item["precio_unitario"])
+
+                session.add(
+                    VentaDetalle(
+                        venta_id=venta.id,
+                        producto_id=producto_id,
+                        cantidad=cantidad,
+                        precio_unitario=precio_unitario,
+                    )
+                )
+                # Sale del inventario general por el mismo camino que todo lo demas.
+                registrar_movimiento(
+                    session,
+                    productos[producto_id],
+                    TipoMovimiento.SALIDA_VENTA,
+                    -cantidad,
+                    f"Venta directa a {cliente.nombre}",
+                )
+
+                pendiente_linea = round(cantidad * precio_unitario * fraccion_pendiente)
+                if pendiente_linea > 0:
+                    session.add(
+                        Deuda(
+                            cliente_id=cliente_id,
+                            empleado_id=None,
+                            producto_id=producto_id,
+                            asignacion_detalle_id=None,
+                            venta_id=venta.id,
+                            cantidad=cantidad,
+                            precio_unitario=pendiente_linea / cantidad,
+                            fecha=fecha_venta.date(),
+                            estado=EstadoDeuda.PENDIENTE,
+                        )
+                    )
+
+            nombre_cliente = cliente.nombre
+            session.add(
+                Recibo(
+                    numero=siguiente,
+                    tipo=TipoRecibo.VENTA,
+                    fecha=fecha_venta,
+                    descripcion=f"Venta directa a {nombre_cliente}",
+                    venta_id=venta.id,
+                )
+            )
+
+            session.commit()
+            venta_id, consecutivo = venta.id, venta.consecutivo
+
+        if pendiente <= 0.01:
+            detalle_pago = "pagó todo"
+        elif recibido <= 0.01:
+            detalle_pago = "no pagó nada"
+        else:
+            detalle_pago = f"pagó {_formato_moneda(recibido)}, quedó debiendo {_formato_moneda(pendiente)}"
+        self.historial.registrar(
+            TipoAccionHistorial.VENTA,
+            f"La empresa le vendió a {nombre_cliente} ({_formato_moneda(total_venta)}) — {detalle_pago}",
+            nombre_cliente,
+        )
+        return {"ok": True, "venta_id": venta_id, "consecutivo": consecutivo}
+
     def datos_factura(self, venta_id: int) -> dict:
         """Todo lo que la plantilla necesita imprimir. Los campos sin dato van vacios."""
         with SessionLocal() as session:
@@ -300,7 +441,8 @@ class VentaController:
                 "titulo_numero": "FACTURA DE VENTA No.",
                 "rotulo_vendedor": "VENDEDOR / COROCITO:",
                 "rotulo_firma": "FIRMA DEL CLIENTE",
-                "vendedor": venta.empleado.nombre,
+                # Sin vendedor la venta es de la empresa, y asi sale impreso.
+                "vendedor": venta.empleado.nombre if venta.empleado else EMPRESA["nombre"],
                 "forma_pago": ETIQUETAS_PAGO[venta.tipo_pago],
                 "items": items,
                 "total": total,
