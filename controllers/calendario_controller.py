@@ -126,6 +126,9 @@ class CalendarioController:
             if empleado_id is not None:
                 deudas_q = deudas_q.filter(Deuda.empleado_id == empleado_id)
             deudas = deudas_q.all()
+            # A proposito el monto original y no monto_pendiente: el calendario
+            # cuenta lo que paso ese dia, y ese dia se fio esta cantidad. Que el
+            # cliente abonara despues es un hecho de otra fecha.
             deuda_valor = sum(d.cantidad * d.precio_unitario for d in deudas)
             deuda_clientes = len({d.cliente_id for d in deudas})
 

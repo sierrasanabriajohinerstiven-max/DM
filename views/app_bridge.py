@@ -270,6 +270,10 @@ class AppBridge(QObject):
     def eliminarDetalleAsignacion(self, detalle_id):
         return json.dumps(self.asignacion_controller.eliminar_detalle(detalle_id))
 
+    @Slot(int, result=str)
+    def obtenerCuentaDinero(self, empleado_id):
+        return json.dumps(self.cartera_controller.cuenta_dinero(empleado_id))
+
     @Slot(int, int, str, result=str)
     def registrarDevolucionMercancia(self, detalle_id, cantidad, motivo):
         return json.dumps(

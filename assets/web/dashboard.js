@@ -27,7 +27,9 @@
 
     function formatoMoneda(valor) {
         const n = Math.round(Number(valor) || 0);
-        return "$" + n.toLocaleString("es-CO");
+        // El signo va antes del peso: "$-40.000" se lee como si el símbolo fuera
+        // parte del número y cuesta un segundo entender que está en rojo.
+        return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("es-CO");
     }
 
     function formatoFecha(fecha) {
@@ -2919,10 +2921,16 @@
                 <td>${formatoMoneda(v.devuelto)}</td>
                 <td class="${claseSaldo(v.saldo)}">${formatoMoneda(v.saldo)}</td>
                 <td>${v.fiado_a_clientes ? formatoMoneda(v.fiado_a_clientes) : "—"}</td>
+                <td class="${v.en_poder > 1 ? "saldo-pendiente" : ""}">${
+                    v.en_poder ? formatoMoneda(v.en_poder) : "—"
+                }</td>
                 <td>
                     <div class="acciones-fila-tabla">
                         <button class="btn-icono-ver" data-id="${v.id}" title="Ver estado de cuenta">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                        <button class="btn-icono-dinero" data-id="${v.id}" title="Ver plata cobrada y entregada">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
                         </button>
                     </div>
                 </td>
@@ -2933,7 +2941,79 @@
         tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
             btn.addEventListener("click", () => abrirEstadoCuenta(parseInt(btn.dataset.id, 10)));
         });
+        tbody.querySelectorAll(".btn-icono-dinero").forEach((btn) => {
+            btn.addEventListener("click", () => abrirCuentaDinero(parseInt(btn.dataset.id, 10)));
+        });
     }
+
+    // ----- Plata cobrada que el vendedor todavía no ha entregado -----
+
+    function abrirCuentaDinero(empleadoId) {
+        bridge.obtenerCuentaDinero(empleadoId, (json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) return;
+
+            document.getElementById("dinero-titulo").textContent =
+                `Plata cobrada · ${datos.vendedor.nombre}`;
+            document.getElementById("dinero-cobrado").textContent = formatoMoneda(datos.cobrado);
+            document.getElementById("dinero-entregado").textContent = formatoMoneda(datos.entregado);
+            document.getElementById("dinero-en-poder").textContent = formatoMoneda(datos.en_poder);
+            document.getElementById("dinero-desglose").textContent =
+                `${formatoMoneda(datos.cobrado_ventas)} en ventas · ` +
+                `${formatoMoneda(datos.cobrado_abonos)} en abonos de fiados`;
+
+            // Entregar más de lo cobrado no es un error del vendedor: normalmente
+            // significa que hay ventas que no alcanzaron a registrarse.
+            const aviso = document.getElementById("dinero-aviso");
+            if (datos.en_poder < -1) {
+                aviso.className = "aviso-vencimiento";
+                aviso.textContent =
+                    `Entregó ${formatoMoneda(-datos.en_poder)} más de lo que aparece cobrado. ` +
+                    `Casi siempre son ventas que no se registraron.`;
+                aviso.style.display = "block";
+            } else if (datos.en_poder > 1) {
+                aviso.className = "aviso-vencimiento vencido";
+                aviso.textContent =
+                    `Tiene ${formatoMoneda(datos.en_poder)} de la empresa sin entregar.`;
+                aviso.style.display = "block";
+            } else {
+                aviso.style.display = "none";
+            }
+
+            const cobros = document.getElementById("tabla-dinero-cobros-body");
+            cobros.innerHTML = datos.cobros.length
+                ? datos.cobros
+                      .map(
+                          (c) => `<tr>
+                            <td>${c.fecha}</td>
+                            <td>${c.tipo === "venta" ? "Venta" : "Abono"}</td>
+                            <td>${esc(c.detalle)}</td>
+                            <td>${formatoMoneda(c.monto)}</td>
+                          </tr>`
+                      )
+                      .join("")
+                : `<tr><td colspan="4">Todavía no ha cobrado nada.</td></tr>`;
+
+            const entregas = document.getElementById("tabla-dinero-entregas-body");
+            entregas.innerHTML = datos.entregas.length
+                ? datos.entregas
+                      .map(
+                          (e) => `<tr>
+                            <td>${e.fecha}</td>
+                            <td>${formatoMoneda(e.monto)}</td>
+                            <td>${esc(e.observaciones || "—")}</td>
+                          </tr>`
+                      )
+                      .join("")
+                : `<tr><td colspan="3">Todavía no ha entregado nada.</td></tr>`;
+
+            document.getElementById("overlay-cuenta-dinero").classList.add("abierto");
+        });
+    }
+
+    document.getElementById("btn-cerrar-cuenta-dinero").addEventListener("click", () => {
+        document.getElementById("overlay-cuenta-dinero").classList.remove("abierto");
+    });
 
     // ----- Estado de cuenta -----
 
