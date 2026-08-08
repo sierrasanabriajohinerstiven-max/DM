@@ -71,9 +71,9 @@ class DashboardController:
             resultado = []
             for a in asignaciones:
                 total_productos = len(a.detalles)
-                valor_total = sum(
-                    (d.cantidad_trasladada + d.cantidad_nueva) * d.precio_unitario for d in a.detalles
-                )
+                # Es un registro de entregas: vale lo que se entrego ese dia, aunque
+                # despues el vendedor haya devuelto parte.
+                valor_total = sum(d.cantidad_recibida * d.precio_unitario for d in a.detalles)
                 resultado.append(
                     {
                         "fecha": a.periodo.strftime("%d/%m/%Y"),

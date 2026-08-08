@@ -158,7 +158,7 @@ class CalendarioController:
                     unidades = 0
                     valor = 0.0
                     for d in a.detalles:
-                        restante = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
+                        restante = d.cantidad_disponible
                         if restante > 0:
                             unidades += restante
                             valor += restante * d.precio_unitario

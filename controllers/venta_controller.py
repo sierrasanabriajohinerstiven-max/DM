@@ -89,7 +89,7 @@ class VentaController:
                 return []
             resultado = []
             for d in asignacion.detalles:
-                disponible = d.cantidad_nueva + d.cantidad_trasladada - d.cantidad_vendida - d.cantidad_sobrante
+                disponible = d.cantidad_disponible
                 if disponible > 0:
                     resultado.append(
                         {
@@ -157,11 +157,7 @@ class VentaController:
 
             for producto_id, cantidad in cantidades.items():
                 detalle = detalles_por_producto.get(producto_id)
-                disponible = (
-                    (detalle.cantidad_nueva + detalle.cantidad_trasladada - detalle.cantidad_vendida - detalle.cantidad_sobrante)
-                    if detalle
-                    else 0
-                )
+                disponible = detalle.cantidad_disponible if detalle else 0
                 if cantidad > disponible:
                     nombre = detalle.producto.nombre if detalle else "el producto"
                     return {

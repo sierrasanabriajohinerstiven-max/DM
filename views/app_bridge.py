@@ -266,9 +266,15 @@ class AppBridge(QObject):
     def obtenerFechaLimiteMesActual(self):
         return obtener_fecha_limite_mes_actual()
 
-    @Slot(int)
+    @Slot(int, result=str)
     def eliminarDetalleAsignacion(self, detalle_id):
-        self.asignacion_controller.eliminar_detalle(detalle_id)
+        return json.dumps(self.asignacion_controller.eliminar_detalle(detalle_id))
+
+    @Slot(int, int, str, result=str)
+    def registrarDevolucionMercancia(self, detalle_id, cantidad, motivo):
+        return json.dumps(
+            self.asignacion_controller.registrar_devolucion(detalle_id, cantidad, motivo)
+        )
 
     @Slot(int, result=str)
     def obtenerSobrantesPendientes(self, empleado_id):
