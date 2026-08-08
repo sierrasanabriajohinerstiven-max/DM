@@ -105,7 +105,7 @@ class CierreController:
                 acumulado = deudas_por_cliente.setdefault(
                     deuda.cliente_id, {"cliente": deuda.cliente.nombre, "valor": 0.0}
                 )
-                acumulado["valor"] += deuda.cantidad * deuda.precio_unitario
+                acumulado["valor"] += deuda.monto_pendiente
 
             cierre = session.query(Cierre).filter(Cierre.asignacion_id == asignacion.id).first()
 
@@ -182,7 +182,7 @@ class CierreController:
                 )
                 .all()
             )
-            deuda_valor_total = sum(d.cantidad * d.precio_unitario for d in deudas)
+            deuda_valor_total = sum(d.monto_pendiente for d in deudas)
             # Mismo criterio que en obtener_resumen y que en Cartera. Se calcula ANTES
             # de mutar nada, para poder rechazar el cierre sin dejar cambios a medias
             # si falta la explicacion de una perdida.

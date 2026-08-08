@@ -392,7 +392,8 @@
                             <thead>
                                 <tr>
                                     <th>Vendedor</th><th>Teléfono</th><th>Mercancía entregada</th><th>Abonado</th>
-                                    <th>Devuelto</th><th>Saldo</th><th>Fiado a clientes</th><th></th>
+                                    <th>Devuelto</th><th>Saldo</th><th>Fiado a clientes</th>
+                                    <th>Plata en su poder</th><th></th>
                                 </tr>
                             </thead>
                             <tbody id="tabla-cartera-vendedores-body"></tbody>
@@ -2008,6 +2009,59 @@
 </div>
 
 <!-- Factura de venta: las hojas las arma dashboard.js segun cuantos productos traiga -->
+<!-- ---------- Modal: plata cobrada por un vendedor ---------- -->
+<div class="overlay-modal" id="overlay-cuenta-dinero">
+    <div class="modal modal-ancho">
+        <h3 id="dinero-titulo">Plata cobrada</h3>
+        <div class="fila-stats-cartera">
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Cobró a los clientes</div>
+                <div class="stat-valor" id="dinero-cobrado">$0</div>
+                <div class="stat-sub" id="dinero-desglose"></div>
+            </div>
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Le entregó a la empresa</div>
+                <div class="stat-valor" id="dinero-entregado">$0</div>
+            </div>
+            <div class="tarjeta stat-cartera destacada">
+                <div class="stat-label">Plata en su poder</div>
+                <div class="stat-valor" id="dinero-en-poder">$0</div>
+            </div>
+        </div>
+        <div class="aviso-vencimiento" id="dinero-aviso" style="display:none;"></div>
+
+        <p class="ayuda-modal">
+            Esta cuenta va aparte del saldo de mercancía: el vendedor debe por lo que
+            recibió, no por lo que vendió. Sirve para saber cuánta plata de la empresa
+            lleva encima y todavía no ha entregado.
+        </p>
+
+        <h4 class="subtitulo-modal">Lo que cobró</h4>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead>
+                    <tr><th>Fecha</th><th>Origen</th><th>Detalle</th><th>Monto</th></tr>
+                </thead>
+                <tbody id="tabla-dinero-cobros-body"></tbody>
+            </table>
+        </div>
+
+        <h4 class="subtitulo-modal">Lo que entregó</h4>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead>
+                    <tr><th>Fecha</th><th>Monto</th><th>Observaciones</th></tr>
+                </thead>
+                <tbody id="tabla-dinero-entregas-body"></tbody>
+            </table>
+        </div>
+
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cerrar-cuenta-dinero">Cerrar</button>
+        </div>
+    </div>
+</div>
+
 <!-- ---------- Modal: estado de cuenta de un vendedor ---------- -->
 <div class="overlay-modal" id="overlay-estado-cuenta">
     <div class="modal modal-ancho">
