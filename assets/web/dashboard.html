@@ -185,17 +185,19 @@
                 <div class="grid-paneles">
                     <div class="tarjeta panel">
                         <div class="panel-header"><h2>Ventas de los últimos 7 días</h2></div>
-                        <div class="estado-vacio" id="vacio-ventas-7d">
+                        <div class="grafico-barras" id="grafico-ventas-7d"></div>
+                        <div class="estado-vacio" id="vacio-ventas-7d" style="display:none;">
                             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-                            <p>Aún no hay ventas registradas.</p>
+                            <p>No hubo ventas en los últimos 7 días.</p>
                         </div>
                     </div>
 
                     <div class="tarjeta panel">
-                        <div class="panel-header"><h2>Ventas por categoría (este mes)</h2></div>
-                        <div class="estado-vacio" id="vacio-ventas-categoria">
-                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.36 6.36"/></svg>
-                            <p>Sin datos disponibles todavía.</p>
+                        <div class="panel-header"><h2>Productos más vendidos (este mes)</h2></div>
+                        <ul class="lista-ranking" id="lista-mas-vendidos"></ul>
+                        <div class="estado-vacio" id="vacio-mas-vendidos" style="display:none;">
+                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/></svg>
+                            <p>Todavía no hay ventas este mes.</p>
                         </div>
                     </div>
 

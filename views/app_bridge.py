@@ -84,6 +84,14 @@ class AppBridge(QObject):
         return json.dumps(self.dashboard_controller.actividad_vendedores())
 
     @Slot(result=str)
+    def obtenerVentasUltimosDias(self):
+        return json.dumps(self.dashboard_controller.ventas_ultimos_dias())
+
+    @Slot(result=str)
+    def obtenerProductosMasVendidos(self):
+        return json.dumps(self.dashboard_controller.productos_mas_vendidos())
+
+    @Slot(result=str)
     def listarProductos(self):
         productos = self.producto_controller.listar()
         return json.dumps(
