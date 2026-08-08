@@ -23,6 +23,17 @@ def main():
     _forzar_icono_barra_tareas()
     init_db()
 
+    # Una copia por dia, apenas se abre el programa. Va aqui y no en un boton
+    # para que el respaldo no dependa de que alguien se acuerde de hacerlo.
+    # Si falla no se interrumpe el arranque: sin base no se puede trabajar,
+    # sin copia de hoy si.
+    try:
+        from controllers.backup_controller import BackupController
+
+        BackupController().crear_automatica_del_dia()
+    except Exception as e:  # noqa: BLE001
+        print(f"No se pudo crear la copia de seguridad automática: {e}")
+
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(ICONO_PATH)))
 

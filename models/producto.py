@@ -51,6 +51,9 @@ class Producto(Base):
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
     precio: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Umbral propio: un producto que rota cien unidades al mes no puede avisar
+    # con el mismo margen que uno que rota cinco.
+    stock_minimo: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
 
     recipiente: Mapped[Recipiente] = mapped_column(
         Enum(Recipiente), nullable=False, default=Recipiente.UNIDAD

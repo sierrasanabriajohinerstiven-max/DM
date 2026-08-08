@@ -9,7 +9,7 @@ from models.cliente import Cliente
 from models.empleado import Empleado
 from models.asignacion import Asignacion
 from models.asignacion_detalle import AsignacionDetalle
-from controllers.producto_controller import STOCK_MINIMO_ALERTA
+
 
 
 class DashboardController:
@@ -47,7 +47,7 @@ class DashboardController:
         with SessionLocal() as session:
             productos = (
                 session.query(Producto)
-                .filter(Producto.stock < STOCK_MINIMO_ALERTA)
+                .filter(Producto.stock < Producto.stock_minimo)
                 .order_by(Producto.stock)
                 .all()
             )

@@ -11,6 +11,8 @@ from models.entrega_dinero import EntregaDinero
 from models.producto import Producto
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
+from controllers.inventario_controller import registrar_movimiento
+from models.movimiento_inventario import TipoMovimiento
 from utils.festivos_colombia import ultimo_dia_habil_mes
 
 
@@ -230,7 +232,11 @@ class AsignacionController:
                     )
                     session.add(detalle)
 
-                producto.stock -= cantidad
+                registrar_movimiento(
+                    session, producto, TipoMovimiento.SALIDA_ASIGNACION, -cantidad,
+                    f"Entrega a {session.get(Empleado, empleado_id).nombre}",
+                    asignacion_id=asignacion.id,
+                )
                 self._sumar_mercancia(detalle, cantidad, producto.precio)
                 session.add(
                     AsignacionMovimiento(
@@ -319,7 +325,11 @@ class AsignacionController:
                 for d in pendientes:
                     producto = session.get(Producto, d.producto_id)
                     if producto is not None:
-                        producto.stock += d.cantidad_sobrante
+                        registrar_movimiento(
+                            session, producto, TipoMovimiento.DEVOLUCION,
+                            d.cantidad_sobrante,
+                            f"Sobrante devuelto por {nombre_empleado}",
+                        )
                     d.sobrante_resuelto = True
             else:
                 asignacion_nueva = self._obtener_o_crear_asignacion(session, empleado_id)
@@ -496,6 +506,10 @@ class AsignacionController:
                 return
             producto = session.get(Producto, detalle.producto_id)
             if producto is not None:
-                producto.stock += detalle.cantidad_nueva
+                registrar_movimiento(
+                    session, producto, TipoMovimiento.DEVOLUCION, detalle.cantidad_nueva,
+                    "Se quitó el producto de la asignación",
+                    asignacion_id=detalle.asignacion_id,
+                )
             session.delete(detalle)
             session.commit()
