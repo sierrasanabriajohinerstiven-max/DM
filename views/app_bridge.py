@@ -429,6 +429,33 @@ class AppBridge(QObject):
         filtros = json.loads(filtros_json) if filtros_json else {}
         return json.dumps(self.recibo_controller.listar(filtros))
 
+    @Slot(int, float, float, str, str, result=str)
+    def crearVentaDirecta(self, cliente_id, monto_efectivo, monto_electronico, items_json, fecha_iso):
+        return json.dumps(
+            self.venta_controller.crear_venta_directa(
+                cliente_id, monto_efectivo, monto_electronico,
+                json.loads(items_json), fecha_iso or None,
+            )
+        )
+
+    @Slot(result=str)
+    def productosConStock(self):
+        """Inventario disponible para una venta directa de la empresa."""
+        return json.dumps(
+            [
+                {
+                    "producto_id": p.id,
+                    "codigo": p.codigo,
+                    "nombre": p.nombre,
+                    "descripcion": p.descripcion,
+                    "precio": p.precio,
+                    "disponible": p.stock,
+                }
+                for p in self.producto_controller.listar()
+                if p.stock > 0
+            ]
+        )
+
     @Slot(int, result=str)
     def obtenerDatosEntrega(self, asignacion_id):
         return json.dumps(self.recibo_controller.datos_entrega(asignacion_id))

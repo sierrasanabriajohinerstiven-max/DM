@@ -3094,6 +3094,206 @@
         cargarRegistroVentas();
     });
 
+    // ---------- Venta directa de la empresa al cliente ----------
+    // Estado propio, separado del de la venta del vendedor: son dos flujos
+    // distintos y compartir el borrador los enredaría.
+    let directaBorrador = [];
+    let directaDisponibles = [];
+
+    function mostrarErrorDirecta(mensaje) {
+        const el = document.getElementById("error-venta-directa");
+        el.textContent = mensaje;
+        el.style.display = "block";
+    }
+
+    function ocultarErrorDirecta() {
+        document.getElementById("error-venta-directa").style.display = "none";
+    }
+
+    function cantidadEnDirecta(productoId) {
+        const item = directaBorrador.find((i) => i.producto_id === productoId);
+        return item ? item.cantidad : 0;
+    }
+
+    function pendientesDirecta(tbody) {
+        const valores = {};
+        tbody.querySelectorAll(".input-cantidad-directa").forEach((input) => {
+            const n = parseInt(input.value, 10);
+            if (n > 0) valores[parseInt(input.dataset.id, 10)] = n;
+        });
+        return valores;
+    }
+
+    function renderizarDisponiblesDirecta(cantidadesPendientes) {
+        const tbody = document.getElementById("tabla-directa-productos-body");
+        const pendientes = cantidadesPendientes || pendientesDirecta(tbody);
+        tbody.innerHTML = "";
+
+        directaDisponibles.forEach((p) => {
+            const restante = p.disponible - cantidadEnDirecta(p.producto_id);
+            const sinStock = restante <= 0;
+            const valor = pendientes[p.producto_id];
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${esc(p.nombre)}</td>
+                <td>${formatoMoneda(p.precio)}</td>
+                <td>${restante}</td>
+                <td><input type="number" min="1" max="${restante}" class="input-cantidad-directa" data-id="${p.producto_id}" placeholder="0" value="${valor && valor <= restante ? valor : ""}" ${sinStock ? "disabled" : ""} /></td>
+                <td><button class="boton-secundario btn-agregar-directa" data-id="${p.producto_id}" ${sinStock ? "disabled" : ""}>Agregar</button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-agregar-directa").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const id = parseInt(btn.dataset.id, 10);
+                const producto = directaDisponibles.find((p) => p.producto_id === id);
+                const input = tbody.querySelector(`.input-cantidad-directa[data-id="${id}"]`);
+                const cantidad = parseInt(input.value, 10) || 0;
+                const restante = producto.disponible - cantidadEnDirecta(id);
+                ocultarErrorDirecta();
+
+                if (cantidad <= 0) return mostrarErrorDirecta("Escribe una cantidad válida.");
+                if (cantidad > restante) {
+                    return mostrarErrorDirecta(`Solo hay ${restante} unidades de ${producto.nombre} en inventario.`);
+                }
+
+                const existente = directaBorrador.find((i) => i.producto_id === id);
+                if (existente) {
+                    existente.cantidad += cantidad;
+                } else {
+                    directaBorrador.push({
+                        producto_id: id, nombre: producto.nombre,
+                        precio: producto.precio, cantidad,
+                    });
+                }
+
+                const restantes = pendientesDirecta(tbody);
+                delete restantes[id];
+                renderizarDisponiblesDirecta(restantes);
+                renderizarBorradorDirecta();
+            });
+        });
+    }
+
+    function renderizarBorradorDirecta() {
+        const tbody = document.getElementById("tabla-directa-borrador-body");
+        const vacio = document.getElementById("vacio-directa-borrador");
+        tbody.innerHTML = "";
+        let total = 0;
+
+        directaBorrador.forEach((item) => {
+            const subtotal = item.cantidad * item.precio;
+            total += subtotal;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${esc(item.nombre)}</td>
+                <td>${item.cantidad}</td>
+                <td>${formatoMoneda(subtotal)}</td>
+                <td><button class="btn-icono-eliminar btn-quitar-directa" data-id="${item.producto_id}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        vacio.style.display = directaBorrador.length === 0 ? "block" : "none";
+        document.getElementById("directa-total-valor").textContent = formatoMoneda(total);
+
+        tbody.querySelectorAll(".btn-quitar-directa").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const id = parseInt(btn.dataset.id, 10);
+                directaBorrador = directaBorrador.filter((i) => i.producto_id !== id);
+                renderizarDisponiblesDirecta();
+                renderizarBorradorDirecta();
+            });
+        });
+
+        actualizarPendienteDirecta();
+    }
+
+    function actualizarPendienteDirecta() {
+        const total = directaBorrador.reduce((s, i) => s + i.cantidad * i.precio, 0);
+        const efectivo = parseFloat(document.getElementById("directa-monto-efectivo").value) || 0;
+        const electronico = parseFloat(document.getElementById("directa-monto-electronico").value) || 0;
+        const pendiente = Math.max(0, total - efectivo - electronico);
+        const el = document.getElementById("directa-monto-pendiente");
+        el.textContent = formatoMoneda(pendiente);
+        el.classList.toggle("texto-pendiente-resaltado", pendiente > 0);
+    }
+
+    ["directa-monto-efectivo", "directa-monto-electronico"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", actualizarPendienteDirecta);
+    });
+
+    document.getElementById("btn-venta-directa").addEventListener("click", () => {
+        directaBorrador = [];
+        ocultarErrorDirecta();
+        document.getElementById("directa-monto-efectivo").value = "";
+        document.getElementById("directa-monto-electronico").value = "";
+        document.getElementById("directa-fecha").value = "";
+
+        bridge.listarClientes((json) => {
+            const select = document.getElementById("directa-cliente");
+            select.innerHTML = JSON.parse(json)
+                .map((c) => `<option value="${c.id}">${esc(c.nombre)} — ${esc(c.identificacion)}</option>`)
+                .join("");
+        });
+
+        bridge.productosConStock((json) => {
+            directaDisponibles = JSON.parse(json);
+            renderizarDisponiblesDirecta();
+            renderizarBorradorDirecta();
+        });
+
+        document.getElementById("overlay-venta-directa").classList.add("abierto");
+    });
+
+    function cerrarVentaDirecta() {
+        document.getElementById("overlay-venta-directa").classList.remove("abierto");
+    }
+
+    document.getElementById("btn-cancelar-venta-directa").addEventListener("click", cerrarVentaDirecta);
+    document.getElementById("overlay-venta-directa").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-venta-directa") cerrarVentaDirecta();
+    });
+
+    document.getElementById("btn-guardar-venta-directa").addEventListener("click", () => {
+        ocultarErrorDirecta();
+        const clienteId = parseInt(document.getElementById("directa-cliente").value, 10);
+        if (!clienteId) return mostrarErrorDirecta("Selecciona un cliente.");
+
+        const tbody = document.getElementById("tabla-directa-productos-body");
+        if (Object.keys(pendientesDirecta(tbody)).length > 0) {
+            return mostrarErrorDirecta("Tienes un producto pendiente por agregar a la venta.");
+        }
+        if (directaBorrador.length === 0) {
+            return mostrarErrorDirecta("Agrega al menos un producto a la venta.");
+        }
+
+        const items = directaBorrador.map((i) => ({
+            producto_id: i.producto_id,
+            cantidad: i.cantidad,
+            precio_unitario: i.precio,
+        }));
+
+        bridge.crearVentaDirecta(
+            clienteId,
+            parseFloat(document.getElementById("directa-monto-efectivo").value) || 0,
+            parseFloat(document.getElementById("directa-monto-electronico").value) || 0,
+            JSON.stringify(items),
+            document.getElementById("directa-fecha").value,
+            (json) => {
+                const res = JSON.parse(json);
+                if (!res.ok) return mostrarErrorDirecta(res.error);
+                cerrarVentaDirecta();
+                cargarRegistroVentas();
+                cargarNotificaciones();
+                mostrarModalFactura(res.venta_id, res.consecutivo);
+            }
+        );
+    });
+
     // ---------- Deudas ----------
     let deudoresData = [];
 

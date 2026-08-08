@@ -107,7 +107,7 @@ class ReciboController:
                 **base,
                 "contraparte": venta.cliente.nombre,
                 "empleado_id": venta.empleado_id,
-                "vendedor": venta.empleado.nombre,
+                "vendedor": venta.empleado.nombre if venta.empleado else EMPRESA["nombre"],
                 "forma_pago": ETIQUETAS_PAGO[venta.tipo_pago],
                 "unidades": sum(d.cantidad for d in venta.detalles),
                 "total": round(total, 2),
