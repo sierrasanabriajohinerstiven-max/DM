@@ -43,3 +43,13 @@ class Deuda(Base):
     producto: Mapped["Producto"] = relationship()
     asignacion_detalle: Mapped["AsignacionDetalle"] = relationship(back_populates="deudas")
     venta: Mapped["Venta"] = relationship()
+
+    @property
+    def monto_pendiente(self) -> float:
+        """Lo que falta por cobrar de esta linea.
+
+        Vive aqui y no repartido en cada controlador porque olvidar el descuento
+        es silencioso: la deuda sigue apareciendo completa despues de que el
+        cliente ya abono, y en el cierre eso hace ver como respaldada una plata
+        que en realidad el vendedor ya tiene en el bolsillo."""
+        return round(self.cantidad * self.precio_unitario - self.monto_pagado, 2)

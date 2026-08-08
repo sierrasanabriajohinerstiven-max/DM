@@ -11,14 +11,17 @@ fiar es decision del vendedor y el riesgo corre por su cuenta.
 
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from database.db import SessionLocal
+from models.abono_cliente import AbonoCliente
 from models.asignacion import Asignacion, EstadoAsignacion
 from models.asignacion_detalle import AsignacionDetalle
 from models.deuda import Deuda, EstadoDeuda
 from models.empleado import Empleado
 from models.entrega_dinero import EntregaDinero
+from models.venta import Venta
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
 from utils.fechas import nombre_periodo as _nombre_periodo, etiquetas_de_ciclos
@@ -53,9 +56,130 @@ def cuentas_asignacion(asignacion: Asignacion) -> dict:
     }
 
 
+def cobros_por_empleado(session) -> dict[int, dict]:
+    """Plata que cada vendedor ha recibido de los clientes, por los dos caminos
+    en que la recibe: lo que le pagan en el momento de la venta y lo que le
+    abonan despues sobre un fiado.
+
+    No entra en el saldo de mercancia: el vendedor debe por lo que recibio, no
+    por lo que vendio. Sirve para saber cuanta plata de la empresa lleva encima
+    y todavia no ha ido a entregar."""
+    cobros: dict[int, dict] = {}
+
+    ventas = (
+        session.query(
+            Venta.empleado_id,
+            func.sum(Venta.monto_efectivo + Venta.monto_electronico),
+        )
+        .filter(Venta.empleado_id.isnot(None))
+        .group_by(Venta.empleado_id)
+        .all()
+    )
+    for empleado_id, total in ventas:
+        cobros.setdefault(empleado_id, {"ventas": 0.0, "abonos": 0.0})["ventas"] = float(total or 0)
+
+    abonos = (
+        session.query(AbonoCliente.empleado_id, func.sum(AbonoCliente.monto))
+        .filter(AbonoCliente.empleado_id.isnot(None))
+        .group_by(AbonoCliente.empleado_id)
+        .all()
+    )
+    for empleado_id, total in abonos:
+        cobros.setdefault(empleado_id, {"ventas": 0.0, "abonos": 0.0})["abonos"] = float(total or 0)
+
+    return cobros
+
+
 class CarteraController:
     def __init__(self):
         self.historial = HistorialController()
+
+    def cuenta_dinero(self, empleado_id: int) -> dict:
+        """Detalle de la plata que un vendedor cobró y de la que ya entregó.
+
+        Las dos listas van completas para poder revisarlas: el numero de arriba
+        no sirve de nada si no se puede ver de donde sale."""
+        with SessionLocal() as session:
+            empleado = session.get(Empleado, empleado_id)
+            if empleado is None:
+                return {"ok": False, "error": "No se encontró el vendedor."}
+
+            movimientos = []
+            cobrado_ventas = 0.0
+            for v in (
+                session.query(Venta)
+                .options(joinedload(Venta.cliente))
+                .filter(Venta.empleado_id == empleado_id)
+                .all()
+            ):
+                monto = (v.monto_efectivo or 0.0) + (v.monto_electronico or 0.0)
+                if monto <= 0:
+                    continue
+                cobrado_ventas += monto
+                movimientos.append(
+                    {
+                        "tipo": "venta",
+                        "fecha": v.fecha,
+                        "monto": monto,
+                        "detalle": f"Venta a {v.cliente.nombre}",
+                        "consecutivo": v.consecutivo,
+                    }
+                )
+
+            cobrado_abonos = 0.0
+            for a in (
+                session.query(AbonoCliente)
+                .options(joinedload(AbonoCliente.cliente))
+                .filter(AbonoCliente.empleado_id == empleado_id)
+                .all()
+            ):
+                cobrado_abonos += a.monto
+                movimientos.append(
+                    {
+                        "tipo": "abono",
+                        "fecha": a.fecha,
+                        "monto": a.monto,
+                        "detalle": f"Abono de {a.cliente.nombre}",
+                        "consecutivo": None,
+                    }
+                )
+
+            entregado = 0.0
+            entregas = []
+            for e in (
+                session.query(EntregaDinero)
+                .join(Asignacion)
+                .filter(Asignacion.empleado_id == empleado_id)
+                .all()
+            ):
+                entregado += e.monto
+                entregas.append(
+                    {
+                        "fecha": e.fecha.strftime("%d/%m/%Y %H:%M"),
+                        "monto": e.monto,
+                        "observaciones": e.observaciones or "",
+                    }
+                )
+
+            movimientos.sort(key=lambda m: m["fecha"], reverse=True)
+            entregas.sort(key=lambda e: e["fecha"], reverse=True)
+
+            cobrado = cobrado_ventas + cobrado_abonos
+            return {
+                "ok": True,
+                "vendedor": {"id": empleado.id, "nombre": empleado.nombre},
+                "cobrado_ventas": round(cobrado_ventas, 2),
+                "cobrado_abonos": round(cobrado_abonos, 2),
+                "cobrado": round(cobrado, 2),
+                "entregado": round(entregado, 2),
+                # Negativo significa que entregó más de lo que el sistema tiene
+                # registrado como cobrado: casi siempre son ventas sin registrar.
+                "en_poder": round(cobrado - entregado, 2),
+                "cobros": [
+                    {**m, "fecha": m["fecha"].strftime("%d/%m/%Y %H:%M")} for m in movimientos
+                ],
+                "entregas": entregas,
+            }
 
     def resumen_vendedores(self) -> list[dict]:
         """Todos los vendedores con su saldo corrido, arrastrando ciclos anteriores."""
@@ -89,9 +213,10 @@ class CarteraController:
                 session.query(Deuda).filter(Deuda.estado == EstadoDeuda.PENDIENTE).all()
             ):
                 fiado_por_empleado[deuda.empleado_id] = (
-                    fiado_por_empleado.get(deuda.empleado_id, 0.0)
-                    + deuda.cantidad * deuda.precio_unitario
+                    fiado_por_empleado.get(deuda.empleado_id, 0.0) + deuda.monto_pendiente
                 )
+
+            cobros = cobros_por_empleado(session)
 
             resultado = []
             for e in empleados:
@@ -99,6 +224,8 @@ class CarteraController:
                     e.id, {"recibido": 0.0, "abonado": 0.0, "devuelto": 0.0, "ciclos": 0}
                 )
                 saldo = acumulado["recibido"] - acumulado["abonado"] - acumulado["devuelto"]
+                cobro = cobros.get(e.id, {"ventas": 0.0, "abonos": 0.0})
+                cobrado = cobro["ventas"] + cobro["abonos"]
                 resultado.append(
                     {
                         "id": e.id,
@@ -111,6 +238,11 @@ class CarteraController:
                         "devuelto": round(acumulado["devuelto"], 2),
                         "saldo": round(saldo, 2),
                         "fiado_a_clientes": round(fiado_por_empleado.get(e.id, 0.0), 2),
+                        "cobrado": round(cobrado, 2),
+                        # Plata de la empresa que el vendedor todavia no ha entregado.
+                        # Va aparte del saldo: son dos cuentas distintas del mismo
+                        # vendedor y mezclarlas es lo que hace que ninguna cuadre.
+                        "en_poder": round(cobrado - acumulado["abonado"], 2),
                     }
                 )
 

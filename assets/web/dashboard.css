@@ -994,6 +994,7 @@ table.tabla-inventario tr:last-child td {
 .btn-icono-editar,
 .btn-icono-eliminar,
 .btn-icono-devolver,
+.btn-icono-dinero,
 .btn-icono-lista {
     background: transparent;
     border: none;
@@ -1007,6 +1008,7 @@ table.tabla-inventario tr:last-child td {
 .btn-icono-ver:hover,
 .btn-icono-editar:hover,
 .btn-icono-devolver:hover,
+.btn-icono-dinero:hover,
 .btn-icono-lista:hover {
     background: #dbeafe;
     color: var(--azul-medio);
@@ -1299,6 +1301,18 @@ table.tabla-inventario tr:last-child td {
 /* El libro de movimientos se lee de corrido: con 220px solo caben dos filas. */
 #overlay-movimientos .tabla-scroll-modal {
     max-height: min(60vh, 520px);
+}
+
+/* Dos listas en el mismo modal: cada una se queda con la mitad del alto util. */
+#overlay-cuenta-dinero .tabla-scroll-modal {
+    max-height: min(28vh, 260px);
+}
+
+.subtitulo-modal {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--texto-secundario);
+    margin: 16px 0 8px;
 }
 
 .modal-ancho {
