@@ -34,9 +34,12 @@ def cuentas_asignacion(asignacion: Asignacion) -> dict:
     devuelto = 0.0
 
     for d in asignacion.detalles:
-        recibido += (d.cantidad_nueva + d.cantidad_trasladada) * d.precio_unitario
-        # El sobrante solo abona cuando ya se resolvio: mientras siga pendiente,
-        # la mercancia continua en manos del vendedor y por tanto la debe.
+        recibido += d.cantidad_recibida * d.precio_unitario
+        # Lo que trajo de vuelta durante el ciclo ya salio del inventario del vendedor
+        # y volvio al de la empresa, asi que abona de inmediato.
+        devuelto += d.cantidad_devuelta * d.precio_unitario
+        # El sobrante, en cambio, solo abona cuando ya se resolvio: mientras siga
+        # pendiente, la mercancia continua en manos del vendedor y por tanto la debe.
         if d.sobrante_resuelto:
             devuelto += d.cantidad_sobrante * d.precio_unitario
 
@@ -155,16 +158,15 @@ class CarteraController:
                             {
                                 "nombre": d.producto.nombre,
                                 "codigo": d.producto.codigo,
-                                "cantidad": d.cantidad_nueva + d.cantidad_trasladada,
+                                "cantidad": d.cantidad_recibida,
                                 "precio_unitario": d.precio_unitario,
-                                "valor": round(
-                                    (d.cantidad_nueva + d.cantidad_trasladada) * d.precio_unitario, 2
-                                ),
+                                "valor": round(d.cantidad_recibida * d.precio_unitario, 2),
                                 "vendida": d.cantidad_vendida,
+                                "devuelta": d.cantidad_devuelta,
                                 "sobrante": d.cantidad_sobrante,
                             }
                             for d in a.detalles
-                            if (d.cantidad_nueva + d.cantidad_trasladada) > 0
+                            if d.cantidad_recibida > 0
                         ],
                         "abonos": [
                             {

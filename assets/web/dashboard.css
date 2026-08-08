@@ -993,6 +993,7 @@ table.tabla-inventario tr:last-child td {
 .btn-icono-ver,
 .btn-icono-editar,
 .btn-icono-eliminar,
+.btn-icono-devolver,
 .btn-icono-lista {
     background: transparent;
     border: none;
@@ -1005,6 +1006,7 @@ table.tabla-inventario tr:last-child td {
 
 .btn-icono-ver:hover,
 .btn-icono-editar:hover,
+.btn-icono-devolver:hover,
 .btn-icono-lista:hover {
     background: #dbeafe;
     color: var(--azul-medio);

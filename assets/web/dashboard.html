@@ -699,7 +699,10 @@
                     <div class="tarjeta panel">
                         <table class="tabla-inventario">
                             <thead>
-                                <tr><th>Producto</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr>
+                                <tr>
+                                    <th>Producto</th><th>A cargo</th><th>En mano</th><th>Devuelta</th>
+                                    <th>Precio unitario</th><th>Subtotal</th><th></th>
+                                </tr>
                             </thead>
                             <tbody id="tabla-detalle-mercancia-body"></tbody>
                         </table>
@@ -1724,6 +1727,34 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-venta-directa">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-venta-directa">Guardar venta</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: devolver mercancia al inventario ---------- -->
+<div class="overlay-modal" id="overlay-devolucion">
+    <div class="modal">
+        <h3>Devolver al inventario</h3>
+        <p class="ayuda-modal">
+            <strong id="devolucion-producto"></strong><br />
+            <span id="devolucion-vendedor"></span> tiene
+            <strong id="devolucion-en-mano">0</strong> en la mano.
+        </p>
+        <div class="campo-modal">
+            <label>Cantidad que devuelve</label>
+            <input type="number" id="devolucion-cantidad" min="1" step="1" placeholder="0" />
+        </div>
+        <div class="campo-modal">
+            <label>Motivo (opcional)</label>
+            <input type="text" id="devolucion-motivo" placeholder="Ej. no se vendió en la ruta" />
+        </div>
+        <p class="ayuda-modal">
+            Vuelve al inventario de inmediato y deja de contar en la deuda del vendedor.
+        </p>
+        <p class="texto-error" id="error-devolucion" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-devolucion">Cancelar</button>
+            <button class="boton-primario" id="btn-guardar-devolucion">Devolver</button>
         </div>
     </div>
 </div>
