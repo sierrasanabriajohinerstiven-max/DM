@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy.orm import joinedload
 
 from config import EMPRESA
 from database.db import SessionLocal
+from models.abono_cliente import AbonoCliente
 from models.deuda import Deuda, EstadoDeuda
 from models.cliente import Cliente
 from models.historial import TipoAccionHistorial
@@ -15,8 +16,7 @@ def _formato_moneda(valor: float) -> str:
 
 
 def _pendiente(d: Deuda) -> float:
-    """Lo que falta por pagar de una linea: el monto de esa venta menos lo ya abonado."""
-    return round(d.cantidad * d.precio_unitario - d.monto_pagado, 2)
+    return d.monto_pendiente
 
 
 class DeudaController:
@@ -144,12 +144,28 @@ class DeudaController:
                     d.estado = EstadoDeuda.PAGADA
                     d.fecha_pago = hoy
 
+            # Cobra quien hizo la venta; si no hubo vendedor, la venta fue directa
+            # de la empresa y la plata entro a caja sin pasar por nadie.
+            empleado_id = lineas[0].empleado_id
+            session.add(
+                AbonoCliente(
+                    cliente_id=cliente_id,
+                    empleado_id=empleado_id,
+                    venta_id=lineas[0].venta_id,
+                    fecha=datetime.now(),
+                    monto=monto,
+                    observaciones=(observaciones or "").strip() or None,
+                )
+            )
+
             nombre_cliente = session.get(Cliente, cliente_id).nombre
+            cobrador = lineas[0].empleado.nombre if lineas[0].empleado else EMPRESA["nombre"]
             session.commit()
 
         self.historial.registrar(
             TipoAccionHistorial.ABONO_CLIENTE,
-            f"{nombre_cliente} abonó {_formato_moneda(monto)} a una deuda pendiente",
-            nombre_cliente,
+            f"{nombre_cliente} abonó {_formato_moneda(monto)} a una deuda pendiente "
+            f"— recibió {cobrador}",
+            f"{nombre_cliente}, {cobrador}",
         )
         return {"ok": True}
