@@ -107,6 +107,10 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
                 <span class="texto-oculto">Copias de seguridad</span>
             </li>
+            <li class="nav-item" data-seccion="configuracion" title="Configuración">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.9 14.6a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.2a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H4a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5.2 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.2a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"/></svg>
+                <span class="texto-oculto">Configuración</span>
+            </li>
         </ul>
 
         <div class="sidebar-pie">
@@ -1225,6 +1229,40 @@
                     <div class="estado-vacio" id="vacio-backups" style="display:none; padding:40px;">
                         <p>Todavía no hay copias de seguridad.</p>
                     </div>
+                </div>
+            </section>
+
+            <!-- ---------- Seccion Configuracion ---------- -->
+            <!-- Los ajustes viven en la base, no en config.py: asi entran en las
+                 copias de seguridad y no se pierden al actualizar la aplicación. -->
+            <section class="seccion" id="seccion-configuracion">
+                <div class="encabezado-seccion">
+                    <h2>Configuración</h2>
+                </div>
+
+                <div class="tarjeta panel panel-configuracion">
+                    <div class="panel-header"><h2>Plazo de los fiados</h2></div>
+                    <p class="ayuda-modal">
+                        Días que tiene un cliente para pagar lo que se le fía. De aquí sale
+                        la fecha de vencimiento y el semáforo de colores del listado de
+                        clientes deudores.
+                    </p>
+
+                    <div class="campo-modal campo-plazo">
+                        <label>Días de plazo</label>
+                        <input type="number" id="config-dias-plazo" min="1" max="365" step="1" />
+                    </div>
+
+                    <div class="aviso-vencimiento" id="config-aviso-plazo">
+                        El vencimiento no se guarda con cada deuda: se calcula. Cambiar este
+                        número mueve la fecha de vencimiento de <strong>todas</strong> las
+                        deudas pendientes, también las de meses anteriores.
+                    </div>
+
+                    <p class="texto-error" id="error-config-plazo" style="display:none;"></p>
+                    <p class="mensaje-ok" id="ok-config-plazo" style="display:none;"></p>
+
+                    <button class="boton-primario" id="btn-guardar-plazo">Guardar plazo</button>
                 </div>
             </section>
 

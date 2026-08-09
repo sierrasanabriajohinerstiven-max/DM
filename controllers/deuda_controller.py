@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import joinedload
 
-from config import DIAS_PLAZO_FIADO, EMPRESA, LEGAL_LISTADO_DEUDORES
+from config import EMPRESA, LEGAL_LISTADO_DEUDORES
 from database.db import SessionLocal
 from models.abono_cliente import AbonoCliente
 from models.consecutivo import siguiente_numero_listado
@@ -10,6 +10,7 @@ from models.deuda import Deuda, EstadoDeuda
 from models.cliente import Cliente
 from models.empleado import Empleado
 from models.historial import TipoAccionHistorial
+from controllers.configuracion_controller import dias_plazo_fiado
 from controllers.historial_controller import HistorialController
 
 
@@ -151,9 +152,13 @@ class DeudaController:
                 grupo["monto"] += pendiente
 
             hoy = date.today()
+            # El vencimiento no se guarda, se calcula: cambiar el plazo mueve el de
+            # todas las deudas, tambien las viejas. Es a proposito, porque el plazo
+            # es una politica del negocio y no una condicion pactada venta por venta.
+            plazo = dias_plazo_fiado(session)
             filas = []
             for i, g in enumerate(sorted(grupos.values(), key=lambda g: g["fecha"]), start=1):
-                vence = g["fecha"] + timedelta(days=DIAS_PLAZO_FIADO)
+                vence = g["fecha"] + timedelta(days=plazo)
                 dias = (vence - hoy).days
                 filas.append(
                     {

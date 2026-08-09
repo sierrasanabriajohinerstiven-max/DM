@@ -1,0 +1,49 @@
+"""Ajustes del negocio que se cambian desde la aplicacion.
+
+config.py deja de ser la fuente de estos valores y pasa a ser solo el punto de
+partida: lo que se usa mientras nadie los haya tocado.
+"""
+
+from config import DIAS_PLAZO_FIADO
+from database.db import SessionLocal
+from models.configuracion import CLAVE_DIAS_PLAZO_FIADO, guardar, obtener_entero
+
+# Un plazo de cero seria una deuda vencida desde el momento de fiarla, y mas de un
+# año no es un fiado de ruta sino otra cosa.
+PLAZO_MINIMO = 1
+PLAZO_MAXIMO = 365
+
+
+def dias_plazo_fiado(session) -> int:
+    """Dias que tiene un cliente para pagar. Recibe la sesion abierta para que
+    quien lo consulta lo lea dentro de su misma transaccion."""
+    return obtener_entero(session, CLAVE_DIAS_PLAZO_FIADO, DIAS_PLAZO_FIADO)
+
+
+class ConfiguracionController:
+    def obtener(self) -> dict:
+        with SessionLocal() as session:
+            return {
+                "dias_plazo_fiado": dias_plazo_fiado(session),
+                "plazo_minimo": PLAZO_MINIMO,
+                "plazo_maximo": PLAZO_MAXIMO,
+                "plazo_por_defecto": DIAS_PLAZO_FIADO,
+            }
+
+    def guardar_dias_plazo_fiado(self, dias) -> dict:
+        try:
+            dias = int(dias)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "El plazo tiene que ser un número de días."}
+
+        if not PLAZO_MINIMO <= dias <= PLAZO_MAXIMO:
+            return {
+                "ok": False,
+                "error": f"El plazo debe estar entre {PLAZO_MINIMO} y {PLAZO_MAXIMO} días.",
+            }
+
+        with SessionLocal() as session:
+            guardar(session, CLAVE_DIAS_PLAZO_FIADO, dias)
+            session.commit()
+
+        return {"ok": True, "dias_plazo_fiado": dias}

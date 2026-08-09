@@ -2122,6 +2122,29 @@ table.tabla-inventario tr:last-child td {
     margin: 0 0 10px;
 }
 
+/* ---------- Configuración ---------- */
+
+.panel-configuracion {
+    padding: 18px 20px;
+    max-width: 620px;
+}
+
+/* El plazo son dos o tres dígitos: un campo a todo lo ancho invita a escribir
+   cualquier cosa y hace ver el número perdido en el panel. */
+.campo-plazo {
+    max-width: 180px;
+    margin-bottom: 14px;
+}
+
+/* El resto de avisos son una línea suelta y van en flex. Este es un párrafo con
+   una palabra en negrita adentro, y flex lo partía en tres columnas separadas. */
+#config-aviso-plazo {
+    display: block;
+    line-height: 1.5;
+    font-weight: 500;
+    margin-bottom: 14px;
+}
+
 .boton-primario.boton-peligro {
     background: var(--rojo);
 }
