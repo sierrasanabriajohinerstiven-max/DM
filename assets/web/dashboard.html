@@ -364,7 +364,27 @@
                 <div class="pestanas" id="pestanas-cartera">
                     <button class="pestana activa" data-pestana="vendedores">Vendedores</button>
                     <button class="pestana" data-pestana="clientes">Clientes</button>
+                    <button class="pestana" data-pestana="mercancias">Mercancías</button>
                     <button class="pestana" data-pestana="ventas">Registro de recibos</button>
+                </div>
+
+                <!-- ----- Pestaña: cómo le fue a cada remesa ----- -->
+                <div class="panel-pestana" id="pestana-cartera-mercancias">
+                    <div class="tabla-inventario-contenedor">
+                        <table class="tabla-inventario">
+                            <thead>
+                                <tr>
+                                    <th>Recibo</th><th>Vendedor</th><th>Remesa</th><th>Salió</th>
+                                    <th>Unidades</th><th>Valor</th><th>Abonado</th><th>Saldo</th>
+                                    <th>Estado</th><th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-mercancias-body"></tbody>
+                        </table>
+                        <div class="estado-vacio" id="vacio-mercancias" style="display:none; padding:40px;">
+                            <p>Todavía no se ha entregado mercancía a ningún vendedor.</p>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- ----- Pestaña: deuda de los vendedores ----- -->
@@ -2011,6 +2031,89 @@
 </div>
 
 <!-- Factura de venta: las hojas las arma dashboard.js segun cuantos productos traiga -->
+<!-- ---------- Modal: cómo le fue a una remesa ---------- -->
+<div class="overlay-modal" id="overlay-detalle-mercancia">
+    <div class="modal modal-ancho">
+        <h3 id="merc-titulo">Mercancía</h3>
+        <p class="ayuda-modal" id="merc-subtitulo"></p>
+
+        <h4 class="subtitulo-modal">Qué pasó con la mercancía</h4>
+        <div class="fila-stats-cartera">
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Salió</div>
+                <div class="stat-valor" id="merc-salio">$0</div>
+                <div class="stat-sub" id="merc-salio-sub"></div>
+            </div>
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Vendida</div>
+                <div class="stat-valor" id="merc-vendida">$0</div>
+                <div class="stat-sub" id="merc-vendida-sub"></div>
+            </div>
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Volvió al inventario</div>
+                <div class="stat-valor" id="merc-devuelta">$0</div>
+                <div class="stat-sub" id="merc-devuelta-sub"></div>
+            </div>
+            <div class="tarjeta stat-cartera destacada">
+                <div class="stat-label">Sigue en su mano</div>
+                <div class="stat-valor" id="merc-en-mano">$0</div>
+                <div class="stat-sub" id="merc-en-mano-sub"></div>
+            </div>
+        </div>
+
+        <h4 class="subtitulo-modal">La cuenta del vendedor por esta remesa</h4>
+        <div class="fila-stats-cartera">
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Se le cargó</div>
+                <div class="stat-valor" id="merc-recibido">$0</div>
+            </div>
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Abonó</div>
+                <div class="stat-valor" id="merc-abonado">$0</div>
+            </div>
+            <div class="tarjeta stat-cartera">
+                <div class="stat-label">Devolvió</div>
+                <div class="stat-valor" id="merc-devuelto-valor">$0</div>
+            </div>
+            <div class="tarjeta stat-cartera destacada">
+                <div class="stat-label">Saldo</div>
+                <div class="stat-valor" id="merc-saldo">$0</div>
+            </div>
+        </div>
+
+        <h4 class="subtitulo-modal">Producto por producto</h4>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead>
+                    <tr>
+                        <th>Producto</th><th>Salió</th><th>Vendió</th><th>Devolvió</th>
+                        <th>Sobró</th><th>En mano</th><th>Valor</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-merc-productos-body"></tbody>
+            </table>
+        </div>
+
+        <h4 class="subtitulo-modal">Ventas de esta mercancía</h4>
+        <p class="ayuda-modal" id="merc-plata"></p>
+        <div class="tabla-scroll tabla-scroll-modal">
+            <table class="tabla-inventario">
+                <thead>
+                    <tr>
+                        <th>N.º</th><th>Fecha</th><th>Cliente</th><th>Unid.</th>
+                        <th>Total</th><th>Cobró</th><th>Fió</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-merc-ventas-body"></tbody>
+            </table>
+        </div>
+
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cerrar-detalle-mercancia">Cerrar</button>
+        </div>
+    </div>
+</div>
+
 <!-- ---------- Modal: plata cobrada por un vendedor ---------- -->
 <div class="overlay-modal" id="overlay-cuenta-dinero">
     <div class="modal modal-ancho">

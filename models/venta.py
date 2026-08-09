@@ -27,6 +27,12 @@ class Venta(Base):
     consecutivo: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, default=0)
     # Vacio cuando la venta la hizo la empresa directamente.
     empleado_id: Mapped[int | None] = mapped_column(ForeignKey("empleados.id"), nullable=True)
+    # De que mercancia salio el producto. Tambien vacio en la venta directa, que
+    # sale del inventario general. Se guarda porque deducirlo despues por mes se
+    # rompe justo cuando un vendedor recibe dos mercancias en el mismo mes.
+    asignacion_id: Mapped[int | None] = mapped_column(
+        ForeignKey("asignaciones.id"), nullable=True
+    )
     cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id"), nullable=False)
     fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     tipo_pago: Mapped[TipoPago] = mapped_column(Enum(TipoPago), nullable=False)
