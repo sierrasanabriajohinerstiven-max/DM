@@ -45,7 +45,7 @@ class MainWindow(QMainWindow):
         from views.login_window import LoginWindow
 
         self.login_window = LoginWindow()
-        self.login_window.show()
+        self.login_window.showMaximized()
         self.close()
 
     def changeEvent(self, event):
