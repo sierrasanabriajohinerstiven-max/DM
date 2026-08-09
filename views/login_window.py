@@ -78,7 +78,7 @@ class LoginWindow(QWidget):
 
     def _abrir_main_window(self, usuario):
         self.main_window = MainWindow(usuario)
-        self.main_window.show()
+        self.main_window.showMaximized()
         self.close()
 
     def changeEvent(self, event):
