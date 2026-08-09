@@ -348,6 +348,15 @@ body {
     overflow-y: auto;
     overflow-x: hidden;
     transition: width 0.18s ease;
+
+    /* El menu sigue haciendo scroll con la rueda o el trackpad; solo se
+       esconde la barra, que aqui no aporta nada y sobra visualmente. */
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* versiones viejas de Edge */
+}
+
+.sidebar::-webkit-scrollbar {
+    display: none; /* Chrome, Edge moderno, el motor de QtWebEngine */
 }
 
 .sidebar.colapsado {
