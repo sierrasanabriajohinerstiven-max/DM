@@ -1437,6 +1437,17 @@ table.tabla-inventario tr:last-child td {
     max-height: min(28vh, 260px);
 }
 
+/* La historia de una remesa es larga: el modal entero scrollea y las dos tablas
+   de adentro se quedan cortas para que ninguna se coma la pantalla. */
+#overlay-detalle-mercancia .modal {
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+#overlay-detalle-mercancia .tabla-scroll-modal {
+    max-height: min(30vh, 280px);
+}
+
 .subtitulo-modal {
     font-size: 13px;
     font-weight: 600;

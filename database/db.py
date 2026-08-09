@@ -131,6 +131,27 @@ def _migrar_columnas_nuevas():
             conn.commit()
 
         columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
+        # De que mercancia salio cada venta. Las que ya existen se rellenan por
+        # vendedor y periodo, que es la unica pista que quedo: alcanza porque hasta
+        # ahora una venta solo podia cargarse contra un ciclo de su propio mes.
+        # Si un vendedor tuviera dos ciclos en el mismo mes se toma el mas antiguo,
+        # que es donde estaba la mercancia cuando esas ventas se registraron.
+        if "asignacion_id" not in columnas_ventas:
+            conn.exec_driver_sql(
+                "ALTER TABLE ventas ADD COLUMN asignacion_id INTEGER REFERENCES asignaciones(id)"
+            )
+            conn.exec_driver_sql(
+                """
+                UPDATE ventas SET asignacion_id = (
+                    SELECT MIN(a.id) FROM asignaciones a
+                    WHERE a.empleado_id = ventas.empleado_id
+                      AND a.periodo = date(ventas.fecha, 'start of month')
+                )
+                WHERE empleado_id IS NOT NULL
+                """
+            )
+            conn.commit()
+
         if "monto_efectivo" not in columnas_ventas:
             conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN monto_efectivo FLOAT NOT NULL DEFAULT 0")
             conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN monto_electronico FLOAT NOT NULL DEFAULT 0")

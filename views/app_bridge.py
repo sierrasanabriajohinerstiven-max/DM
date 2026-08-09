@@ -14,6 +14,7 @@ from controllers.asignacion_controller import AsignacionController, obtener_fech
 from controllers.venta_controller import VentaController
 from controllers.deuda_controller import DeudaController
 from controllers.cartera_controller import CarteraController
+from controllers.mercancia_controller import MercanciaController
 from controllers.recibo_controller import ReciboController
 from controllers.historial_controller import HistorialController
 from controllers.cierre_controller import CierreController
@@ -40,6 +41,7 @@ class AppBridge(QObject):
         self.venta_controller = VentaController()
         self.deuda_controller = DeudaController()
         self.cartera_controller = CarteraController()
+        self.mercancia_controller = MercanciaController()
         self.recibo_controller = ReciboController()
         self.historial_controller = HistorialController()
         self.cierre_controller = CierreController()
@@ -281,6 +283,14 @@ class AppBridge(QObject):
     @Slot(int, result=str)
     def obtenerCuentaDinero(self, empleado_id):
         return json.dumps(self.cartera_controller.cuenta_dinero(empleado_id))
+
+    @Slot(result=str)
+    def listarMercancias(self):
+        return json.dumps(self.mercancia_controller.listar())
+
+    @Slot(int, result=str)
+    def obtenerDetalleMercancia(self, asignacion_id):
+        return json.dumps(self.mercancia_controller.detalle(asignacion_id))
 
     @Slot(int, int, str, result=str)
     def registrarDevolucionMercancia(self, detalle_id, cantidad, motivo):
