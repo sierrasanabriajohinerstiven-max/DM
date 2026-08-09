@@ -1997,8 +1997,10 @@ table.tabla-inventario tr:last-child td {
         display: block !important;
     }
 
-    /* La hoja de la factura ya trae su propio padding interno. */
-    #area-imprimible-factura {
+    /* La factura y el listado ya traen su propio padding interno, y miden la hoja
+       carta exacta: el padding de arriba los empujaba a una segunda página en blanco. */
+    #area-imprimible-factura,
+    #area-imprimible-deudores {
         padding: 0;
     }
 
@@ -2576,6 +2578,82 @@ table.factura-productos td.valor-total .simbolo {
 .factura-firma .espacio { height: 0.72cm; }
 .factura-firma .linea { width: 74%; margin: 0 auto; border-bottom: 1.2px solid #1226a8; }
 .factura-firma .rotulo { margin-top: 0.12cm; font-size: 8pt; font-weight: 800; }
+
+/* ---------- Listado de clientes deudores ----------
+   Comparte la hoja, el membrete y la tabla de la factura. Lo propio es que varias
+   columnas van en blanco: el vendedor las llena a mano mientras cobra.          */
+
+.listado-hoja {
+    --factura-alto-fila: 0.62cm;
+}
+
+/* Tres renglones de rótulo, contra los dos de la factura. */
+.listado-caja-numero .rotulo { min-height: 0.9cm; }
+
+.factura-fila .factura-campo.ancho { flex: 1 1 100%; }
+
+.listado-peso {
+    font-size: 10pt;
+    font-weight: 800;
+    color: #1226a8;
+}
+
+.listado-tabla td { font-weight: 600; }
+.listado-tabla td.izq { text-align: left; }
+.listado-tabla td.der { text-align: right; }
+
+/* El semáforo del formato impreso: cuánto falta para que se venza el fiado. */
+.listado-dias {
+    font-weight: 800;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.listado-dias.vencida,
+.listado-dias.rojo { color: #e0121b; }
+.listado-dias.naranja { color: #e07800; }
+.listado-dias.verde { color: #1a9c3c; }
+
+.listado-tabla td.listado-recibido { padding: 0 0.2cm; }
+
+/* Línea sobre la que se anota lo que el cliente entregó. */
+.listado-tabla td.listado-recibido span {
+    display: block;
+    border-bottom: 1px solid #1226a8;
+    height: 0.02cm;
+    margin-top: 0.34cm;
+}
+
+.listado-tabla tr.listado-fila-vacia td { height: var(--factura-alto-fila); }
+
+.listado-tabla tr.listado-totales td {
+    font-weight: 800;
+    color: #1226a8;
+    font-size: 8.5pt;
+    height: 0.62cm;
+}
+
+.listado-recepcion {
+    border: 1.4px solid #1226a8;
+    border-radius: 2px;
+    padding: 0.28cm 0.3cm 0.1cm;
+    margin-top: 0.36cm;
+}
+
+.listado-recepcion .factura-fila { margin-bottom: 0.3cm; }
+.listado-recepcion .factura-fila .factura-campo.corto { flex: 0 0 1.5cm; }
+
+/* Los rótulos de este bloque son largos ("TOTAL RECIBIDO DEL LISTADO:"): sin esto
+   flex los parte en tres renglones y descuadra la caja. */
+.listado-hoja .factura-fila label { white-space: nowrap; }
+
+.listado-firma { margin-top: 0.5cm; text-align: center; }
+.listado-firma .rotulo { font-size: 8pt; font-weight: 800; }
+.listado-firma .linea {
+    width: 42%;
+    margin: 0.5cm auto 0.12cm;
+    border-bottom: 1.2px solid #1226a8;
+}
 
 /* ----- Texto legal ----- */
 
