@@ -42,7 +42,7 @@ def main():
     QWebEngineProfile.defaultProfile().setHttpCacheType(QWebEngineProfile.HttpCacheType.NoCache)
 
     ventana = LoginWindow()
-    ventana.show()
+    ventana.showMaximized()
     sys.exit(app.exec())
 
 
