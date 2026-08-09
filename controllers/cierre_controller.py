@@ -8,7 +8,8 @@ from models.asignacion_detalle import AsignacionDetalle
 from models.cierre import Cierre
 from models.deuda import Deuda, EstadoDeuda
 from models.empleado import Empleado
-from models.venta import Venta, TipoPago
+from models.abono_cliente import AbonoCliente
+from models.venta import Venta
 from models.historial import TipoAccionHistorial
 from controllers.venta_controller import VentaController, _rango_periodo, _periodo_actual
 from controllers.historial_controller import HistorialController
@@ -44,6 +45,107 @@ def _valor_en_poder(asignacion: Asignacion) -> float:
         sobrante_pendiente = 0 if d.sobrante_resuelto else d.cantidad_sobrante
         total += (sin_registrar + sobrante_pendiente) * d.precio_unitario
     return round(total, 2)
+
+
+def _fiado_pendiente(session, empleado_id: int) -> tuple[float, list[dict]]:
+    """Lo que los clientes de este vendedor le deben del periodo, por cliente."""
+    inicio, fin = _rango_periodo()
+    deudas = (
+        session.query(Deuda)
+        .options(joinedload(Deuda.cliente))
+        .filter(
+            Deuda.empleado_id == empleado_id,
+            Deuda.estado == EstadoDeuda.PENDIENTE,
+            Deuda.fecha >= inicio,
+            Deuda.fecha < fin,
+        )
+        .all()
+    )
+    por_cliente: dict[int, dict] = {}
+    for deuda in deudas:
+        acumulado = por_cliente.setdefault(
+            deuda.cliente_id, {"cliente": deuda.cliente.nombre, "valor": 0.0}
+        )
+        acumulado["valor"] += deuda.monto_pendiente
+
+    clientes = sorted(por_cliente.values(), key=lambda c: c["valor"], reverse=True)
+    return round(sum(c["valor"] for c in clientes), 2), clientes
+
+
+def cuentas_cierre(session, asignacion: Asignacion) -> dict:
+    """La cuenta completa del cierre, en la forma en que se le explica al usuario.
+
+    Una sola pregunta: de cuanto tiene que responder el vendedor, y con que lo
+    respalda. La respuesta son tres cosas — plata que entrego, mercancia que
+    todavia tiene, y fiados que sus clientes no han pagado.
+
+    La usan la pantalla y el guardado del cierre, para que no puedan volver a
+    contar historias distintas del mismo vendedor.
+    """
+    cuentas = cuentas_asignacion(asignacion)
+    # De esto responde: lo que se le cargo menos lo que ya devolvio en ruta.
+    # Es el saldo mas lo que ya abono, o sea la cuenta antes de pagar nada.
+    responde_por = round(cuentas["recibido"] - cuentas["devuelto"], 2)
+
+    entregado = cuentas["abonado"]
+    mercancia = _valor_en_poder(asignacion)
+    fiado, clientes = _fiado_pendiente(session, asignacion.empleado_id)
+    respaldo = round(entregado + mercancia + fiado, 2)
+
+    # Positiva: falta plata por aparecer. Negativa: entrego mas de lo que su
+    # mercancia justifica, que en la practica son ventas que no se registraron.
+    diferencia = round(responde_por - respaldo, 2)
+    if diferencia > 1:
+        estado = "falta"
+    elif diferencia < -1:
+        estado = "sobra"
+    else:
+        estado = "cuadra"
+
+    return {
+        "responde_por": responde_por,
+        "entregado": entregado,
+        "mercancia_en_poder": mercancia,
+        "fiado_pendiente": fiado,
+        "clientes_con_deuda": clientes,
+        "respaldo": respaldo,
+        "diferencia": diferencia,
+        "estado": estado,
+        "saldo_vendedor": cuentas["saldo"],
+    }
+
+
+def _movimiento_plata(session, asignacion: Asignacion) -> dict:
+    """Plata que entro por esta mercancia, contra la que el vendedor entrego.
+
+    Va atada a la asignacion y no al vendedor: si tiene varios ciclos, mezclarlos
+    haria que el cierre de uno cargara con la plata de otro."""
+    ventas = (
+        session.query(Venta).filter(Venta.asignacion_id == asignacion.id).all()
+    )
+    cobrado_ventas = sum(
+        (v.monto_efectivo or 0.0) + (v.monto_electronico or 0.0) for v in ventas
+    )
+
+    cobrado_abonos = 0.0
+    if ventas:
+        cobrado_abonos = sum(
+            a.monto
+            for a in session.query(AbonoCliente)
+            .filter(AbonoCliente.venta_id.in_([v.id for v in ventas]))
+            .all()
+        )
+
+    entregado = sum(e.monto for e in asignacion.entregas)
+    cobrado = round(cobrado_ventas + cobrado_abonos, 2)
+    return {
+        "cobrado_ventas": round(cobrado_ventas, 2),
+        "cobrado_abonos": round(cobrado_abonos, 2),
+        "cobrado": cobrado,
+        "entregado": round(entregado, 2),
+        # Negativo: entrego plata que no sale de las ventas registradas.
+        "en_poder": round(cobrado - entregado, 2),
+    }
 
 
 class CierreController:
@@ -88,39 +190,14 @@ class CierreController:
                 devuelta_valor += remanente * precio
                 devuelta_unidades += remanente
 
-            inicio, fin = _rango_periodo()
-            deudas = (
-                session.query(Deuda)
-                .options(joinedload(Deuda.cliente))
-                .filter(
-                    Deuda.empleado_id == empleado_id,
-                    Deuda.estado == EstadoDeuda.PENDIENTE,
-                    Deuda.fecha >= inicio,
-                    Deuda.fecha < fin,
-                )
-                .all()
-            )
-            deudas_por_cliente: dict[int, dict] = {}
-            for deuda in deudas:
-                acumulado = deudas_por_cliente.setdefault(
-                    deuda.cliente_id, {"cliente": deuda.cliente.nombre, "valor": 0.0}
-                )
-                acumulado["valor"] += deuda.monto_pendiente
-
+            cuenta = cuentas_cierre(session, asignacion)
             cierre = session.query(Cierre).filter(Cierre.asignacion_id == asignacion.id).first()
-
-            deudas_valor_total = sum(v["valor"] for v in deudas_por_cliente.values())
-            total_entregado = sum(e.monto for e in asignacion.entregas)
-
-            # El saldo sale de la misma funcion que usa Cartera, para que las dos
-            # pantallas no puedan volver a dar cifras distintas del mismo vendedor.
-            saldo_vendedor = cuentas_asignacion(asignacion)["saldo"]
-            mercancia_en_poder = _valor_en_poder(asignacion)
-            diferencia = round(saldo_vendedor - deudas_valor_total - mercancia_en_poder, 2)
 
             return {
                 "existe_asignacion": True,
                 "estado_asignacion": asignacion.estado.value,
+                "cuenta": cuenta,
+                "plata": _movimiento_plata(session, asignacion),
                 "mercancia": {
                     "entregada_valor": entregada_valor,
                     "entregada_unidades": entregada_unidades,
@@ -131,19 +208,9 @@ class CierreController:
                 },
                 "ventas": self.venta_controller.resumen_por_empleado(empleado_id),
                 "deudas": {
-                    "numero_clientes": len(deudas_por_cliente),
-                    "valor_total": deudas_valor_total,
-                    "clientes": list(deudas_por_cliente.values()),
-                },
-                "validacion": {
-                    "total_entregado": total_entregado,
-                    "saldo_vendedor": saldo_vendedor,
-                    "fiado_pendiente": deudas_valor_total,
-                    "mercancia_en_poder": mercancia_en_poder,
-                    # Plata que ya deberia estar entregada: lo que debe, quitando lo que
-                    # le deben sus clientes y lo que aun esta representado en mercancia.
-                    "diferencia": diferencia,
-                    "hay_perdida": diferencia > 1,
+                    "numero_clientes": len(cuenta["clientes_con_deuda"]),
+                    "valor_total": cuenta["fiado_pendiente"],
+                    "clientes": cuenta["clientes_con_deuda"],
                 },
                 "cierre": (
                     {
@@ -169,27 +236,12 @@ class CierreController:
 
             observaciones = (datos.get("observaciones") or "").strip() or None
 
-            total_entregado = sum(e.monto for e in asignacion.entregas)
-
-            inicio, fin = _rango_periodo()
-            deudas = (
-                session.query(Deuda)
-                .filter(
-                    Deuda.empleado_id == empleado_id,
-                    Deuda.estado == EstadoDeuda.PENDIENTE,
-                    Deuda.fecha >= inicio,
-                    Deuda.fecha < fin,
-                )
-                .all()
-            )
-            deuda_valor_total = sum(d.monto_pendiente for d in deudas)
-            # Mismo criterio que en obtener_resumen y que en Cartera. Se calcula ANTES
-            # de mutar nada, para poder rechazar el cierre sin dejar cambios a medias
-            # si falta la explicacion de una perdida.
-            saldo_vendedor = cuentas_asignacion(asignacion)["saldo"]
-            diferencia = round(
-                saldo_vendedor - deuda_valor_total - _valor_en_poder(asignacion), 2
-            )
+            # La misma funcion que alimenta la pantalla. Se calcula ANTES de mutar
+            # nada, para poder rechazar el cierre sin dejar cambios a medias si
+            # falta la explicacion de un faltante.
+            cuenta = cuentas_cierre(session, asignacion)
+            total_entregado = cuenta["entregado"]
+            diferencia = cuenta["diferencia"]
 
             if diferencia > 1 and not observaciones:
                 return {
