@@ -40,6 +40,20 @@ EMPRESA = {
     ],
 }
 
+# Dias que tiene un cliente para pagar un fiado. El plazo es el mismo para todos,
+# asi que vive aqui y no en cada deuda: se cambia en un solo sitio.
+DIAS_PLAZO_FIADO = 15
+
+# Texto legal del listado de clientes deudores. Dice otra cosa que el de la factura:
+# no acredita una compra, acredita el estado de una cuenta.
+LEGAL_LISTADO_DEUDORES = [
+    "Este listado es un resumen de cartera pendiente de nuestros clientes a la fecha de emisión.",
+    "Agradecemos su pronta cancelación para seguir brindando un mejor servicio.",
+    "Conserve este documento, es la prueba del estado de su cuenta.",
+    "Responsable de IVA - Actividad económica principal: Fabricación y comercialización "
+    "de jabones y detergentes.",
+]
+
 # Filas de producto que trae cada hoja de la factura.
 FACTURA_FILAS_POR_HOJA = 20
 # Hasta este numero de productos se comprimen las filas para no partir la factura en dos hojas.

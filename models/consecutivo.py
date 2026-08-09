@@ -19,6 +19,7 @@ class Consecutivo(Base):
 
 
 NOMBRE_FACTURA = "factura"
+NOMBRE_LISTADO_DEUDORES = "listado_deudores"
 
 
 def siguiente_numero(session) -> int:
@@ -36,6 +37,24 @@ def siguiente_numero(session) -> int:
         # Base que ya traia ventas numeradas: el contador arranca en la mas alta.
         maximo = session.query(func.max(Venta.consecutivo)).scalar() or 0
         contador = Consecutivo(nombre=NOMBRE_FACTURA, valor=maximo)
+        session.add(contador)
+        session.flush()
+
+    contador.valor += 1
+    return contador.valor
+
+
+def siguiente_numero_listado(session) -> int:
+    """Proximo numero del listado de cartera.
+
+    Serie propia, aparte de la de facturas: la de facturas es para papeles que
+    mueven plata o mercancia, y un listado es un reporte que se puede volver a
+    emitir. Compartirlas quemaria un numero de factura cada vez que se imprime
+    una cartera.
+    """
+    contador = session.get(Consecutivo, NOMBRE_LISTADO_DEUDORES)
+    if contador is None:
+        contador = Consecutivo(nombre=NOMBRE_LISTADO_DEUDORES, valor=0)
         session.add(contador)
         session.flush()
 

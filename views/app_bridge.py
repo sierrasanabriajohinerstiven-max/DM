@@ -284,6 +284,12 @@ class AppBridge(QObject):
     def obtenerCuentaDinero(self, empleado_id):
         return json.dumps(self.cartera_controller.cuenta_dinero(empleado_id))
 
+    # empleado_id en 0 es la cartera de la empresa: fiados de ventas directas, que
+    # no tienen vendedor que responda por ellos.
+    @Slot(int, result=str)
+    def obtenerListadoDeudores(self, empleado_id):
+        return json.dumps(self.deuda_controller.datos_listado_deudores(empleado_id or None))
+
     @Slot(result=str)
     def listarMercancias(self):
         return json.dumps(self.mercancia_controller.listar())

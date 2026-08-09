@@ -2424,6 +2424,223 @@
         return `${clase}_${datos.consecutivo}_${quien}`;
     }
 
+    // ---------- Listado de clientes deudores ----------
+    // Hoja carta aparte de la factura: es un formulario para salir a cobrar, con
+    // columnas en blanco que el vendedor llena a mano mientras recoge la plata.
+    const LISTADO_FILAS_POR_HOJA = 16;
+
+    function filasListado(filas, hasta) {
+        let html = "";
+        for (let i = 0; i < hasta; i += 1) {
+            const f = filas[i];
+            if (!f) {
+                html += `<tr class="listado-fila-vacia">
+                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                </tr>`;
+                continue;
+            }
+            // La columna es angosta: "Vencida hace 15 días" se corta a media palabra.
+            // El dato que importa ahí es que ya se pasó; el cuánto está en la fecha.
+            const dias = f.estado === "vencida" ? "Vencida" : f.dias;
+            html += `<tr>
+                <td>${f.numero}</td>
+                <td class="izq">${esc(f.cliente)}</td>
+                <td>${esc(f.telefono)}</td>
+                <td>${esc(f.referencia)}</td>
+                <td>${esc(f.vencimiento)}</td>
+                <td class="listado-dias ${f.estado}">${dias}</td>
+                <td class="der">${moneda(f.monto)}</td>
+                <td class="listado-recibido"><span></span></td>
+            </tr>`;
+        }
+        return html;
+    }
+
+    function hojaListado(datos, filas, indice, totalHojas) {
+        const e = datos.empresa;
+        const esUltima = indice === totalHojas - 1;
+        return `
+        <div class="factura-hoja listado-hoja">
+            <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+            </svg>
+            <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+            </svg>
+
+            <div class="factura-contenido">
+                <div class="factura-enc">
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+
+                    <div class="factura-datos">
+                        <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
+                        <div class="factura-lema">${esc(e.lema)}</div>
+                        <div class="factura-contacto">
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
+                        </div>
+                        <div class="factura-contacto">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <div>${e.telefonos.map(esc).join("<br />")}</div>
+                        </div>
+                        <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
+                    </div>
+
+                    <div>
+                        <div class="factura-caja-numero listado-caja-numero">
+                            <div class="rotulo">LISTADO DE CLIENTES<br />DEUDORES No.</div>
+                            <div class="numero">${esc(datos.consecutivo)}</div>
+                        </div>
+                        <div class="factura-fecha">
+                            <div class="rotulo">FECHA DE EMISIÓN:</div>
+                            <div class="factura-fecha-campos">
+                                <span class="factura-campo">${esc(datos.fecha.dia)}</span>/
+                                <span class="factura-campo">${esc(datos.fecha.mes)}</span>/
+                                <span class="factura-campo anio">${esc(datos.fecha.anio)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="factura-separador" />
+                <hr class="factura-separador" />
+
+                <div class="factura-cliente">
+                    <div class="factura-fila">
+                        <label>ZONA / UBICACIÓN:</label>
+                        <span class="factura-campo">${esc(datos.zona)}</span>
+                        <label>VENDEDOR ASIGNADO:</label>
+                        <span class="factura-campo">${esc(datos.vendedor)}</span>
+                    </div>
+                    <div class="factura-fila">
+                        <label>TOTAL CLIENTES:</label>
+                        <span class="factura-campo">${datos.total_clientes}</span>
+                        <label>TOTAL CARTERA:</label>
+                        <span class="listado-peso">$</span>
+                        <span class="factura-campo">${moneda(datos.total_cartera)}</span>
+                    </div>
+                    <div class="factura-fila">
+                        <label>OBSERVACIONES:</label>
+                        <span class="factura-campo ancho">${esc(datos.observaciones)}</span>
+                    </div>
+                    <div class="factura-fila">
+                        <span class="factura-campo ancho"></span>
+                    </div>
+                </div>
+
+                <table class="factura-productos listado-tabla">
+                    <colgroup>
+                        <col style="width: 5%" /><col style="width: 22%" /><col style="width: 13%" />
+                        <col style="width: 12%" /><col style="width: 13%" /><col style="width: 11%" />
+                        <col style="width: 12%" /><col style="width: 12%" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>No.</th><th>NOMBRE DEL CLIENTE</th><th>TELÉFONO</th>
+                            <th>FACTURA /<br />REFERENCIA</th><th>FECHA DE<br />VENCIMIENTO</th>
+                            <th>DÍAS LÍMITE<br />PARA PAGAR</th><th>MONTO DE<br />LA DEUDA</th>
+                            <th>MONTO<br />RECIBIDO</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filasListado(filas, LISTADO_FILAS_POR_HOJA)}
+                        ${
+                            esUltima
+                                ? `<tr class="listado-totales">
+                                       <td colspan="6" class="der">TOTALES</td>
+                                       <td class="der">${moneda(datos.total_cartera)}</td>
+                                       <td class="listado-recibido"><span></span></td>
+                                   </tr>`
+                                : ""
+                        }
+                    </tbody>
+                </table>
+
+                ${
+                    esUltima
+                        ? `
+                <div class="listado-recepcion">
+                    <div class="factura-fila">
+                        <label>TOTAL RECIBIDO DEL LISTADO:</label>
+                        <span class="listado-peso">$</span>
+                        <span class="factura-campo ancho"></span>
+                        <label>FECHA DE RECEPCIÓN:</label>
+                        <span class="factura-campo corto"></span>/
+                        <span class="factura-campo corto"></span>/
+                        <span class="factura-campo corto"></span>
+                    </div>
+                    <div class="factura-fila">
+                        <label>NOMBRE DE QUIEN RECIBE:</label>
+                        <span class="factura-campo ancho"></span>
+                        <label>OBSERVACIONES:</label>
+                        <span class="factura-campo ancho"></span>
+                    </div>
+                </div>
+
+                <div class="listado-firma">
+                    <div class="rotulo">RECIBIDO POR:</div>
+                    <div class="linea"></div>
+                    <div class="rotulo">NOMBRE Y FIRMA</div>
+                </div>
+
+                <div class="factura-legal">
+                    ${datos.legal.map((t) => `<div>${esc(t)}</div>`).join("")}
+                </div>`
+                        : ""
+                }
+                ${totalHojas > 1 ? `<div class="factura-paginacion">Página ${indice + 1} de ${totalHojas}</div>` : ""}
+            </div>
+        </div>`;
+    }
+
+    function prepararListado(datos) {
+        const hojas = [];
+        for (let i = 0; i < Math.max(1, Math.ceil(datos.filas.length / LISTADO_FILAS_POR_HOJA)); i += 1) {
+            hojas.push(datos.filas.slice(i * LISTADO_FILAS_POR_HOJA, (i + 1) * LISTADO_FILAS_POR_HOJA));
+        }
+        document.getElementById("area-imprimible-deudores").innerHTML = hojas
+            .map((filas, i) => hojaListado(datos, filas, i, hojas.length))
+            .join("");
+        activarAreaImprimible("area-imprimible-deudores");
+    }
+
+    function conListado(alListo) {
+        const select = document.getElementById("listado-deudores-vendedor");
+        const error = document.getElementById("error-listado-deudores");
+        error.style.display = "none";
+
+        bridge.obtenerListadoDeudores(parseInt(select.value, 10) || 0, (json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) {
+                error.textContent = datos.error;
+                error.style.display = "block";
+                return;
+            }
+            if (!datos.filas.length) {
+                error.textContent = `${datos.vendedor} no tiene clientes con deuda pendiente.`;
+                error.style.display = "block";
+                return;
+            }
+            prepararListado(datos);
+            alListo(datos);
+        });
+    }
+
+    function nombreArchivoListado(datos) {
+        const quien = (datos.vendedor || "cartera").trim().replace(/\s+/g, "_");
+        return `Listado_deudores_${datos.consecutivo}_${quien}`;
+    }
+
+    document.getElementById("btn-imprimir-listado-deudores").addEventListener("click", () => {
+        conListado(() => bridge.imprimirFactura());
+    });
+
+    document.getElementById("btn-pdf-listado-deudores").addEventListener("click", () => {
+        conListado((datos) => bridge.exportarFacturaPdf(nombreArchivoListado(datos)));
+    });
+
     function imprimirDocumento(pedir) {
         conDocumento(pedir, () => bridge.imprimirFactura());
     }
@@ -3838,6 +4055,18 @@
         bridge.listarDeudores((json) => {
             deudoresData = JSON.parse(json);
             renderizarDeudores();
+        });
+        llenarVendedoresListado();
+    }
+
+    // El listado se imprime por vendedor: es el papel que se le entrega para salir a
+    // cobrar. La empresa va aparte porque sus fiados no los responde ningún vendedor.
+    function llenarVendedoresListado() {
+        bridge.listarEmpleados((json) => {
+            const activos = JSON.parse(json).filter((e) => e.activo);
+            document.getElementById("listado-deudores-vendedor").innerHTML =
+                activos.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join("") +
+                `<option value="0">Ventas directas de la empresa</option>`;
         });
     }
 
