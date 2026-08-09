@@ -40,7 +40,7 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "backups"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "backups", "configuracion"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
@@ -55,6 +55,7 @@
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
         historial: { titulo: "Historial de acciones", subtitulo: "Todos los movimientos registrados en el sistema" },
         backups: { titulo: "Copias de seguridad", subtitulo: "Respalda y restaura los datos del negocio" },
+        configuracion: { titulo: "Configuración", subtitulo: "Ajustes del negocio" },
     };
 
     const navItems = document.querySelectorAll(".nav-item");
@@ -82,6 +83,7 @@
             if (nombre === "calendario") cargarCalendario();
             if (nombre === "historial") cargarHistorial();
             if (nombre === "backups") cargarBackups();
+            if (nombre === "configuracion") cargarConfiguracion();
             if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
@@ -2423,6 +2425,45 @@
         const clase = datos.titulo_numero && datos.titulo_numero.startsWith("ENTREGA") ? "Entrega" : "Factura";
         return `${clase}_${datos.consecutivo}_${quien}`;
     }
+
+    // ---------- Configuración ----------
+
+    function cargarConfiguracion() {
+        bridge.obtenerConfiguracion((json) => {
+            const c = JSON.parse(json);
+            const campo = document.getElementById("config-dias-plazo");
+            campo.value = c.dias_plazo_fiado;
+            campo.min = c.plazo_minimo;
+            campo.max = c.plazo_maximo;
+            document.getElementById("error-config-plazo").style.display = "none";
+            document.getElementById("ok-config-plazo").style.display = "none";
+        });
+    }
+
+    document.getElementById("btn-guardar-plazo").addEventListener("click", () => {
+        const error = document.getElementById("error-config-plazo");
+        const ok = document.getElementById("ok-config-plazo");
+        error.style.display = "none";
+        ok.style.display = "none";
+
+        const dias = parseInt(document.getElementById("config-dias-plazo").value, 10);
+        if (!dias) {
+            error.textContent = "Escribe cuántos días de plazo.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.guardarDiasPlazoFiado(dias, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
+            ok.textContent = `Listo: los clientes tienen ${res.dias_plazo_fiado} días para pagar.`;
+            ok.style.display = "block";
+        });
+    });
 
     // ---------- Listado de clientes deudores ----------
     // Hoja carta aparte de la factura: es un formulario para salir a cobrar, con
