@@ -2919,6 +2919,7 @@
         cargarDeudores();
         llenarFiltroVendedoresVentas();
         cargarRegistroVentas();
+        cargarMercancias();
     }
 
     document.querySelectorAll("#pestanas-cartera .pestana").forEach((boton) => {
@@ -2936,6 +2937,130 @@
     function claseSaldo(saldo) {
         return saldo > 0.5 ? "saldo-pendiente" : "saldo-cero";
     }
+
+    // ----- Pestaña Mercancías: cómo le fue a cada remesa -----
+
+    function cargarMercancias() {
+        bridge.listarMercancias((json) => renderizarMercancias(JSON.parse(json)));
+    }
+
+    function renderizarMercancias(remesas) {
+        const tbody = document.getElementById("tabla-mercancias-body");
+        const vacio = document.getElementById("vacio-mercancias");
+        tbody.innerHTML = "";
+        vacio.style.display = remesas.length === 0 ? "block" : "none";
+
+        remesas.forEach((m) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${m.recibo}</td>
+                <td>${esc(m.vendedor)}</td>
+                <td>${esc(m.periodo)}</td>
+                <td>${m.creada}</td>
+                <td>${m.unidades}</td>
+                <td>${formatoMoneda(m.recibido)}</td>
+                <td>${formatoMoneda(m.abonado)}</td>
+                <td class="${claseSaldo(m.saldo)}">${formatoMoneda(m.saldo)}</td>
+                <td>${m.cerrada ? "Cerrada" : "Abierta"}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        <button class="btn-icono-ver" data-id="${m.asignacion_id}" title="Ver cómo le fue">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
+            btn.addEventListener("click", () => abrirDetalleMercancia(parseInt(btn.dataset.id, 10)));
+        });
+    }
+
+    function abrirDetalleMercancia(asignacionId) {
+        bridge.obtenerDetalleMercancia(asignacionId, (json) => {
+            const d = JSON.parse(json);
+            if (!d.ok) return;
+
+            // Sin consecutivo la remesa nunca se imprimió: mostrar "N.º —" se lee
+            // como si le faltara el dato, cuando simplemente no tiene número.
+            document.getElementById("merc-titulo").textContent =
+                d.recibo === "—"
+                    ? `Mercancía de ${d.vendedor.nombre}`
+                    : `Mercancía N.º ${d.recibo} · ${d.vendedor.nombre}`;
+            document.getElementById("merc-subtitulo").textContent =
+                `${d.periodo} · salió el ${d.creada}` +
+                (d.fecha_limite ? ` · vence el ${d.fecha_limite}` : "") +
+                ` · ${d.cerrada ? "cerrada" : "abierta"}`;
+
+            const par = (id, valor, sub) => {
+                document.getElementById(id).textContent = formatoMoneda(valor);
+                if (sub !== undefined) {
+                    document.getElementById(`${id}-sub`).textContent = `${sub} unidades`;
+                }
+            };
+            par("merc-salio", d.valores.recibida, d.unidades.recibida);
+            par("merc-vendida", d.valores.vendida, d.unidades.vendida);
+            par("merc-devuelta", d.valores.volvio, d.unidades.volvio);
+            par("merc-en-mano", d.valores.en_poder, d.unidades.en_poder);
+
+            par("merc-recibido", d.cuentas.recibido);
+            par("merc-abonado", d.cuentas.abonado);
+            par("merc-devuelto-valor", d.cuentas.devuelto);
+            par("merc-saldo", d.cuentas.saldo);
+
+            document.getElementById("tabla-merc-productos-body").innerHTML = d.productos
+                .map(
+                    (p) => `<tr>
+                        <td>${esc(p.nombre)}</td>
+                        <td>${p.recibida}</td>
+                        <td>${p.vendida || "—"}</td>
+                        <td>${p.devuelta || "—"}</td>
+                        <td>${p.sobrante ? `${p.sobrante}${p.sobrante_resuelto ? "" : " (sin resolver)"}` : "—"}</td>
+                        <td>${p.en_poder}</td>
+                        <td>${formatoMoneda(p.valor)}</td>
+                    </tr>`
+                )
+                .join("");
+
+            // El facturado es a precio de venta y lo de arriba va al precio al que
+            // el vendedor recibió la mercancía: son dos varas distintas y por eso
+            // no tienen que coincidir.
+            document.getElementById("merc-plata").textContent = d.ventas.length
+                ? `Facturó ${formatoMoneda(d.plata.facturado)}, cobró de contado ` +
+                  `${formatoMoneda(d.plata.cobrado_de_contado)}` +
+                  (d.plata.abonado_despues > 0
+                      ? `, le abonaron después ${formatoMoneda(d.plata.abonado_despues)}`
+                      : "") +
+                  `, y le quedan por cobrar ${formatoMoneda(d.plata.por_cobrar)}.`
+                : "Todavía no se ha registrado ninguna venta de esta mercancía.";
+
+            document.getElementById("tabla-merc-ventas-body").innerHTML = d.ventas.length
+                ? d.ventas
+                      .map(
+                          (v) => `<tr>
+                            <td>${v.consecutivo}</td>
+                            <td>${v.fecha}</td>
+                            <td>${esc(v.cliente)}</td>
+                            <td>${v.unidades}</td>
+                            <td>${formatoMoneda(v.total)}</td>
+                            <td>${formatoMoneda(v.cobrado)}</td>
+                            <td class="${v.fiado > 0.5 ? "saldo-pendiente" : ""}">${
+                              v.fiado ? formatoMoneda(v.fiado) : "—"
+                          }</td>
+                          </tr>`
+                      )
+                      .join("")
+                : `<tr><td colspan="7">Sin ventas registradas.</td></tr>`;
+
+            document.getElementById("overlay-detalle-mercancia").classList.add("abierto");
+        });
+    }
+
+    document.getElementById("btn-cerrar-detalle-mercancia").addEventListener("click", () => {
+        document.getElementById("overlay-detalle-mercancia").classList.remove("abierto");
+    });
 
     // ----- Pestaña Vendedores -----
 

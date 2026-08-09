@@ -170,6 +170,7 @@ class VentaController:
             venta = Venta(
                 consecutivo=siguiente,
                 empleado_id=empleado_id,
+                asignacion_id=asignacion.id,
                 cliente_id=cliente_id,
                 fecha=fecha_venta,
                 tipo_pago=TipoPago.CONTADO if pendiente <= 0.01 else TipoPago.CREDITO,
