@@ -68,6 +68,51 @@ class AsignacionController:
                 }
             return resumen
 
+    def mercancias_activas(self) -> list[dict]:
+        """Vendedores que tienen mercancia en la calle ahora mismo.
+
+        Es la lista desde la que se registra una venta: lo unico que hace falta
+        saber para elegir contra quien se carga es quien tiene producto y cuanto
+        le queda sin vender."""
+        with SessionLocal() as session:
+            asignaciones = (
+                session.query(Asignacion)
+                .options(
+                    joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
+                    joinedload(Asignacion.empleado),
+                )
+                .filter(Asignacion.estado == EstadoAsignacion.ABIERTA)
+                .order_by(Asignacion.id.desc())
+                .all()
+            )
+
+            resultado = []
+            for a in asignaciones:
+                con_carga = [d for d in a.detalles if d.cantidad_a_cargo > 0]
+                if not con_carga:
+                    continue
+                disponibles = [d for d in con_carga if d.cantidad_disponible > 0]
+                resultado.append(
+                    {
+                        "asignacion_id": a.id,
+                        "empleado_id": a.empleado_id,
+                        "vendedor": a.empleado.nombre,
+                        "telefono": a.empleado.telefono,
+                        "recibo": f"{a.consecutivo:04d}" if a.consecutivo else "—",
+                        "productos": len(disponibles),
+                        "unidades": sum(d.cantidad_disponible for d in disponibles),
+                        "valor": round(
+                            sum(d.cantidad_disponible * d.precio_unitario for d in disponibles), 2
+                        ),
+                        "fecha_limite": a.fecha_limite.isoformat() if a.fecha_limite else None,
+                        # Sin nada que vender la fila sigue visible, pero avisa: el
+                        # vendedor tiene mercancia a cargo y ya la despachó toda.
+                        "puede_vender": len(disponibles) > 0,
+                    }
+                )
+            resultado.sort(key=lambda m: m["vendedor"])
+            return resultado
+
     def obtener_asignacion(self, empleado_id: int) -> dict:
         with SessionLocal() as session:
             asignacion = (
