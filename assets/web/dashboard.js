@@ -40,7 +40,7 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "cartera", "cierre", "calendario", "historial", "backups"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "backups"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
@@ -48,6 +48,8 @@
         ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
         vendedores: { titulo: "Vendedores", subtitulo: "Administra tu equipo de distribuidores" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "Entrega productos del inventario a tus vendedores" },
+        ventas: { titulo: "Ventas", subtitulo: "Registra las ventas de tus vendedores y las de la empresa" },
+        facturas: { titulo: "Facturas", subtitulo: "Consulta e imprime los recibos emitidos" },
         cartera: { titulo: "Cartera", subtitulo: "Lo que te deben los vendedores y los clientes" },
         cierre: { titulo: "Cierre de Ruta", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
@@ -73,6 +75,8 @@
             if (nombre === "ubicaciones") cargarUbicaciones();
             if (nombre === "vendedores") cargarVendedores();
             if (nombre === "asignacion") cargarTarjetasVendedores();
+            if (nombre === "ventas") cargarMercanciasActivas();
+            if (nombre === "facturas") cargarFacturas();
             if (nombre === "cartera") cargarCartera();
             if (nombre === "cierre") cargarTarjetasCierre();
             if (nombre === "calendario") cargarCalendario();
@@ -2018,31 +2022,128 @@
     document.getElementById("venta-monto-efectivo").addEventListener("input", actualizarPendienteVenta);
     document.getElementById("venta-monto-electronico").addEventListener("input", actualizarPendienteVenta);
 
-    function abrirModalVenta() {
-        if (!asignacionEmpleadoActual) return;
+    // ---------- Sección Ventas: mercancía que está en la calle ----------
+
+    function cargarMercanciasActivas() {
+        bridge.obtenerMercanciasActivas((json) => renderizarMercanciasActivas(JSON.parse(json)));
+    }
+
+    function renderizarMercanciasActivas(mercancias) {
+        const tbody = document.getElementById("tabla-mercancias-activas-body");
+        const vacio = document.getElementById("vacio-mercancias-activas");
+        tbody.innerHTML = "";
+        vacio.style.display = mercancias.length === 0 ? "block" : "none";
+
+        mercancias.forEach((m) => {
+            const info = textoCuentaRegresiva(m.fecha_limite);
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${esc(m.vendedor)}</td>
+                <td>${esc(m.telefono || "")}</td>
+                <td>${m.recibo}</td>
+                <td>${m.productos}</td>
+                <td>${m.unidades}</td>
+                <td>${formatoMoneda(m.valor)}</td>
+                <td class="${info.clase === "vencido" ? "saldo-pendiente" : ""}">${
+                    m.fecha_limite ? formatoFechaCorta(m.fecha_limite) : "—"
+                }</td>
+                <td>
+                    <button class="boton-primario btn-vender-mercancia"
+                            data-id="${m.empleado_id}" data-nombre="${esc(m.vendedor)}"
+                            ${m.puede_vender ? "" : "disabled"}>
+                        ${m.puede_vender ? "Registrar venta" : "Sin mercancía"}
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-vender-mercancia").forEach((btn) => {
+            btn.addEventListener("click", () =>
+                abrirModalVenta({
+                    id: parseInt(btn.dataset.id, 10),
+                    nombre: btn.dataset.nombre,
+                })
+            );
+        });
+    }
+
+    function formatoFechaCorta(iso) {
+        const [anio, mes, dia] = iso.split("-");
+        return `${dia}/${mes}/${anio}`;
+    }
+
+    // Vendedor contra el que se está registrando la venta. Antes se leía siempre de
+    // asignacionEmpleadoActual, lo que ataba el modal a haber entrado por Asignación.
+    let ventaVendedor = null;
+
+    function abrirModalVenta(vendedor) {
+        ventaVendedor = vendedor || asignacionEmpleadoActual;
+        if (!ventaVendedor) return;
         ventaBorrador = [];
         ocultarErrorVenta();
         document.getElementById("venta-monto-efectivo").value = "";
         document.getElementById("venta-monto-electronico").value = "";
+        document.getElementById("titulo-modal-venta").textContent =
+            `Registrar venta · ${ventaVendedor.nombre}`;
+
+        const campoFecha = document.getElementById("venta-fecha");
+        campoFecha.value = hoyISO();
+        campoFecha.max = hoyISO();
 
         bridge.listarClientes((json) => {
             const clientes = JSON.parse(json);
-            const select = document.getElementById("venta-cliente");
-            select.innerHTML = clientes
-                .map((c) => `<option value="${c.id}">${c.nombre} — ${c.identificacion}</option>`)
+            document.getElementById("venta-cliente").innerHTML = clientes
+                .map((c) => `<option value="${c.id}">${esc(c.nombre)} — ${esc(c.identificacion)}</option>`)
                 .join("");
         });
 
-        bridge.obtenerProductosDisponiblesVenta(asignacionEmpleadoActual.id, (json) => {
-            ventaProductosDisponibles = JSON.parse(json);
-            renderizarProductosDisponiblesVenta();
-            renderizarVentaBorrador();
+        bridge.obtenerAsignacionesDelVendedor(ventaVendedor.id, (json) => {
+            const ciclos = JSON.parse(json).filter((c) => !c.cerrada);
+            const campo = document.getElementById("campo-venta-asignacion");
+            const select = document.getElementById("venta-asignacion");
+            select.innerHTML = ciclos
+                .map((c) => `<option value="${c.id}">${esc(c.etiqueta)}${c.creada ? ` · ${c.creada}` : ""}</option>`)
+                .join("");
+            campo.style.display = ciclos.length > 1 ? "block" : "none";
+            cargarDisponiblesVenta();
         });
 
         document.getElementById("overlay-venta").classList.add("abierto");
     }
 
-    document.getElementById("btn-registrar-venta").addEventListener("click", abrirModalVenta);
+    function hoyISO() {
+        const d = new Date();
+        // toISOString convierte a UTC y en Colombia adelanta el día toda la tarde.
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function asignacionVentaElegida() {
+        const campo = document.getElementById("campo-venta-asignacion");
+        if (campo.style.display === "none") return 0;
+        return parseInt(document.getElementById("venta-asignacion").value, 10) || 0;
+    }
+
+    function cargarDisponiblesVenta() {
+        bridge.obtenerProductosDisponiblesVenta(
+            ventaVendedor.id,
+            asignacionVentaElegida(),
+            (json) => {
+                ventaProductosDisponibles = JSON.parse(json);
+                renderizarProductosDisponiblesVenta();
+                renderizarVentaBorrador();
+            }
+        );
+    }
+
+    // Cambiar de mercancía cambia lo que hay para vender, así que el borrador que
+    // venía armado con la otra ya no aplica.
+    document.getElementById("venta-asignacion").addEventListener("change", () => {
+        ventaBorrador = [];
+        cargarDisponiblesVenta();
+    });
+
+    document.getElementById("btn-registrar-venta").addEventListener("click", () => abrirModalVenta());
     document.getElementById("btn-cancelar-venta").addEventListener("click", () => {
         document.getElementById("overlay-venta").classList.remove("abierto");
     });
@@ -2076,12 +2177,24 @@
             precio_unitario: i.precio,
         }));
 
+        const fecha = document.getElementById("venta-fecha").value;
+        if (!fecha) {
+            mostrarErrorVenta("Ponle fecha a la venta.");
+            return;
+        }
+        if (fecha > hoyISO()) {
+            mostrarErrorVenta("La venta no puede tener una fecha futura.");
+            return;
+        }
+
         bridge.crearVenta(
-            asignacionEmpleadoActual.id,
+            ventaVendedor.id,
             clienteId,
             montoEfectivo,
             montoElectronico,
             JSON.stringify(items),
+            asignacionVentaElegida(),
+            fecha,
             (json) => {
                 const resultado = JSON.parse(json);
                 if (!resultado.ok) {
@@ -2089,6 +2202,9 @@
                     return;
                 }
                 document.getElementById("overlay-venta").classList.remove("abierto");
+                // La mercancía del vendedor acaba de bajar: si la venta se registró
+                // desde la sección Ventas, esa lista tiene que reflejarlo.
+                cargarMercanciasActivas();
                 mostrarModalFactura(resultado.venta_id, resultado.consecutivo);
             }
         );
@@ -2917,9 +3033,14 @@
     function cargarCartera() {
         cargarCarteraVendedores();
         cargarDeudores();
+        cargarMercancias();
+    }
+
+    // El registro de recibos salió de Cartera a su propia sección: Cartera es lo que
+    // deben, Facturas es el libro de los papeles que se emitieron.
+    function cargarFacturas() {
         llenarFiltroVendedoresVentas();
         cargarRegistroVentas();
-        cargarMercancias();
     }
 
     document.querySelectorAll("#pestanas-cartera .pestana").forEach((boton) => {
@@ -3649,6 +3770,8 @@
                 const res = JSON.parse(json);
                 if (!res.ok) return mostrarErrorDirecta(res.error);
                 cerrarVentaDirecta();
+                // Sale del inventario general, así que el stock acaba de bajar.
+                cargarInventario();
                 cargarRegistroVentas();
                 cargarNotificaciones();
                 mostrarModalFactura(res.venta_id, res.consecutivo);
