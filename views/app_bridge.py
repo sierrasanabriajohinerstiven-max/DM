@@ -384,15 +384,31 @@ class AppBridge(QObject):
             ruta += ".pdf"
         self.view.page().printToPdf(ruta, self._hoja_carta())
 
-    @Slot(int, result=str)
-    def obtenerProductosDisponiblesVenta(self, empleado_id):
-        return json.dumps(self.venta_controller.productos_disponibles(empleado_id))
+    @Slot(result=str)
+    def obtenerMercanciasActivas(self):
+        return json.dumps(self.asignacion_controller.mercancias_activas())
 
-    @Slot(int, int, float, float, str, result=str)
-    def crearVenta(self, empleado_id, cliente_id, monto_efectivo, monto_electronico, items_json):
+    @Slot(int, result=str)
+    def obtenerAsignacionesDelVendedor(self, empleado_id):
+        return json.dumps(self.venta_controller.asignaciones_del_vendedor(empleado_id))
+
+    # asignacion_id en 0 significa "la mercancia del mes en curso": QWebChannel no
+    # transporta None por un parametro declarado int.
+    @Slot(int, int, result=str)
+    def obtenerProductosDisponiblesVenta(self, empleado_id, asignacion_id=0):
+        return json.dumps(
+            self.venta_controller.productos_disponibles(empleado_id, asignacion_id or None)
+        )
+
+    @Slot(int, int, float, float, str, int, str, result=str)
+    def crearVenta(
+        self, empleado_id, cliente_id, monto_efectivo, monto_electronico,
+        items_json, asignacion_id=0, fecha_iso="",
+    ):
         return json.dumps(
             self.venta_controller.crear(
-                empleado_id, cliente_id, monto_efectivo, monto_electronico, json.loads(items_json)
+                empleado_id, cliente_id, monto_efectivo, monto_electronico,
+                json.loads(items_json), asignacion_id or None, fecha_iso or None,
             )
         )
 
