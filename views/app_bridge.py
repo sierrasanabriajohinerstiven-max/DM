@@ -14,6 +14,7 @@ from controllers.asignacion_controller import AsignacionController, obtener_fech
 from controllers.venta_controller import VentaController
 from controllers.deuda_controller import DeudaController
 from controllers.cartera_controller import CarteraController
+from controllers.configuracion_controller import ConfiguracionController
 from controllers.mercancia_controller import MercanciaController
 from controllers.recibo_controller import ReciboController
 from controllers.historial_controller import HistorialController
@@ -41,6 +42,7 @@ class AppBridge(QObject):
         self.venta_controller = VentaController()
         self.deuda_controller = DeudaController()
         self.cartera_controller = CarteraController()
+        self.configuracion_controller = ConfiguracionController()
         self.mercancia_controller = MercanciaController()
         self.recibo_controller = ReciboController()
         self.historial_controller = HistorialController()
@@ -289,6 +291,14 @@ class AppBridge(QObject):
     @Slot(int, result=str)
     def obtenerListadoDeudores(self, empleado_id):
         return json.dumps(self.deuda_controller.datos_listado_deudores(empleado_id or None))
+
+    @Slot(result=str)
+    def obtenerConfiguracion(self):
+        return json.dumps(self.configuracion_controller.obtener())
+
+    @Slot(int, result=str)
+    def guardarDiasPlazoFiado(self, dias):
+        return json.dumps(self.configuracion_controller.guardar_dias_plazo_fiado(dias))
 
     @Slot(result=str)
     def listarMercancias(self):
