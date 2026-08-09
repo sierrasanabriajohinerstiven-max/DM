@@ -40,8 +40,9 @@ EMPRESA = {
     ],
 }
 
-# Dias que tiene un cliente para pagar un fiado. El plazo es el mismo para todos,
-# asi que vive aqui y no en cada deuda: se cambia en un solo sitio.
+# Dias que tiene un cliente para pagar un fiado, mientras nadie lo haya cambiado
+# desde la aplicacion. El valor en uso vive en la tabla de configuracion; este es
+# solo el punto de partida de una base recien creada.
 DIAS_PLAZO_FIADO = 15
 
 # Texto legal del listado de clientes deudores. Dice otra cosa que el de la factura:
