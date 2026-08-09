@@ -74,6 +74,14 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="14" height="11" rx="1.5"/><path d="M15 10h4l3 3v4h-7z"/><circle cx="6" cy="19" r="1.6"/><circle cx="17.5" cy="19" r="1.6"/></svg>
                 <span class="texto-oculto">Asignación de mercancía</span>
             </li>
+            <li class="nav-item" data-seccion="ventas" title="Ventas">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                <span class="texto-oculto">Ventas</span>
+            </li>
+            <li class="nav-item" data-seccion="facturas" title="Facturas">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                <span class="texto-oculto">Facturas</span>
+            </li>
             <li class="nav-item" data-seccion="cartera" title="Cartera">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9h18"/><circle cx="16.5" cy="13.5" r="1.4"/></svg>
                 <span class="texto-oculto">Cartera</span>
@@ -365,7 +373,6 @@
                     <button class="pestana activa" data-pestana="vendedores">Vendedores</button>
                     <button class="pestana" data-pestana="clientes">Clientes</button>
                     <button class="pestana" data-pestana="mercancias">Mercancías</button>
-                    <button class="pestana" data-pestana="ventas">Registro de recibos</button>
                 </div>
 
                 <!-- ----- Pestaña: cómo le fue a cada remesa ----- -->
@@ -458,8 +465,54 @@
                     </div>
                 </div>
 
-                <!-- ----- Pestaña: registro de ventas ----- -->
-                <div class="panel-pestana" id="pestana-cartera-ventas">
+            </section>
+
+            <!-- ---------- Seccion Ventas ---------- -->
+            <!-- El punto de entrada del dia a dia: registrar la venta era llegar
+                 hasta Asignacion, abrir el vendedor y entrar a sus detalles. -->
+            <section class="seccion" id="seccion-ventas">
+                <div class="encabezado-seccion">
+                    <h2>Ventas</h2>
+                    <button class="boton-primario" id="btn-venta-directa">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Venta directa al cliente
+                    </button>
+                </div>
+
+                <p class="ayuda-modal">
+                    Mercancía que los vendedores tienen en la calle ahora mismo. La
+                    venta directa es la que hace la empresa sin vendedor de por medio:
+                    sale del inventario general.
+                </p>
+
+                <div class="tabla-inventario-contenedor">
+                    <table class="tabla-inventario">
+                        <thead>
+                            <tr>
+                                <th>Vendedor</th><th>Teléfono</th><th>Recibo</th>
+                                <th>Productos</th><th>Sin vender</th><th>Valor</th>
+                                <th>Vence</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-mercancias-activas-body"></tbody>
+                    </table>
+                    <div class="estado-vacio" id="vacio-mercancias-activas" style="display:none; padding:40px;">
+                        <p>Ningún vendedor tiene mercancía en la calle en este momento.</p>
+                        <p>Asígnale mercancía a un vendedor para poder registrarle ventas.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ---------- Seccion Facturas ---------- -->
+            <!-- Vive aparte de Cartera: Cartera es lo que deben, esto es el libro de
+                 los papeles emitidos. Es una sola lista para facturas de venta y
+                 entregas de mercancia, porque comparten la serie de numeracion. -->
+            <section class="seccion" id="seccion-facturas">
+                <div class="encabezado-seccion">
+                    <h2>Facturas</h2>
+                </div>
+
+                <div>
                     <div class="filtros-ventas">
                         <div class="campo-modal">
                             <label>N.º de recibo</label>
@@ -494,10 +547,6 @@
                             <input type="date" id="filtro-ventas-hasta" />
                         </div>
                         <button class="boton-secundario" id="btn-limpiar-filtros-ventas">Limpiar</button>
-                        <button class="boton-primario" id="btn-venta-directa">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                            Venta directa
-                        </button>
                     </div>
 
                     <div class="tabla-inventario-contenedor">
@@ -1629,6 +1678,23 @@
             <label>Cliente</label>
             <select id="venta-cliente"></select>
         </div>
+
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Fecha de la venta</label>
+                <input type="date" id="venta-fecha" />
+            </div>
+            <!-- Solo aparece cuando el vendedor tiene más de una mercancía: con una
+                 sola, preguntar contra cuál va es una pregunta sin alternativa. -->
+            <div class="campo-modal" id="campo-venta-asignacion" style="display:none;">
+                <label>Mercancía</label>
+                <select id="venta-asignacion"></select>
+            </div>
+        </div>
+        <p class="ayuda-modal">
+            Si el vendedor te entrega los recibos días después, ponles la fecha en que
+            vendió de verdad: es la que usan el cierre y el gráfico de ventas del día.
+        </p>
 
         <p class="texto-error" id="mensaje-error-venta" style="display:none;"></p>
 
