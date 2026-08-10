@@ -2837,101 +2837,113 @@
         document.getElementById("mensaje-error-cierre").style.display = "none";
     }
 
-    function actualizarValidacionCierre() {
+    // El veredicto: una frase que dice si el vendedor queda a paz y salvo y, si no,
+    // por que. Antes solo miraba el saldo de mercancia, asi que un vendedor que habia
+    // pagado todo salia "no debe nada" aunque tuviera plata y mercancia sin responder.
+    function actualizarVeredictoCierre() {
         if (!cierreDatosActuales) return;
-        const {
-            diferencia,
-            hay_perdida: hayPerdida,
-            saldo_vendedor: saldoVendedor,
-            fiado_pendiente: fiadoPendiente,
-            mercancia_en_poder: mercanciaEnPoder,
-        } = cierreDatosActuales.validacion;
-        const banner = document.getElementById("cierre-validacion");
+        const c = cierreDatosActuales.cuenta;
+        const caja = document.getElementById("cierre-veredicto");
+        const titulo = document.getElementById("cierre-veredicto-titulo");
+        const detalle = document.getElementById("cierre-veredicto-detalle");
 
-        if (hayPerdida) {
-            banner.className = "aviso-vencimiento vencido";
-            banner.textContent =
-                `⚠ Faltan ${formatoMoneda(diferencia)} por explicar: es plata que el vendedor ya debió haber entregado.`;
-        } else if (saldoVendedor > 1) {
-            // Debe, pero lo que debe está respaldado por mercancía que aún tiene
-            // o por plata que sus clientes todavía no le han pagado.
-            const respaldos = [];
-            if (mercanciaEnPoder > 1) respaldos.push(`${formatoMoneda(mercanciaEnPoder)} en mercancía que aún tiene`);
-            if (fiadoPendiente > 1) respaldos.push(`${formatoMoneda(fiadoPendiente)} que sus clientes le deben`);
-            banner.className = "aviso-vencimiento";
-            banner.textContent =
-                `Queda un saldo de ${formatoMoneda(saldoVendedor)} a cargo del vendedor` +
-                (respaldos.length ? `, respaldado por ${respaldos.join(" y ")}.` : ".");
+        if (c.estado === "falta") {
+            caja.className = "veredicto-cierre falta";
+            titulo.textContent = `Faltan ${formatoMoneda(c.diferencia)}`;
+            detalle.textContent =
+                "Es plata que ya debería estar entregada: no está en mercancía que le " +
+                "quede, ni en fiados sin cobrar. Explica en observaciones antes de cerrar.";
+        } else if (c.estado === "sobra") {
+            caja.className = "veredicto-cierre sobra";
+            titulo.textContent = `Entregó ${formatoMoneda(Math.abs(c.diferencia))} de más`;
+            detalle.textContent =
+                "Entregó más plata de la que su mercancía justifica. Casi siempre son " +
+                "ventas que no se alcanzaron a registrar.";
         } else {
-            banner.className = "aviso-vencimiento ok";
-            banner.textContent = "✅ El vendedor no queda debiendo nada.";
+            caja.className = "veredicto-cierre cuadra";
+            titulo.textContent = "La cuenta cuadra";
+            detalle.textContent =
+                "Todo lo que se le cargó está explicado entre lo que entregó, lo que " +
+                "todavía tiene y lo que le deben.";
         }
-
-        renderizarTarjetasResumenCierre();
-    }
-
-    function renderizarTarjetasResumenCierre() {
-        const datos = cierreDatosActuales;
-        if (!datos) return;
-        const {
-            total_entregado: totalEntregado,
-            hay_perdida: hayPerdida,
-            saldo_vendedor: saldoVendedor,
-        } = datos.validacion;
-
-        document.getElementById("grid-stats-cierre").innerHTML = `
-            <div class="tarjeta stat-card stat-card--azul">
-                <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg></div>
-                <div class="stat-label">Ventas registradas</div>
-                <div class="stat-valor">${datos.ventas.numero_ventas}</div>
-            </div>
-            <div class="tarjeta stat-card stat-card--verde">
-                <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></div>
-                <div class="stat-label">Dinero entregado</div>
-                <div class="stat-valor">${formatoMoneda(totalEntregado)}</div>
-            </div>
-            <div class="tarjeta stat-card stat-card--purpura">
-                <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></div>
-                <div class="stat-label">Ventas a crédito</div>
-                <div class="stat-valor">${formatoMoneda(datos.ventas.total_credito)}</div>
-            </div>
-            <div class="tarjeta stat-card stat-card--naranja">
-                <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/></svg></div>
-                <div class="stat-label">Mercancía devuelta</div>
-                <div class="stat-valor">${formatoMoneda(datos.mercancia.devuelta_valor)}</div>
-            </div>
-            <div class="tarjeta stat-card ${hayPerdida ? "stat-card--rojo" : "stat-card--verde"}">
-                <div class="stat-icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
-                <div class="stat-label">Saldo del vendedor</div>
-                <div class="stat-valor">${formatoMoneda(Math.max(0, saldoVendedor))}</div>
-            </div>
-        `;
     }
 
     function renderizarCierre() {
         const datos = cierreDatosActuales;
         const cerrado = !!datos.cierre;
+        const c = datos.cuenta;
+        const p = datos.plata;
+        const m = datos.mercancia;
 
         document.getElementById("cierre-hora").textContent = cerrado
-            ? datos.cierre.fecha_hora
-            : "Aún no se ha guardado el cierre";
+            ? `Cerrado el ${datos.cierre.fecha_hora}`
+            : "Sin cerrar";
 
-        document.getElementById("cierre-mercancia-entregada").textContent = formatoMoneda(datos.mercancia.entregada_valor);
-        document.getElementById("cierre-cantidad-entregada").textContent = datos.mercancia.entregada_unidades;
-        document.getElementById("cierre-mercancia-vendida").textContent = formatoMoneda(datos.mercancia.vendida_valor);
-        document.getElementById("cierre-mercancia-devuelta").textContent = formatoMoneda(datos.mercancia.devuelta_valor);
-        document.getElementById("cierre-cantidad-devuelta").textContent = datos.mercancia.devuelta_unidades;
+        // ----- La cuenta -----
+        document.getElementById("cierre-responde-por").textContent = formatoMoneda(c.responde_por);
+        document.getElementById("cierre-entregado").textContent = formatoMoneda(c.entregado);
+        document.getElementById("cierre-merc-poder").textContent = formatoMoneda(c.mercancia_en_poder);
+        document.getElementById("cierre-fiado").textContent = formatoMoneda(c.fiado_pendiente);
+        document.getElementById("cierre-respaldo").textContent = formatoMoneda(c.respaldo);
 
-        document.getElementById("cierre-numero-ventas").textContent = datos.ventas.numero_ventas;
-        document.getElementById("cierre-total-vendido").textContent = formatoMoneda(datos.ventas.total_vendido);
-        document.getElementById("cierre-total-cobrado").textContent = formatoMoneda(datos.ventas.total_cobrado);
-        document.getElementById("cierre-total-credito").textContent = formatoMoneda(datos.ventas.total_credito);
-        document.getElementById("cierre-clientes-atendidos").textContent = datos.ventas.clientes_atendidos;
+        const filaDif = document.getElementById("fila-diferencia-cierre");
+        const rotuloDif = document.getElementById("cierre-diferencia-rotulo");
+        // Se muestra en positivo con el rótulo diciendo de qué lado está: un
+        // "-$289.500" al lado de la palabra "Diferencia" no dice nada por sí solo.
+        document.getElementById("cierre-diferencia").textContent = formatoMoneda(Math.abs(c.diferencia));
+        if (c.estado === "falta") {
+            filaDif.className = "fila-total falta";
+            rotuloDif.textContent = "Falta por explicar";
+        } else if (c.estado === "sobra") {
+            filaDif.className = "fila-total sobra";
+            rotuloDif.textContent = "Entregó de más";
+        } else {
+            filaDif.className = "fila-total cuadra";
+            rotuloDif.textContent = "Sin explicar";
+        }
 
-        document.getElementById("cierre-total-recibido").textContent = formatoMoneda(datos.validacion.total_entregado);
+        // ----- Movimiento de plata -----
+        document.getElementById("cierre-cobrado-ventas").textContent = formatoMoneda(p.cobrado_ventas);
+        document.getElementById("cierre-cobrado-abonos").textContent = formatoMoneda(p.cobrado_abonos);
+        document.getElementById("cierre-cobrado").textContent = formatoMoneda(p.cobrado);
+        document.getElementById("cierre-plata-entregada").textContent = formatoMoneda(p.entregado);
+        document.getElementById("cierre-plata-poder").textContent = formatoMoneda(Math.abs(p.en_poder));
 
-        document.getElementById("cierre-deuda-clientes").textContent = datos.deudas.numero_clientes;
-        document.getElementById("cierre-deuda-valor").textContent = formatoMoneda(datos.deudas.valor_total);
+        const filaPlata = document.getElementById("fila-plata-poder");
+        const rotuloPlata = document.getElementById("cierre-plata-rotulo");
+        const notaPlata = document.getElementById("cierre-plata-nota");
+        if (p.en_poder > 1) {
+            filaPlata.className = "fila-total falta";
+            rotuloPlata.textContent = "Plata en su poder";
+            notaPlata.textContent = "Cobró más de lo que ha entregado: esa plata la tiene él.";
+        } else if (p.en_poder < -1) {
+            filaPlata.className = "fila-total sobra";
+            // Rótulo distinto al de "La cuenta" a propósito: las dos cifras suelen
+            // coincidir, y con el mismo nombre parecerían el mismo dato repetido en
+            // vez de dos revisiones independientes que llegan al mismo resultado.
+            rotuloPlata.textContent = "Entregó más de lo que cobró";
+            notaPlata.textContent =
+                "Entregó plata que no sale de las ventas registradas. Faltan ventas por registrar.";
+        } else {
+            filaPlata.className = "fila-total cuadra";
+            rotuloPlata.textContent = "Plata en su poder";
+            notaPlata.textContent = "Entregó exactamente lo que cobró.";
+        }
+
+        // ----- Mercancía -----
+        document.getElementById("cierre-merc-entregada").textContent = formatoMoneda(m.entregada_valor);
+        document.getElementById("cierre-merc-vendida").textContent = formatoMoneda(m.vendida_valor);
+        document.getElementById("cierre-merc-devuelta").textContent = formatoMoneda(m.devuelta_valor);
+        document.getElementById("cierre-unidades-salio").textContent = `${m.entregada_unidades} unidades`;
+        document.getElementById("cierre-unidades-vendio").textContent = `${m.vendida_unidades} unidades`;
+        document.getElementById("cierre-unidades-quedo").textContent = `${m.devuelta_unidades} unidades`;
+
+        // ----- Fiados -----
+        const resumenDeuda = document.getElementById("cierre-deuda-resumen");
+        resumenDeuda.textContent = datos.deudas.numero_clientes
+            ? `${datos.deudas.numero_clientes} cliente(s) · ${formatoMoneda(datos.deudas.valor_total)}`
+            : "";
+
         const tbodyDeudas = document.getElementById("tabla-cierre-deudas-body");
         const vacioDeudas = document.getElementById("vacio-cierre-deudas");
         tbodyDeudas.innerHTML = "";
@@ -2939,9 +2951,9 @@
             vacioDeudas.style.display = "block";
         } else {
             vacioDeudas.style.display = "none";
-            datos.deudas.clientes.forEach((c) => {
+            datos.deudas.clientes.forEach((cli) => {
                 const tr = document.createElement("tr");
-                tr.innerHTML = `<td>${c.cliente}</td><td>${formatoMoneda(c.valor)}</td>`;
+                tr.innerHTML = `<td>${esc(cli.cliente)}</td><td>${formatoMoneda(cli.valor)}</td>`;
                 tbodyDeudas.appendChild(tr);
             });
         }
@@ -2952,19 +2964,13 @@
 
         document.getElementById("btn-guardar-cierre").style.display = cerrado ? "none" : "block";
 
-        actualizarValidacionCierre();
+        actualizarVeredictoCierre();
     }
 
     function abrirCierreVendedor(empleado) {
         cierreEmpleadoActual = empleado;
         ocultarErrorCierre();
         document.getElementById("cierre-nombre-vendedor").textContent = `Cierre de Ruta · ${empleado.nombre}`;
-        document.getElementById("cierre-vendedor").textContent = empleado.nombre;
-        document.getElementById("cierre-fecha").textContent = new Date().toLocaleDateString("es-CO", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-        });
         mostrarVistaCierre("formulario");
 
         bridge.obtenerResumenCierre(empleado.id, (json) => {
@@ -2977,9 +2983,12 @@
         ocultarErrorCierre();
         const observaciones = document.getElementById("cierre-observaciones").value.trim();
 
-        if (cierreDatosActuales.validacion.hay_perdida && !observaciones) {
+        // Solo se exige explicación cuando falta plata. Entregar de más no se bloquea:
+        // significa ventas sin registrar, y trancar el cierre no las registra.
+        if (cierreDatosActuales.cuenta.estado === "falta" && !observaciones) {
             mostrarErrorCierre(
-                "Hay cifras perdidas sin explicar. Describe en observaciones por qué no se completó el monto antes de cerrar el mes."
+                `Faltan ${formatoMoneda(cierreDatosActuales.cuenta.diferencia)} sin explicar. ` +
+                "Describe en observaciones por qué antes de cerrar el mes."
             );
             return;
         }
@@ -2999,6 +3008,14 @@
         });
     });
 
+    function fechaLargaHoy() {
+        return new Date().toLocaleDateString("es-CO", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+        });
+    }
+
     function nombreArchivoCierre() {
         const base = cierreEmpleadoActual ? cierreEmpleadoActual.nombre : "vendedor";
         return `Cierre_${base.trim().replace(/\s+/g, "_")}`;
@@ -3011,7 +3028,7 @@
         document.getElementById("imprimible-cierre-titulo").textContent =
             `Cierre de Ruta · ${cierreEmpleadoActual ? cierreEmpleadoActual.nombre : ""}`;
         document.getElementById("imprimible-cierre-fecha").textContent =
-            `Fecha: ${document.getElementById("cierre-fecha").textContent} — Hora del cierre: ${document.getElementById("cierre-hora").textContent}`;
+            `Fecha: ${fechaLargaHoy()} — ${document.getElementById("cierre-hora").textContent}`;
 
         const filaKV = (label, valor) => `<tr><td>${label}</td><td>${valor}</td></tr>`;
 
@@ -3029,19 +3046,27 @@
             filaKV("Total a crédito", formatoMoneda(datos.ventas.total_credito)) +
             filaKV("Clientes atendidos", datos.ventas.clientes_atendidos);
 
+        // Las mismas filas de "La cuenta" de la pantalla, en el mismo orden: el papel
+        // que se archiva tiene que contar la historia igual que la pantalla.
+        const c = datos.cuenta;
         document.getElementById("imprimible-cierre-dinero").innerHTML =
-            filaKV("Dinero entregado por el vendedor", formatoMoneda(datos.validacion.total_entregado)) +
-            filaKV("Saldo a cargo del vendedor", formatoMoneda(Math.max(0, datos.validacion.saldo_vendedor))) +
-            filaKV("Respaldado por fiados a clientes", formatoMoneda(datos.validacion.fiado_pendiente)) +
-            filaKV("Sin explicar", formatoMoneda(Math.max(0, datos.validacion.diferencia))) +
-            filaKV("¿Hay cifras perdidas?", datos.validacion.hay_perdida ? "Sí" : "No");
+            filaKV("Responde por", formatoMoneda(c.responde_por)) +
+            filaKV("Entregó en plata", formatoMoneda(c.entregado)) +
+            filaKV("Mercancía que todavía tiene", formatoMoneda(c.mercancia_en_poder)) +
+            filaKV("Fiado sin cobrar", formatoMoneda(c.fiado_pendiente)) +
+            filaKV("Respaldo", formatoMoneda(c.respaldo)) +
+            filaKV(
+                c.estado === "sobra" ? "Entregó de más" : "Falta por explicar",
+                formatoMoneda(Math.abs(c.diferencia))
+            );
 
         document.getElementById("imprimible-cierre-deudas").innerHTML =
             filaKV("Clientes con deuda", datos.deudas.numero_clientes) +
             filaKV("Valor total pendiente", formatoMoneda(datos.deudas.valor_total));
 
         document.getElementById("imprimible-cierre-validacion").textContent =
-            document.getElementById("cierre-validacion").textContent;
+            `${document.getElementById("cierre-veredicto-titulo").textContent}. ` +
+            document.getElementById("cierre-veredicto-detalle").textContent;
         document.getElementById("imprimible-cierre-observaciones").textContent =
             document.getElementById("cierre-observaciones").value || "Sin observaciones.";
     }

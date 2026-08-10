@@ -889,91 +889,114 @@
                         </div>
                     </div>
 
-                    <div class="grid-stats" id="grid-stats-cierre"></div>
+                    <!-- El veredicto va de primero y en una frase: es la única
+                         pregunta que el cierre tiene que responder. -->
+                    <div class="veredicto-cierre" id="cierre-veredicto">
+                        <div class="veredicto-titulo" id="cierre-veredicto-titulo"></div>
+                        <div class="veredicto-detalle" id="cierre-veredicto-detalle"></div>
+                    </div>
 
                     <div class="grid-cierre">
                         <div class="columna-cierre">
+                            <!-- La cuenta escrita como ecuación: de cuánto responde,
+                                 con qué lo respalda, y qué queda sin explicar. -->
                             <div class="tarjeta panel">
-                                <div class="panel-header"><h2>Información general</h2></div>
-                                <div class="fila-dos-campos">
-                                    <div class="campo-modal">
-                                        <label>Fecha</label>
-                                        <div class="valor-solo-lectura" id="cierre-fecha"></div>
-                                    </div>
-                                    <div class="campo-modal">
-                                        <label>Vendedor</label>
-                                        <div class="valor-solo-lectura" id="cierre-vendedor"></div>
-                                    </div>
+                                <div class="panel-header">
+                                    <h2>La cuenta</h2>
+                                    <span class="panel-header-nota" id="cierre-hora"></span>
                                 </div>
-                                <div class="campo-modal">
-                                    <label>Hora del cierre</label>
-                                    <div class="valor-solo-lectura" id="cierre-hora">Aún no se ha guardado el cierre</div>
-                                </div>
-                            </div>
-
-                            <div class="tarjeta panel">
-                                <div class="panel-header"><h2>Resumen de mercancía</h2></div>
-                                <table class="tabla-resumen-cierre">
+                                <table class="tabla-cuenta-cierre">
                                     <tbody>
-                                        <tr><td>Valor de mercancía entregada</td><td id="cierre-mercancia-entregada">$0</td></tr>
-                                        <tr><td>Cantidad de productos entregados</td><td id="cierre-cantidad-entregada">0</td></tr>
-                                        <tr><td>Valor de mercancía vendida</td><td id="cierre-mercancia-vendida">$0</td></tr>
-                                        <tr><td>Valor de mercancía devuelta</td><td id="cierre-mercancia-devuelta">$0</td></tr>
-                                        <tr><td>Cantidad de productos devueltos</td><td id="cierre-cantidad-devuelta">0</td></tr>
+                                        <tr class="fila-cabeza">
+                                            <td>Responde por</td>
+                                            <td id="cierre-responde-por">$0</td>
+                                        </tr>
+                                        <tr class="fila-nota">
+                                            <td colspan="2">
+                                                Mercancía que se le cargó, menos la que ya volvió
+                                                al inventario. Por eso puede ser menor que lo que
+                                                salió a la ruta.
+                                            </td>
+                                        </tr>
+                                        <tr class="fila-espacio"><td colspan="2"></td></tr>
+                                        <tr><td>Entregó en plata</td><td id="cierre-entregado">$0</td></tr>
+                                        <tr><td>Mercancía que todavía tiene</td><td id="cierre-merc-poder">$0</td></tr>
+                                        <tr><td>Fiado que sus clientes no han pagado</td><td id="cierre-fiado">$0</td></tr>
+                                        <tr class="fila-subtotal">
+                                            <td>Respaldo</td>
+                                            <td id="cierre-respaldo">$0</td>
+                                        </tr>
+                                        <tr class="fila-espacio"><td colspan="2"></td></tr>
+                                        <tr class="fila-total" id="fila-diferencia-cierre">
+                                            <td id="cierre-diferencia-rotulo">Diferencia</td>
+                                            <td id="cierre-diferencia">$0</td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
 
+                            <!-- De dónde salió la plata que entregó. Es lo que explica
+                                 una diferencia negativa: ventas que no se registraron. -->
                             <div class="tarjeta panel">
-                                <div class="panel-header"><h2>Resumen de ventas</h2></div>
-                                <table class="tabla-resumen-cierre">
+                                <div class="panel-header"><h2>Movimiento de plata</h2></div>
+                                <table class="tabla-cuenta-cierre">
                                     <tbody>
-                                        <tr><td>Número de ventas registradas</td><td id="cierre-numero-ventas">0</td></tr>
-                                        <tr><td>Total vendido</td><td id="cierre-total-vendido">$0</td></tr>
-                                        <tr><td>Total cobrado</td><td id="cierre-total-cobrado">$0</td></tr>
-                                        <tr><td>Total vendido a crédito</td><td id="cierre-total-credito">$0</td></tr>
-                                        <tr><td>Número de clientes atendidos</td><td id="cierre-clientes-atendidos">0</td></tr>
+                                        <tr><td>Cobró en sus ventas</td><td id="cierre-cobrado-ventas">$0</td></tr>
+                                        <tr><td>Le abonaron fiados</td><td id="cierre-cobrado-abonos">$0</td></tr>
+                                        <tr class="fila-subtotal">
+                                            <td>Cobró en total</td>
+                                            <td id="cierre-cobrado">$0</td>
+                                        </tr>
+                                        <tr><td>Le entregó a la empresa</td><td id="cierre-plata-entregada">$0</td></tr>
+                                        <tr class="fila-total" id="fila-plata-poder">
+                                            <td id="cierre-plata-rotulo">Plata en su poder</td>
+                                            <td id="cierre-plata-poder">$0</td>
+                                        </tr>
                                     </tbody>
                                 </table>
+                                <p class="ayuda-modal" id="cierre-plata-nota"></p>
                             </div>
                         </div>
 
                         <div class="columna-cierre">
                             <div class="tarjeta panel">
-                                <div class="panel-header"><h2>Dinero entregado por el vendedor</h2></div>
-                                <p class="modal-subtitulo-texto">
-                                    Total acumulado este mes, registrado desde "Detalles de mercancía" → Registrar entrega.
+                                <div class="panel-header"><h2>Qué pasó con la mercancía</h2></div>
+                                <table class="tabla-cuenta-cierre">
+                                    <tbody>
+                                        <tr>
+                                            <td>Salió a la ruta<span class="celda-nota" id="cierre-unidades-salio"></span></td>
+                                            <td id="cierre-merc-entregada">$0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Vendió<span class="celda-nota" id="cierre-unidades-vendio"></span></td>
+                                            <td id="cierre-merc-vendida">$0</td>
+                                        </tr>
+                                        <tr class="fila-subtotal">
+                                            <td>Le quedó sin vender<span class="celda-nota" id="cierre-unidades-quedo"></span></td>
+                                            <td id="cierre-merc-devuelta">$0</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <p class="ayuda-modal">
+                                    Valorada al precio al que la recibió, no al que la vendió:
+                                    aquí se mide la mercancía, no la ganancia.
                                 </p>
-                                <div class="resumen-asignacion">
-                                    <div class="resumen-asignacion-item">
-                                        <span>Total entregado</span>
-                                        <strong id="cierre-total-recibido">$0</strong>
-                                    </div>
-                                </div>
                             </div>
 
                             <div class="tarjeta panel">
-                                <div class="panel-header"><h2>Deudas</h2></div>
-                                <table class="tabla-resumen-cierre">
-                                    <tbody>
-                                        <tr><td>Número de clientes con deuda</td><td id="cierre-deuda-clientes">0</td></tr>
-                                        <tr><td>Valor total pendiente</td><td id="cierre-deuda-valor">$0</td></tr>
-                                    </tbody>
-                                </table>
+                                <div class="panel-header">
+                                    <h2>A quién le fió</h2>
+                                    <span class="panel-header-nota" id="cierre-deuda-resumen"></span>
+                                </div>
                                 <div class="tabla-scroll tabla-scroll-modal">
                                     <table class="tabla-inventario">
-                                        <thead><tr><th>Cliente</th><th>Deuda</th></tr></thead>
+                                        <thead><tr><th>Cliente</th><th>Le debe</th></tr></thead>
                                         <tbody id="tabla-cierre-deudas-body"></tbody>
                                     </table>
                                     <div class="estado-vacio" id="vacio-cierre-deudas" style="padding:16px; display:none;">
-                                        <p>Sin clientes con deuda pendiente.</p>
+                                        <p>No le fió a nadie este ciclo.</p>
                                     </div>
                                 </div>
-                            </div>
-
-                            <div class="tarjeta panel">
-                                <div class="panel-header"><h2>Validación automática</h2></div>
-                                <div class="aviso-vencimiento" id="cierre-validacion"></div>
                             </div>
 
                             <div class="tarjeta panel">

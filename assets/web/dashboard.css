@@ -2131,6 +2131,112 @@ table.tabla-inventario tr:last-child td {
     margin: 0 0 10px;
 }
 
+/* ---------- Cierre de Ruta ---------- */
+
+/* El veredicto encabeza la pantalla: es la única pregunta que el cierre responde. */
+.veredicto-cierre {
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    border-left: 5px solid;
+}
+
+.veredicto-titulo {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 3px;
+}
+
+.veredicto-detalle {
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.veredicto-cierre.cuadra {
+    background: #dcfce7;
+    border-color: #15803d;
+    color: #14532d;
+}
+
+.veredicto-cierre.falta {
+    background: #fee2e2;
+    border-color: var(--rojo);
+    color: #991b1b;
+}
+
+/* Entregar de más no es un error del vendedor: es un aviso de que hay ventas sin
+   registrar, así que va en tono de advertencia y no de alarma. */
+.veredicto-cierre.sobra {
+    background: #fef3c7;
+    border-color: var(--naranja);
+    color: #92400e;
+}
+
+/* La cuenta va como una operación, no como una lista de datos sueltos. */
+.tabla-cuenta-cierre {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tabla-cuenta-cierre td {
+    padding: 7px 0;
+    font-size: 13px;
+    color: var(--texto-principal);
+}
+
+.tabla-cuenta-cierre td:last-child {
+    text-align: right;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tabla-cuenta-cierre .celda-nota {
+    display: block;
+    font-size: 11px;
+    color: var(--texto-terciario);
+    font-weight: 400;
+}
+
+.tabla-cuenta-cierre .fila-cabeza td {
+    font-size: 15px;
+    font-weight: 700;
+    padding-bottom: 2px;
+}
+
+.tabla-cuenta-cierre .fila-nota td {
+    font-size: 11.5px;
+    color: var(--texto-secundario);
+    padding-top: 0;
+}
+
+.tabla-cuenta-cierre .fila-espacio td {
+    padding: 0;
+    height: 10px;
+}
+
+.tabla-cuenta-cierre .fila-subtotal td {
+    border-top: 1px solid var(--borde);
+    font-weight: 700;
+    padding-top: 9px;
+}
+
+.tabla-cuenta-cierre .fila-total td {
+    border-top: 2px solid var(--texto-principal);
+    font-size: 14.5px;
+    font-weight: 700;
+    padding-top: 10px;
+}
+
+.tabla-cuenta-cierre .fila-total.falta td { color: var(--rojo); }
+.tabla-cuenta-cierre .fila-total.sobra td { color: #b45309; }
+.tabla-cuenta-cierre .fila-total.cuadra td { color: #15803d; }
+
+.panel-header-nota {
+    font-size: 12px;
+    color: var(--texto-terciario);
+    font-weight: 500;
+}
+
 /* ---------- Configuración ---------- */
 
 .panel-configuracion {
