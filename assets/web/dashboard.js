@@ -1,6 +1,27 @@
 (function () {
     "use strict";
 
+    // Los scrolls (menos el del menú, que sigue siempre oculto) solo se ven
+    // mientras se hace scroll: se les agrega .scroll-activo al detectar el
+    // evento y se les quita solo si pasa un rato sin volver a hacer scroll.
+    (function () {
+        const temporizadores = new WeakMap();
+        document.addEventListener(
+            "scroll",
+            (e) => {
+                const el = e.target;
+                if (!el || el.nodeType !== 1 || el.classList.contains("sidebar")) return;
+                el.classList.add("scroll-activo");
+                clearTimeout(temporizadores.get(el));
+                temporizadores.set(
+                    el,
+                    setTimeout(() => el.classList.remove("scroll-activo"), 900)
+                );
+            },
+            true
+        );
+    })();
+
     let bridge = null;
 
     const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
@@ -125,12 +146,6 @@
 
     const contenedorNuevoCliente = document.getElementById("nuevo-cliente-contenedor");
     registrarMenuDesplegable(contenedorNuevoCliente, document.getElementById("btn-nuevo-cliente"));
-
-    const contenedorFiltrosCliente = document.getElementById("filtros-cliente-contenedor");
-    registrarMenuDesplegable(contenedorFiltrosCliente, document.getElementById("btn-filtros-cliente"));
-
-    const contenedorFiltrosVendedor = document.getElementById("filtros-vendedor-contenedor");
-    registrarMenuDesplegable(contenedorFiltrosVendedor, document.getElementById("btn-filtros-vendedor"));
 
     function cargarNotificaciones() {
         bridge.obtenerProductosBajoStock((json) => {
@@ -4746,19 +4761,23 @@
 
         const icono = document.getElementById("icono-accion-panel-vendedor");
         const botonAccion = document.getElementById("btn-accion-panel-vendedor");
+        const textoAccion = document.getElementById("texto-accion-panel-vendedor");
         const titulo = document.getElementById("panel-vendedor-titulo");
 
         if (vista === "info") {
             icono.innerHTML = ICONO_CALENDARIO_PANEL;
             botonAccion.title = "Ver calendario del vendedor";
+            textoAccion.textContent = "Calendario";
             titulo.textContent = "Información del vendedor";
         } else if (vista === "calendario") {
             icono.innerHTML = ICONO_VOLVER_PANEL;
             botonAccion.title = "Volver a la información";
+            textoAccion.textContent = "Volver";
             titulo.textContent = "Movimientos de mercancía";
         } else {
             icono.innerHTML = ICONO_VOLVER_PANEL;
             botonAccion.title = "Volver al calendario";
+            textoAccion.textContent = "Volver";
             titulo.textContent = "Detalle del día";
         }
     }
