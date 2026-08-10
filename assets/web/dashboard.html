@@ -62,13 +62,13 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span class="texto-oculto">Clientes</span>
             </li>
-            <li class="nav-item" data-seccion="ubicaciones" title="Ubicaciones">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                <span class="texto-oculto">Ubicaciones</span>
-            </li>
             <li class="nav-item" data-seccion="vendedores" title="Vendedores">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 <span class="texto-oculto">Vendedores</span>
+            </li>
+            <li class="nav-item" data-seccion="ubicaciones" title="Ubicaciones">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span class="texto-oculto">Ubicaciones</span>
             </li>
             <li class="nav-item" data-seccion="asignacion" title="Asignación de mercancía">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="14" height="11" rx="1.5"/><path d="M15 10h4l3 3v4h-7z"/><circle cx="6" cy="19" r="1.6"/><circle cx="17.5" cy="19" r="1.6"/></svg>
@@ -266,11 +266,13 @@
             <section class="seccion" id="seccion-inventario">
                 <div class="encabezado-seccion">
                     <h2>Inventario</h2>
+                </div>
+                <div class="encabezado-seccion">
+                    <div class="campo-busqueda campo-busqueda-ancha">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" id="input-buscar-producto" placeholder="Buscar producto..." />
+                    </div>
                     <div class="acciones-encabezado-seccion">
-                        <div class="campo-busqueda">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                            <input type="text" id="input-buscar-producto" placeholder="Buscar producto..." />
-                        </div>
                         <button class="boton-secundario" id="btn-ver-movimientos">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                             Movimientos
@@ -303,49 +305,43 @@
             <section class="seccion" id="seccion-clientes">
                 <div class="encabezado-seccion">
                     <h2>Clientes</h2>
-                    <div class="acciones-encabezado-seccion">
+                </div>
+                <div class="filtros-ventas">
+                    <div class="campo-modal campo-filtro-cliente-busqueda">
+                        <label>Buscar</label>
                         <div class="campo-busqueda">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-cliente" placeholder="Buscar cliente..." />
                         </div>
-                        <div class="topbar-notificaciones-contenedor" id="filtros-cliente-contenedor">
-                            <button class="boton-secundario boton-filtro" id="btn-filtros-cliente">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                                Filtros
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="campo-modal">
+                        <label>Departamento</label>
+                        <select id="filtro-cliente-departamento"><option value="">Todos</option></select>
+                    </div>
+                    <div class="campo-modal">
+                        <label>Municipio</label>
+                        <select id="filtro-cliente-municipio"><option value="">Todos</option></select>
+                    </div>
+                    <div class="campo-modal">
+                        <label>Corregimiento</label>
+                        <select id="filtro-cliente-corregimiento"><option value="">Todos</option></select>
+                    </div>
+                    <button class="boton-secundario" id="btn-limpiar-filtros-cliente">Limpiar</button>
+                    <div class="topbar-notificaciones-contenedor filtro-cliente-nuevo" id="nuevo-cliente-contenedor">
+                        <button class="boton-primario" id="btn-nuevo-cliente">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Nuevo cliente
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <div class="menu-notificaciones menu-nuevo-cliente" id="menu-nuevo-cliente">
+                            <button class="menu-usuario-item menu-item-neutro" id="btn-nuevo-cliente-natural">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                Persona natural
                             </button>
-                            <div class="menu-notificaciones menu-filtros" id="menu-filtros-cliente">
-                                <div class="campo-modal">
-                                    <label>Departamento</label>
-                                    <select id="filtro-cliente-departamento"><option value="">Todos</option></select>
-                                </div>
-                                <div class="campo-modal">
-                                    <label>Municipio</label>
-                                    <select id="filtro-cliente-municipio"><option value="">Todos</option></select>
-                                </div>
-                                <div class="campo-modal">
-                                    <label>Corregimiento</label>
-                                    <select id="filtro-cliente-corregimiento"><option value="">Todos</option></select>
-                                </div>
-                                <button class="boton-secundario boton-limpiar-filtros" id="btn-limpiar-filtros-cliente">Limpiar filtros</button>
-                            </div>
-                        </div>
-                        <div class="topbar-notificaciones-contenedor" id="nuevo-cliente-contenedor">
-                            <button class="boton-primario" id="btn-nuevo-cliente">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                Nuevo cliente
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                            <button class="menu-usuario-item menu-item-neutro" id="btn-nuevo-cliente-empresa">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="1.5"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+                                Empresa
                             </button>
-                            <div class="menu-notificaciones menu-nuevo-cliente" id="menu-nuevo-cliente">
-                                <button class="menu-usuario-item menu-item-neutro" id="btn-nuevo-cliente-natural">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                    Persona natural
-                                </button>
-                                <button class="menu-usuario-item menu-item-neutro" id="btn-nuevo-cliente-empresa">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="1.5"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
-                                    Empresa
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -487,10 +483,12 @@
             <section class="seccion" id="seccion-ventas">
                 <div class="encabezado-seccion">
                     <h2>Ventas</h2>
-                    <button class="boton-primario" id="btn-venta-directa">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Venta directa al cliente
-                    </button>
+                    <div class="acciones-encabezado-seccion">
+                        <button class="boton-primario" id="btn-venta-directa">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Venta directa al cliente
+                        </button>
+                    </div>
                 </div>
 
                 <p class="ayuda-modal">
@@ -585,11 +583,13 @@
             <section class="seccion" id="seccion-ubicaciones">
                 <div class="encabezado-seccion">
                     <h2>Ubicaciones</h2>
+                </div>
+                <div class="encabezado-seccion">
+                    <div class="campo-busqueda campo-busqueda-ancha">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" id="input-buscar-ubicacion" placeholder="Buscar ubicación..." />
+                    </div>
                     <div class="acciones-encabezado-seccion">
-                        <div class="campo-busqueda">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                            <input type="text" id="input-buscar-ubicacion" placeholder="Buscar ubicación..." />
-                        </div>
                         <button class="boton-primario" id="btn-nueva-ubicacion">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                             Nueva ubicación
@@ -618,38 +618,32 @@
             <section class="seccion" id="seccion-vendedores">
                 <div class="encabezado-seccion">
                     <h2>Vendedores</h2>
-                    <div class="acciones-encabezado-seccion">
+                </div>
+                <div class="filtros-ventas">
+                    <div class="campo-modal campo-filtro-cliente-busqueda">
+                        <label>Buscar</label>
                         <div class="campo-busqueda">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-vendedor" placeholder="Buscar vendedor..." />
                         </div>
-                        <div class="topbar-notificaciones-contenedor" id="filtros-vendedor-contenedor">
-                            <button class="boton-secundario boton-filtro" id="btn-filtros-vendedor">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                                Filtros
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                            </button>
-                            <div class="menu-notificaciones menu-filtros" id="menu-filtros-vendedor">
-                                <div class="campo-modal">
-                                    <label>Departamento</label>
-                                    <select id="filtro-vendedor-departamento"><option value="">Todos</option></select>
-                                </div>
-                                <div class="campo-modal">
-                                    <label>Municipio</label>
-                                    <select id="filtro-vendedor-municipio"><option value="">Todos</option></select>
-                                </div>
-                                <div class="campo-modal">
-                                    <label>Corregimiento</label>
-                                    <select id="filtro-vendedor-corregimiento"><option value="">Todos</option></select>
-                                </div>
-                                <button class="boton-secundario boton-limpiar-filtros" id="btn-limpiar-filtros-vendedor">Limpiar filtros</button>
-                            </div>
-                        </div>
-                        <button class="boton-primario" id="btn-nuevo-vendedor">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                            Nuevo vendedor
-                        </button>
                     </div>
+                    <div class="campo-modal">
+                        <label>Departamento</label>
+                        <select id="filtro-vendedor-departamento"><option value="">Todos</option></select>
+                    </div>
+                    <div class="campo-modal">
+                        <label>Municipio</label>
+                        <select id="filtro-vendedor-municipio"><option value="">Todos</option></select>
+                    </div>
+                    <div class="campo-modal">
+                        <label>Corregimiento</label>
+                        <select id="filtro-vendedor-corregimiento"><option value="">Todos</option></select>
+                    </div>
+                    <button class="boton-secundario" id="btn-limpiar-filtros-vendedor">Limpiar</button>
+                    <button class="boton-primario filtro-cliente-nuevo" id="btn-nuevo-vendedor">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Nuevo vendedor
+                    </button>
                 </div>
                 <div class="tabla-inventario-contenedor">
                     <table class="tabla-inventario">
@@ -676,6 +670,8 @@
                 <div id="asignacion-vista-tarjetas">
                     <div class="encabezado-seccion">
                         <h2>Asignación de mercancía</h2>
+                    </div>
+                    <div class="encabezado-seccion">
                         <div class="campo-busqueda">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-tarjeta-vendedor" placeholder="Buscar vendedor..." />
@@ -856,6 +852,8 @@
                 <div id="cierre-vista-tarjetas">
                     <div class="encabezado-seccion">
                         <h2>Cierre de Ruta</h2>
+                    </div>
+                    <div class="encabezado-seccion">
                         <div class="campo-busqueda">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-tarjeta-cierre" placeholder="Buscar vendedor..." />
@@ -1745,9 +1743,16 @@
     <div class="modal modal-ancho">
         <h3 id="titulo-modal-venta">Registrar venta</h3>
 
-        <div class="campo-modal">
+        <div class="campo-modal buscador-cliente-campo">
             <label>Cliente</label>
-            <select id="venta-cliente"></select>
+            <div class="buscador-cliente" id="buscador-cliente-venta">
+                <input type="text" class="buscador-cliente-input" id="venta-cliente-input"
+                       placeholder="Nombre, documento, teléfono, zona..." autocomplete="off" />
+                <button type="button" class="buscador-cliente-limpiar" id="venta-cliente-limpiar" title="Quitar cliente" style="display:none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+                <div class="buscador-cliente-lista" id="venta-cliente-lista"></div>
+            </div>
         </div>
 
         <div class="fila-dos-campos">
@@ -1829,9 +1834,16 @@
         </p>
 
         <div class="fila-dos-campos">
-            <div class="campo-modal">
+            <div class="campo-modal buscador-cliente-campo">
                 <label>Cliente</label>
-                <select id="directa-cliente"></select>
+                <div class="buscador-cliente" id="buscador-cliente-directa">
+                    <input type="text" class="buscador-cliente-input" id="directa-cliente-input"
+                           placeholder="Nombre, documento, teléfono, zona..." autocomplete="off" />
+                    <button type="button" class="buscador-cliente-limpiar" id="directa-cliente-limpiar" title="Quitar cliente" style="display:none;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                    <div class="buscador-cliente-lista" id="directa-cliente-lista"></div>
+                </div>
             </div>
             <div class="campo-modal">
                 <label>Fecha de la venta</label>
@@ -1958,8 +1970,9 @@
 <div class="overlay-panel" id="overlay-panel-vendedor">
     <div class="panel-flotante">
         <div class="panel-flotante-header">
-            <button class="boton-icono-panel" id="btn-accion-panel-vendedor" title="Ver calendario del vendedor">
+            <button class="boton-accion-panel-vendedor" id="btn-accion-panel-vendedor" title="Ver calendario del vendedor">
                 <svg id="icono-accion-panel-vendedor" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+                <span id="texto-accion-panel-vendedor">Calendario</span>
             </button>
             <h3 id="panel-vendedor-titulo">Información del vendedor</h3>
             <button class="boton-icono-panel boton-cerrar-panel" id="btn-cerrar-panel-vendedor" title="Cerrar">

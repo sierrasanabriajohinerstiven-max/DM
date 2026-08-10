@@ -27,7 +27,7 @@ EMPRESA = {
     "ciudad": "TAME - ARAUCA",
     "direccion": "Calle 11 #4-28",
     "telefonos": ["321 480 7590", "313 748 8428"],
-    "nit": "112233445-6",
+    "nit": "1005342152",
     "legal": [
         "Esta factura de venta se asimila en todos sus efectos legales a una letra de cambio "
         "según el artículo 671 del Código de Comercio y demás normas concordantes.",
