@@ -940,7 +940,8 @@ table.tabla-dashboard tr:last-child td {
 .encabezado-seccion {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
     margin-bottom: 18px;
 }
 
@@ -955,6 +956,10 @@ table.tabla-dashboard tr:last-child td {
     display: flex;
     align-items: center;
     gap: 10px;
+    /* Sin esto, en las secciones donde la búsqueda ya no es la última cosa del
+       header (ver .campo-busqueda-ancha) los botones se quedarían pegados justo
+       después de ella en vez de ir al otro extremo. */
+    margin-left: auto;
 }
 
 .campo-busqueda {
@@ -980,6 +985,18 @@ table.tabla-dashboard tr:last-child td {
     font-size: 13px;
     color: var(--texto-principal);
     width: 200px;
+}
+
+/* Buscador que vive suelto en el header (no adentro de .acciones-encabezado-seccion):
+   queda pegado al título en vez de arrinconado junto a los botones, y con sitio de
+   sobra para escribir. */
+.campo-busqueda-ancha {
+    flex: 1 1 260px;
+    max-width: 420px;
+}
+
+.campo-busqueda-ancha input {
+    width: 100%;
 }
 
 .boton-primario {
@@ -1163,6 +1180,9 @@ table.tabla-inventario tr:last-child td {
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.45);
+    /* Difumina lo que queda detrás en vez de solo oscurecerlo. */
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     display: none;
     align-items: center;
     justify-content: center;
@@ -1298,6 +1318,12 @@ table.tabla-inventario tr:last-child td {
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
+    /* Sin esto el ícono (SVG) queda inline junto al texto: se alinean por la
+       línea base en vez del centro, y sin espacio fijo entre los dos. Es lo
+       mismo que ya tenía .boton-primario. */
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .boton-secundario:hover {
@@ -1439,6 +1465,13 @@ table.tabla-inventario tr:last-child td {
 /* El libro de movimientos se lee de corrido: con 220px solo caben dos filas. */
 #overlay-movimientos .tabla-scroll-modal {
     max-height: min(60vh, 520px);
+}
+
+/* Con el ancho de modal normal (640px) las 6 columnas -Fecha, Producto, Tipo,
+   Cantidad, Stock y Motivo- no caben y la tabla saca scroll horizontal. Motivo
+   en particular necesita espacio: son frases, no una palabra. */
+#overlay-movimientos .modal {
+    width: min(920px, 95vw);
 }
 
 /* Dos listas en el mismo modal: cada una se queda con la mitad del alto util. */
@@ -1735,6 +1768,8 @@ table.tabla-inventario tr:last-child td {
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     display: none;
     align-items: center;
     justify-content: center;
