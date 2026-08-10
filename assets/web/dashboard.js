@@ -1,6 +1,27 @@
 (function () {
     "use strict";
 
+    // Los scrolls (menos el del menú, que sigue siempre oculto) solo se ven
+    // mientras se hace scroll: se les agrega .scroll-activo al detectar el
+    // evento y se les quita solo si pasa un rato sin volver a hacer scroll.
+    (function () {
+        const temporizadores = new WeakMap();
+        document.addEventListener(
+            "scroll",
+            (e) => {
+                const el = e.target;
+                if (!el || el.nodeType !== 1 || el.classList.contains("sidebar")) return;
+                el.classList.add("scroll-activo");
+                clearTimeout(temporizadores.get(el));
+                temporizadores.set(
+                    el,
+                    setTimeout(() => el.classList.remove("scroll-activo"), 900)
+                );
+            },
+            true
+        );
+    })();
+
     let bridge = null;
 
     const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
@@ -125,12 +146,6 @@
 
     const contenedorNuevoCliente = document.getElementById("nuevo-cliente-contenedor");
     registrarMenuDesplegable(contenedorNuevoCliente, document.getElementById("btn-nuevo-cliente"));
-
-    const contenedorFiltrosCliente = document.getElementById("filtros-cliente-contenedor");
-    registrarMenuDesplegable(contenedorFiltrosCliente, document.getElementById("btn-filtros-cliente"));
-
-    const contenedorFiltrosVendedor = document.getElementById("filtros-vendedor-contenedor");
-    registrarMenuDesplegable(contenedorFiltrosVendedor, document.getElementById("btn-filtros-vendedor"));
 
     function cargarNotificaciones() {
         bridge.obtenerProductosBajoStock((json) => {
@@ -2075,6 +2090,162 @@
         return `${dia}/${mes}/${anio}`;
     }
 
+    // ---------- Buscador de cliente ----------
+    // Reemplaza el <select> plano de elegir cliente en los modales de venta.
+    // Busca por nombre, documento, teléfono o zona a la vez y muestra el
+    // resultado con datos suficientes para distinguir homónimos.
+    function normalizarBusqueda(texto) {
+        return String(texto || "")
+            .normalize("NFD")
+            .replace(/[̀-ͯ]/g, "") // quita los acentos ya separados por NFD
+            .toLowerCase();
+    }
+
+    function resaltarCoincidencia(texto, consulta) {
+        const original = String(texto || "");
+        if (!consulta) return esc(original);
+        const normOriginal = normalizarBusqueda(original);
+        const normConsulta = normalizarBusqueda(consulta);
+        const i = normOriginal.indexOf(normConsulta);
+        if (i === -1) return esc(original);
+        return (
+            esc(original.slice(0, i)) +
+            "<mark>" + esc(original.slice(i, i + consulta.length)) + "</mark>" +
+            esc(original.slice(i + consulta.length))
+        );
+    }
+
+    function crearBuscadorCliente(prefijo) {
+        const input = document.getElementById(`${prefijo}-cliente-input`);
+        const lista = document.getElementById(`${prefijo}-cliente-lista`);
+        const btnLimpiar = document.getElementById(`${prefijo}-cliente-limpiar`);
+        const contenedor = document.getElementById(`buscador-cliente-${prefijo}`);
+
+        let clientes = [];
+        let seleccionado = null;
+        let resultados = [];
+        let resaltado = -1;
+
+        const CAMPOS_BUSQUEDA = [
+            "nombre", "identificacion", "telefono", "telefono_alterno",
+            "zona", "municipio", "departamento", "barrio", "direccion", "representante",
+        ];
+
+        function buscar(consulta) {
+            const q = normalizarBusqueda(consulta.trim());
+            if (!q) return clientes.slice(0, 30);
+            return clientes
+                .filter((c) => CAMPOS_BUSQUEDA.some((campo) => c[campo] && normalizarBusqueda(c[campo]).includes(q)))
+                .slice(0, 30);
+        }
+
+        function renderizarLista() {
+            if (resultados.length === 0) {
+                lista.innerHTML = `<div class="buscador-cliente-vacio">Sin resultados.</div>`;
+            } else {
+                const q = input.value.trim();
+                lista.innerHTML = resultados
+                    .map((c, i) => {
+                        const etiquetaTipo = c.tipo === "empresa" ? "Empresa" : "Natural";
+                        const linea2 = [
+                            resaltarCoincidencia(c.identificacion, q),
+                            c.telefono ? resaltarCoincidencia(c.telefono, q) : "",
+                            c.zona ? resaltarCoincidencia(c.zona, q) : "",
+                            c.municipio ? esc(c.municipio) : "",
+                        ].filter(Boolean).join(" · ");
+                        return `
+                            <div class="buscador-cliente-item ${i === resaltado ? "activo" : ""}" data-id="${c.id}">
+                                <div class="buscador-cliente-item-fila1">
+                                    <span class="buscador-cliente-nombre">${resaltarCoincidencia(c.nombre, q)}</span>
+                                    <span class="badge-tipo-cliente ${c.tipo}">${etiquetaTipo}</span>
+                                </div>
+                                <div class="buscador-cliente-item-fila2">${linea2}</div>
+                            </div>`;
+                    })
+                    .join("");
+                lista.querySelectorAll(".buscador-cliente-item").forEach((el) => {
+                    // mousedown y no click: dispara antes del blur del input, que si no
+                    // cerraría la lista primero y el clic caería sobre nada.
+                    el.addEventListener("mousedown", (e) => {
+                        e.preventDefault();
+                        seleccionar(parseInt(el.dataset.id, 10));
+                    });
+                });
+            }
+            lista.classList.add("abierta");
+        }
+
+        function abrir() {
+            resultados = buscar(input.value);
+            resaltado = resultados.length ? 0 : -1;
+            renderizarLista();
+        }
+
+        function cerrar() {
+            lista.classList.remove("abierta");
+        }
+
+        function seleccionar(id) {
+            const c = clientes.find((x) => x.id === id);
+            if (!c) return;
+            seleccionado = c;
+            input.value = `${c.nombre} — ${c.identificacion}`;
+            input.readOnly = true;
+            btnLimpiar.style.display = "flex";
+            cerrar();
+        }
+
+        function limpiar() {
+            seleccionado = null;
+            input.value = "";
+            input.readOnly = false;
+            btnLimpiar.style.display = "none";
+            input.focus();
+        }
+
+        input.addEventListener("input", abrir);
+        input.addEventListener("focus", () => {
+            if (!seleccionado) abrir();
+        });
+        input.addEventListener("keydown", (e) => {
+            if (seleccionado) return;
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (!lista.classList.contains("abierta")) return abrir();
+                resaltado = Math.min(resaltado + 1, resultados.length - 1);
+                renderizarLista();
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                resaltado = Math.max(resaltado - 1, 0);
+                renderizarLista();
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (resaltado >= 0 && resultados[resaltado]) seleccionar(resultados[resaltado].id);
+            } else if (e.key === "Escape") {
+                cerrar();
+            }
+        });
+        btnLimpiar.addEventListener("click", limpiar);
+        document.addEventListener("click", (e) => {
+            if (!contenedor.contains(e.target)) cerrar();
+        });
+
+        return {
+            cargar(listaClientes) {
+                clientes = listaClientes;
+            },
+            resetear() {
+                limpiar();
+            },
+            obtenerId() {
+                return seleccionado ? seleccionado.id : null;
+            },
+        };
+    }
+
+    const buscadorClienteVenta = crearBuscadorCliente("venta");
+    const buscadorClienteDirecta = crearBuscadorCliente("directa");
+
     // Vendedor contra el que se está registrando la venta. Antes se leía siempre de
     // asignacionEmpleadoActual, lo que ataba el modal a haber entrado por Asignación.
     let ventaVendedor = null;
@@ -2093,11 +2264,9 @@
         campoFecha.value = hoyISO();
         campoFecha.max = hoyISO();
 
+        buscadorClienteVenta.resetear();
         bridge.listarClientes((json) => {
-            const clientes = JSON.parse(json);
-            document.getElementById("venta-cliente").innerHTML = clientes
-                .map((c) => `<option value="${c.id}">${esc(c.nombre)} — ${esc(c.identificacion)}</option>`)
-                .join("");
+            buscadorClienteVenta.cargar(JSON.parse(json));
         });
 
         bridge.obtenerAsignacionesDelVendedor(ventaVendedor.id, (json) => {
@@ -2155,7 +2324,7 @@
 
     document.getElementById("btn-guardar-venta").addEventListener("click", () => {
         ocultarErrorVenta();
-        const clienteId = parseInt(document.getElementById("venta-cliente").value, 10);
+        const clienteId = buscadorClienteVenta.obtenerId();
         if (!clienteId) {
             mostrarErrorVenta("Selecciona un cliente.");
             return;
@@ -3999,11 +4168,9 @@
         document.getElementById("directa-monto-electronico").value = "";
         document.getElementById("directa-fecha").value = "";
 
+        buscadorClienteDirecta.resetear();
         bridge.listarClientes((json) => {
-            const select = document.getElementById("directa-cliente");
-            select.innerHTML = JSON.parse(json)
-                .map((c) => `<option value="${c.id}">${esc(c.nombre)} — ${esc(c.identificacion)}</option>`)
-                .join("");
+            buscadorClienteDirecta.cargar(JSON.parse(json));
         });
 
         bridge.productosConStock((json) => {
@@ -4026,7 +4193,7 @@
 
     document.getElementById("btn-guardar-venta-directa").addEventListener("click", () => {
         ocultarErrorDirecta();
-        const clienteId = parseInt(document.getElementById("directa-cliente").value, 10);
+        const clienteId = buscadorClienteDirecta.obtenerId();
         if (!clienteId) return mostrarErrorDirecta("Selecciona un cliente.");
 
         const tbody = document.getElementById("tabla-directa-productos-body");
@@ -4594,19 +4761,23 @@
 
         const icono = document.getElementById("icono-accion-panel-vendedor");
         const botonAccion = document.getElementById("btn-accion-panel-vendedor");
+        const textoAccion = document.getElementById("texto-accion-panel-vendedor");
         const titulo = document.getElementById("panel-vendedor-titulo");
 
         if (vista === "info") {
             icono.innerHTML = ICONO_CALENDARIO_PANEL;
             botonAccion.title = "Ver calendario del vendedor";
+            textoAccion.textContent = "Calendario";
             titulo.textContent = "Información del vendedor";
         } else if (vista === "calendario") {
             icono.innerHTML = ICONO_VOLVER_PANEL;
             botonAccion.title = "Volver a la información";
+            textoAccion.textContent = "Volver";
             titulo.textContent = "Movimientos de mercancía";
         } else {
             icono.innerHTML = ICONO_VOLVER_PANEL;
             botonAccion.title = "Volver al calendario";
+            textoAccion.textContent = "Volver";
             titulo.textContent = "Detalle del día";
         }
     }
