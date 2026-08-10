@@ -1745,9 +1745,16 @@
     <div class="modal modal-ancho">
         <h3 id="titulo-modal-venta">Registrar venta</h3>
 
-        <div class="campo-modal">
+        <div class="campo-modal buscador-cliente-campo">
             <label>Cliente</label>
-            <select id="venta-cliente"></select>
+            <div class="buscador-cliente" id="buscador-cliente-venta">
+                <input type="text" class="buscador-cliente-input" id="venta-cliente-input"
+                       placeholder="Nombre, documento, teléfono, zona..." autocomplete="off" />
+                <button type="button" class="buscador-cliente-limpiar" id="venta-cliente-limpiar" title="Quitar cliente" style="display:none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+                <div class="buscador-cliente-lista" id="venta-cliente-lista"></div>
+            </div>
         </div>
 
         <div class="fila-dos-campos">
@@ -1829,9 +1836,16 @@
         </p>
 
         <div class="fila-dos-campos">
-            <div class="campo-modal">
+            <div class="campo-modal buscador-cliente-campo">
                 <label>Cliente</label>
-                <select id="directa-cliente"></select>
+                <div class="buscador-cliente" id="buscador-cliente-directa">
+                    <input type="text" class="buscador-cliente-input" id="directa-cliente-input"
+                           placeholder="Nombre, documento, teléfono, zona..." autocomplete="off" />
+                    <button type="button" class="buscador-cliente-limpiar" id="directa-cliente-limpiar" title="Quitar cliente" style="display:none;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                    <div class="buscador-cliente-lista" id="directa-cliente-lista"></div>
+                </div>
             </div>
             <div class="campo-modal">
                 <label>Fecha de la venta</label>
