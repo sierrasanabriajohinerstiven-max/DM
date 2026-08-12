@@ -4645,6 +4645,10 @@
         venta: "Venta",
         devolucion_inventario: "Devolución a inventario",
         traslado_asignacion: "Traslado a nueva asignación",
+        entrega_dinero: "Entrega de dinero",
+        abono_cliente: "Abono de cliente",
+        produccion: "Producción",
+        ajuste_inventario: "Ajuste de inventario",
     };
 
     function cargarHistorial() {
