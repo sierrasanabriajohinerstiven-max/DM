@@ -1759,132 +1759,215 @@ table.tabla-inventario tr:last-child td {
 
 /* ---------- Calendario ---------- */
 
-.panel-calendario {
-    padding: 18px;
+/* ---------- Calendario estilo afiche ----------
+   Replica del formato impreso: mes grande arriba con la mascota al lado,
+   tablero con marco azul, banda azul con los dias de la semana y celdas
+   sueltas con el fin de semana resaltado. Lo usan tanto el calendario
+   completo de la seccion como el compacto del panel de vendedor. */
+
+.calendario-afiche {
+    display: flex;
+    flex-direction: column;
 }
 
-.panel-calendario-completo {
-    max-width: 560px;
+.calendario-afiche-completo {
+    max-width: 620px;
     margin: 0 auto;
 }
 
-.calendario-grid-completo .calendario-dia {
-    font-size: 14px;
-    gap: 5px;
-}
-
-.calendario-grid-completo .calendario-dia-puntos .punto {
-    width: 6px;
-    height: 6px;
-}
-
-.calendario-header {
+.calendario-afiche-encabezado {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
+    align-items: flex-end;
+    gap: 10px;
+    margin-bottom: 10px;
 }
 
-.calendario-header h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+.calendario-mascota {
+    width: auto;
+    height: 96px;
+    flex-shrink: 0;
+    /* Se apoya sobre el borde del tablero, como en el afiche. */
+    margin-bottom: -14px;
+    pointer-events: none;
+    user-select: none;
+}
+
+.calendario-afiche-titulo {
+    flex: 1;
+    text-align: center;
+    min-width: 0;
+}
+
+.calendario-mes-nombre {
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.04em;
     color: var(--azul-oscuro);
-    text-transform: capitalize;
+    text-transform: uppercase;
 }
 
-.boton-icono-calendario {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    border: none;
-    background: var(--bg-card-hover);
-    color: var(--texto-secundario);
+.calendario-anio {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--azul-claro);
+    margin-top: 3px;
+}
+
+.calendario-chispas {
+    display: flex;
+    align-items: flex-start;
+    gap: 3px;
+    color: var(--azul-claro);
+    flex-shrink: 0;
+    padding-bottom: 26px;
+}
+
+.calendario-chispas .chispa-grande {
+    width: 26px;
+    height: 26px;
+}
+
+.calendario-chispas .chispa-media {
+    width: 16px;
+    height: 16px;
+    margin-top: 12px;
+}
+
+.calendario-chispas .chispa-chica {
+    width: 10px;
+    height: 10px;
+    margin-top: 3px;
+}
+
+.calendario-tablero {
+    position: relative;
+    border: 2px solid var(--azul-medio);
+    border-radius: 18px;
+    background: var(--bg-card);
+    box-shadow: 0 6px 18px rgba(29, 78, 216, 0.12);
+}
+
+/* Flechas circulares montadas sobre el borde del tablero, a la altura de
+   la banda de dias de la semana. */
+.calendario-nav {
+    position: absolute;
+    top: 21px;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--azul-medio);
+    background: var(--bg-card);
+    color: var(--azul-medio);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    padding: 0;
+    z-index: 2;
+    transition: background 0.15s ease, color 0.15s ease;
 }
 
-.boton-icono-calendario:hover {
-    background: var(--azul-claro);
+.calendario-nav:hover {
+    background: var(--azul-medio);
     color: white;
+}
+
+.calendario-nav-anterior {
+    left: -14px;
+}
+
+.calendario-nav-siguiente {
+    right: -14px;
 }
 
 .calendario-dias-semana {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    margin-bottom: 4px;
+    background: var(--azul-medio);
+    border-radius: 14px 14px 0 0;
+    padding: 9px 0;
 }
 
 .calendario-dias-semana span {
     text-align: center;
-    font-size: 10.5px;
-    font-weight: 600;
-    color: var(--texto-terciario);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: white;
     text-transform: uppercase;
-    padding: 4px 0;
 }
 
 .calendario-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 3px;
+    gap: 5px;
+    padding: 10px;
 }
 
 .calendario-dia {
-    aspect-ratio: 1;
+    aspect-ratio: 1.12;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 3px;
+    border: 1.5px solid #e2e8f0;
     border-radius: 9px;
-    border: none;
-    background: transparent;
+    background: var(--bg-card);
     cursor: pointer;
-    font-size: 12.5px;
+    font-size: 13px;
+    font-weight: 600;
     color: var(--texto-principal);
     padding: 2px;
+    transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.calendario-dia:hover {
-    background: var(--bg-card-hover);
+/* Sabado y domingo: las dos ultimas columnas de cada fila van con fondo
+   azul palido, igual que en el afiche. */
+.calendario-grid > *:nth-child(7n + 6),
+.calendario-grid > *:nth-child(7n + 7) {
+    background: #eff6ff;
+}
+
+/* Solo los dias con actividad son clicables, asi que solo ellos reaccionan
+   al cursor; los demas conservan su fondo (incluido el azul del fin de
+   semana) sin ningun efecto. */
+.calendario-dia:not(.sin-actividad):not(.fuera-de-mes):hover {
+    border-color: var(--azul-claro);
+    background: #dbeafe;
 }
 
 .calendario-dia.fuera-de-mes {
-    color: var(--texto-terciario);
-    opacity: 0.45;
+    cursor: default;
+    color: transparent;
 }
 
 .calendario-dia.sin-actividad {
     cursor: default;
     color: var(--texto-terciario);
-    opacity: 0.55;
-}
-
-.calendario-dia.sin-actividad:hover {
-    background: transparent;
+    font-weight: 500;
 }
 
 .calendario-dia.hoy {
-    font-weight: 700;
+    border-color: var(--azul-claro);
+    border-width: 2px;
     color: var(--azul-medio);
-    box-shadow: inset 0 0 0 1.5px var(--azul-claro);
+    font-weight: 800;
 }
 
-.calendario-dia.seleccionado {
-    background: var(--azul-medio);
-    color: white;
-}
-
+.calendario-dia.seleccionado,
 .calendario-dia.seleccionado:hover {
-    background: var(--azul-oscuro);
+    background: var(--azul-medio);
+    border-color: var(--azul-medio);
+    color: white;
 }
 
 .calendario-dia-puntos {
     display: flex;
-    gap: 2px;
+    gap: 3px;
     height: 5px;
 }
 
@@ -1892,6 +1975,15 @@ table.tabla-inventario tr:last-child td {
     width: 5px;
     height: 5px;
     border-radius: 50%;
+}
+
+.calendario-grid-completo .calendario-dia {
+    font-size: 14px;
+}
+
+.calendario-grid-completo .calendario-dia-puntos .punto {
+    width: 6px;
+    height: 6px;
 }
 
 .punto-asignacion { background: var(--azul-claro); }
@@ -1905,9 +1997,11 @@ table.tabla-inventario tr:last-child td {
 .calendario-leyenda {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 14px;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 12px;
     font-size: 11px;
+    font-weight: 600;
     color: var(--texto-secundario);
 }
 
@@ -1915,6 +2009,85 @@ table.tabla-inventario tr:last-child td {
     display: flex;
     align-items: center;
     gap: 5px;
+}
+
+.calendario-chispas-pie {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 10px;
+    color: var(--azul-claro);
+}
+
+.calendario-chispas-pie .chispa {
+    width: 13px;
+    height: 13px;
+}
+
+.calendario-chispas-pie .chispa-punto {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--azul-claro);
+}
+
+/* Version compacta: la que vive dentro del panel flotante del vendedor. */
+.calendario-afiche-compacto .calendario-mascota {
+    height: 64px;
+    margin-bottom: -10px;
+}
+
+.calendario-afiche-compacto .calendario-mes-nombre {
+    font-size: 24px;
+}
+
+.calendario-afiche-compacto .calendario-anio {
+    font-size: 15px;
+}
+
+.calendario-afiche-compacto .calendario-chispas {
+    padding-bottom: 16px;
+}
+
+.calendario-afiche-compacto .calendario-chispas .chispa-grande {
+    width: 19px;
+    height: 19px;
+}
+
+.calendario-afiche-compacto .calendario-chispas .chispa-media {
+    width: 12px;
+    height: 12px;
+    margin-top: 9px;
+}
+
+.calendario-afiche-compacto .calendario-chispas .chispa-chica {
+    width: 8px;
+    height: 8px;
+}
+
+.calendario-afiche-compacto .calendario-dias-semana {
+    padding: 7px 0;
+}
+
+.calendario-afiche-compacto .calendario-dias-semana span {
+    font-size: 10px;
+}
+
+.calendario-afiche-compacto .calendario-nav {
+    top: 18px;
+    width: 24px;
+    height: 24px;
+}
+
+.calendario-afiche-compacto .calendario-grid {
+    gap: 4px;
+    padding: 8px;
+}
+
+.calendario-afiche-compacto .calendario-dia {
+    font-size: 12px;
+    border-radius: 8px;
 }
 
 .menu-dia-calendario {
@@ -2260,7 +2433,8 @@ table.tabla-inventario tr:last-child td {
     /* La factura y el listado ya traen su propio padding interno, y miden la hoja
        carta exacta: el padding de arriba los empujaba a una segunda página en blanco. */
     #area-imprimible-factura,
-    #area-imprimible-deudores {
+    #area-imprimible-deudores,
+    #area-imprimible-ingreso {
         padding: 0;
     }
 
@@ -2331,6 +2505,14 @@ table.tabla-inventario tr:last-child td {
 .panel-backups {
     padding: 18px 20px;
     margin-bottom: 16px;
+}
+
+/* El encabezado de este panel lleva botones, no un enlace: con el "baseline"
+   que trae .panel-header por defecto quedaban desalineados del título. */
+.panel-backups .panel-header {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
 .backups-info {
@@ -2621,6 +2803,9 @@ table.tabla-inventario tr:last-child td {
 .panel-configuracion {
     padding: 18px 20px;
     max-width: 620px;
+    /* Configuracion ya no tiene un solo panel: debajo van las copias de
+       seguridad, y sin esto los dos quedaban pegados. */
+    margin-bottom: 16px;
 }
 
 /* El plazo son dos o tres dígitos: un campo a todo lo ancho invita a escribir
@@ -3095,6 +3280,32 @@ table.factura-productos td.valor-total .simbolo {
 .factura-firma .espacio { height: 0.72cm; }
 .factura-firma .linea { width: 74%; margin: 0 auto; border-bottom: 1.2px solid #1226a8; }
 .factura-firma .rotulo { margin-top: 0.12cm; font-size: 8pt; font-weight: 800; }
+
+/* ----- Devoluciones del mismo dia en la hoja de ingreso de mercancia -----
+   Van aparte de la tabla y no restan del total: el papel deja constancia de
+   que ese dia entraron unas unidades y volvieron otras, sin mezclarlas.    */
+
+.ingreso-devoluciones {
+    margin-top: 0.35cm;
+    padding: 0.2cm 0.28cm;
+    border: 1.1px solid #1226a8;
+    border-radius: 0.12cm;
+    font-size: 7.5pt;
+    color: #101010;
+}
+
+.ingreso-devoluciones .rotulo {
+    font-weight: 800;
+    margin-bottom: 0.1cm;
+    color: #1226a8;
+}
+
+.ingreso-devoluciones .fila { line-height: 1.35; }
+
+.ingreso-devoluciones .fila.total {
+    margin-top: 0.1cm;
+    font-weight: 800;
+}
 
 /* ---------- Listado de clientes deudores ----------
    Comparte la hoja, el membrete y la tabla de la factura. Lo propio es que varias
