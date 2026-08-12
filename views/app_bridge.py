@@ -333,6 +333,10 @@ class AppBridge(QObject):
         return json.dumps(self.asignacion_controller.obtener_lista_hasta_fecha(empleado_id, fecha_iso))
 
     @Slot(int, str, result=str)
+    def obtenerIngresoDia(self, empleado_id, fecha_iso):
+        return json.dumps(self.asignacion_controller.ingreso_dia(empleado_id, fecha_iso))
+
+    @Slot(int, str, result=str)
     def exportarAsignacionExcel(self, empleado_id, nombre_sugerido):
         if self.view is None:
             return json.dumps({"ok": False, "error": "La ventana no está lista."})

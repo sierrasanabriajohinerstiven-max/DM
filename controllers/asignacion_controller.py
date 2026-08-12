@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import joinedload
 
+from config import EMPRESA
 from database.db import SessionLocal
 from models.asignacion import Asignacion, EstadoAsignacion
 from models.asignacion_detalle import AsignacionDetalle
@@ -586,6 +587,71 @@ class AsignacionController:
                 "productos": items,
                 "total_unidades": sum(i["cantidad"] for i in items),
                 "total_valor": sum(i["cantidad"] * i["precio"] for i in items),
+            }
+
+    def ingreso_dia(self, empleado_id: int, fecha_iso: str) -> dict:
+        """Movimientos de mercancia de un vendedor en un dia concreto, uno por uno.
+
+        A diferencia de obtener_lista_hasta_fecha, que devuelve el acumulado ya
+        sumado, aqui cada entrega y cada devolucion va por separado: si un dia
+        entraron 10 unidades de un producto y se devolvieron 4, se ven las dos
+        cosas y no un neto de 6. Las devoluciones se guardan como movimientos
+        negativos (ver registrar_devolucion), asi que el signo es lo que las
+        distingue.
+
+        Trae ademas los datos de la empresa porque esta lista se imprime como
+        comprobante del dia, y ese papel necesita el membrete. No pasa por
+        recibo_controller a proposito: alli el recibo se numera y se guarda, y
+        un ingreso diario no es un recibo aparte del ciclo.
+        """
+        fecha = date.fromisoformat(fecha_iso)
+        inicio_dia = datetime.combine(fecha, datetime.min.time())
+        fin_dia = datetime.combine(fecha, datetime.max.time())
+
+        with SessionLocal() as session:
+            empleado = session.get(Empleado, empleado_id)
+            if empleado is None:
+                return {"ok": False, "error": "Ese vendedor ya no existe."}
+
+            movimientos = (
+                session.query(AsignacionMovimiento)
+                .join(Asignacion, AsignacionMovimiento.asignacion_id == Asignacion.id)
+                .options(joinedload(AsignacionMovimiento.producto))
+                .filter(
+                    Asignacion.empleado_id == empleado_id,
+                    AsignacionMovimiento.fecha >= inicio_dia,
+                    AsignacionMovimiento.fecha <= fin_dia,
+                )
+                .order_by(AsignacionMovimiento.fecha)
+                .all()
+            )
+
+            def fila(m: AsignacionMovimiento) -> dict:
+                cantidad = abs(m.cantidad)
+                return {
+                    "hora": m.fecha.strftime("%H:%M"),
+                    "codigo": m.producto.codigo,
+                    "nombre": m.producto.nombre,
+                    "cantidad": cantidad,
+                    "precio": m.precio_unitario,
+                    "total": round(cantidad * m.precio_unitario, 2),
+                }
+
+            ingresos = [fila(m) for m in movimientos if m.cantidad > 0]
+            devoluciones = [fila(m) for m in movimientos if m.cantidad < 0]
+
+            return {
+                "ok": True,
+                "vendedor": empleado.nombre,
+                "documento": empleado.identificacion,
+                "fecha": fecha.strftime("%d/%m/%Y"),
+                "ingresos": ingresos,
+                "devoluciones": devoluciones,
+                "total_unidades": sum(i["cantidad"] for i in ingresos),
+                "total_valor": round(sum(i["total"] for i in ingresos), 2),
+                "devuelto_unidades": sum(d["cantidad"] for d in devoluciones),
+                "devuelto_valor": round(sum(d["total"] for d in devoluciones), 2),
+                "empresa": EMPRESA,
             }
 
     def exportar_excel(self, empleado_id: int, ruta: str) -> dict:
