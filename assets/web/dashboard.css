@@ -86,7 +86,6 @@ body {
     align-items: center;
     justify-content: space-between;
     background: linear-gradient(90deg, var(--sidebar-bg-oscuro) 0%, var(--sidebar-bg-claro) 100%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     padding: 0 20px;
     height: 58px;
     flex-shrink: 0;
@@ -423,7 +422,6 @@ body {
     display: flex;
     align-items: center;
     padding: 14px 16px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .btn-menu {
@@ -1000,6 +998,29 @@ table.tabla-dashboard tr:last-child td {
     margin-left: auto;
 }
 
+/* Excepcion: los encabezados de tipo "Volver + titulo" (detalle de mercancia,
+   asignacion, cierre de ruta, etc.) usan .acciones-encabezado-seccion como
+   unico/primer hijo para agrupar el boton de volver junto al h2. En ese caso
+   el margin-left:auto de arriba empujaba todo el bloque pegado al borde
+   derecho, que es justo lo que no se quiere aqui. */
+.encabezado-seccion > .acciones-encabezado-seccion:first-child {
+    margin-left: 0;
+}
+
+/* Boton "Volver" de esos encabezados: delineado azul alrededor del texto
+   para que resalte mas, en vez del gris plano que se perdia visualmente. */
+button[id^="btn-volver"],
+.boton-volver-dia {
+    color: var(--azul-medio);
+    text-shadow:
+        0 0 1px var(--azul-claro),
+        0 0 1px var(--azul-claro);
+    /* Pega el boton al borde izquierdo del encabezado, compensando el
+       padding interno del boton. */
+    margin-left: -10px;
+}
+
+
 .campo-busqueda {
     display: flex;
     align-items: center;
@@ -1122,34 +1143,69 @@ table.tabla-inventario tr:last-child td {
     align-items: center;
     padding: 3px 10px;
     border-radius: 999px;
+    border: 1px solid transparent;
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
+    /* Por si llega un tipo que no tiene variante de color definida abajo:
+       que se note igual con un marco gris en vez de quedar invisible. */
+    background: #f3f4f6;
+    color: var(--texto-secundario);
+    border-color: var(--borde);
 }
 
 .badge-tipo-historial.asignacion {
     background: #dbeafe;
     color: var(--azul-medio);
+    border-color: #93c5fd;
 }
 
 .badge-tipo-historial.cierre {
     background: #dcfce7;
     color: #15803d;
+    border-color: #86efac;
 }
 
 .badge-tipo-historial.venta {
     background: #ede9fe;
     color: var(--purpura);
+    border-color: #c4b5fd;
 }
 
 .badge-tipo-historial.devolucion_inventario {
     background: #fee2e2;
     color: var(--rojo);
+    border-color: #fca5a5;
 }
 
 .badge-tipo-historial.traslado_asignacion {
     background: #ffedd5;
     color: #c2410c;
+    border-color: #fdba74;
+}
+
+.badge-tipo-historial.entrega_dinero {
+    background: #fef9c3;
+    color: #a16207;
+    border-color: #fde68a;
+}
+
+.badge-tipo-historial.abono_cliente {
+    background: #dbeafe;
+    color: var(--azul-oscuro);
+    border-color: #93c5fd;
+}
+
+.badge-tipo-historial.produccion {
+    background: #e0e7ff;
+    color: #4338ca;
+    border-color: #c7d2fe;
+}
+
+.badge-tipo-historial.ajuste_inventario {
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #cbd5e1;
 }
 
 .panel-filtros-historial {
@@ -1398,19 +1454,70 @@ table.tabla-inventario tr:last-child td {
 }
 
 .tarjeta-vendedor {
+    position: relative;
     background: var(--bg-card);
-    border: 1px solid var(--borde);
+    border: 1px solid var(--azul-claro);
     border-radius: 14px;
     padding: 18px;
     display: flex;
     flex-direction: column;
     gap: 14px;
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.12), 0 8px 20px rgba(29, 78, 216, 0.12);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    transform-style: preserve-3d;
+    perspective: 800px;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+/* Destello que abarca toda la tarjeta de esquina a esquina. En reposo no
+   se mueve nada; solo al pasar el cursor cruza una vez, de la esquina
+   inferior izquierda a la superior derecha, y se detiene ahi hasta que el
+   cursor vuelve a salir y a entrar. */
+.tarjeta-vendedor::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        135deg,
+        rgba(59, 130, 246, 0) 15%,
+        rgba(191, 219, 254, 0.55) 50%,
+        rgba(59, 130, 246, 0) 85%
+    );
+    background-size: 300% 300%;
+    background-position: 0% 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.tarjeta-vendedor:hover::before {
+    animation: brillo-tarjeta-vendedor 0.9s ease-in-out;
+}
+
+@keyframes brillo-tarjeta-vendedor {
+    from {
+        background-position: 0% 100%;
+    }
+    to {
+        background-position: 100% 0%;
+    }
+}
+
+.tarjeta-vendedor > * {
+    position: relative;
+    z-index: 2;
+}
+
+.tarjeta-vendedor:hover {
+    transform: perspective(800px) rotateX(2deg) rotateY(-2deg) scale(1.03) translateZ(10px);
+    box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25), 0 20px 38px rgba(29, 78, 216, 0.28);
 }
 
 .tarjeta-vendedor-header {
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
 }
 
 .avatar-vendedor {
@@ -1427,16 +1534,26 @@ table.tabla-inventario tr:last-child td {
     flex-shrink: 0;
 }
 
+.tarjeta-vendedor-header > div {
+    min-width: 0;
+}
+
 .tarjeta-vendedor-header .nombre {
     font-size: 14px;
     font-weight: 600;
     color: var(--texto-principal);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .tarjeta-vendedor-header .documento {
     font-size: 12px;
     color: var(--texto-terciario);
     margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .tarjeta-vendedor-info {
@@ -1445,6 +1562,7 @@ table.tabla-inventario tr:last-child td {
     gap: 7px;
     padding-top: 12px;
     border-top: 1px solid var(--borde);
+    flex: 1;
 }
 
 .tarjeta-vendedor-info div {
@@ -1453,6 +1571,12 @@ table.tabla-inventario tr:last-child td {
     gap: 8px;
     font-size: 12.5px;
     color: var(--texto-secundario);
+    line-height: 1.35;
+}
+
+.tarjeta-vendedor-info div > span,
+.tarjeta-vendedor-info div {
+    overflow-wrap: anywhere;
 }
 
 .tarjeta-vendedor-info svg {
