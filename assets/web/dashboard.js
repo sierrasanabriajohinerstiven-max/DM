@@ -1154,6 +1154,7 @@
         document.getElementById("vendedor-zona").value = vendedor ? vendedor.zona : "";
         document.getElementById("vendedor-direccion").value = vendedor ? vendedor.direccion : "";
         document.getElementById("vendedor-referencia").value = vendedor ? vendedor.referencia || "" : "";
+        document.getElementById("error-vendedor").style.display = "none";
 
         overlayVendedor.classList.add("abierto");
     }
@@ -1164,11 +1165,12 @@
     overlayVendedor.addEventListener("click", (e) => { if (e.target === overlayVendedor) cerrarModalVendedor(); });
 
     document.getElementById("btn-guardar-vendedor").addEventListener("click", () => {
+        const error = document.getElementById("error-vendedor");
+        error.style.display = "none";
+
         const nombre = document.getElementById("vendedor-nombre").value.trim();
         const identificacion = document.getElementById("vendedor-identificacion").value.trim();
         const correo = document.getElementById("vendedor-correo").value.trim();
-
-        if (!nombre || !identificacion || !correo) return;
 
         const datos = {
             nombre,
@@ -1186,7 +1188,16 @@
             referencia: document.getElementById("vendedor-referencia").value.trim(),
         };
 
-        const alTerminar = () => {
+        // Antes esto cerraba el modal pasara lo que pasara. Si el guardado
+        // fallaba (un documento repetido, un campo obligatorio vacio) el
+        // vendedor no quedaba creado y la pantalla no decia nada.
+        const alTerminar = (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
             cerrarModalVendedor();
             cargarVendedores();
         };
