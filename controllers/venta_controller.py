@@ -19,6 +19,7 @@ from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
 from utils.numero_a_letras import pesos_en_letras
 from utils.fechas import etiquetas_de_ciclos
+from utils.ciclos import asignacion_vigente
 
 ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
 
@@ -67,7 +68,11 @@ class VentaController:
             ]
 
     def _asignacion_para_venta(self, session, empleado_id: int, asignacion_id: int | None):
-        """La asignacion elegida, o la del mes en curso si no se especifico ninguna."""
+        """La asignacion elegida, o la del mes en curso si no se especifico ninguna.
+
+        Cuando el mes tiene varios ciclos hay que quedarse con el que sigue
+        abierto: cargarle una venta a un ciclo ya cerrado le movería las cuentas
+        despues de haberlas cuadrado."""
         consulta = session.query(Asignacion).options(
             joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto)
         )
@@ -75,9 +80,11 @@ class VentaController:
             return consulta.filter(
                 Asignacion.id == asignacion_id, Asignacion.empleado_id == empleado_id
             ).first()
-        return consulta.filter(
-            Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual()
-        ).first()
+        return asignacion_vigente(
+            consulta.filter(
+                Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual()
+            )
+        )
 
     def productos_disponibles(self, empleado_id: int, asignacion_id: int | None = None) -> list[dict]:
         """Mercancia que el vendedor todavia tiene en mano (asignada - vendida)."""
