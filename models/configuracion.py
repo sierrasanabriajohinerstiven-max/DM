@@ -22,6 +22,7 @@ class Configuracion(Base):
 
 
 CLAVE_DIAS_PLAZO_FIADO = "dias_plazo_fiado"
+CLAVE_VARIOS_CICLOS_MES = "permitir_varios_ciclos_mes"
 
 
 def obtener_entero(session, clave: str, por_defecto: int) -> int:
@@ -35,6 +36,21 @@ def obtener_entero(session, clave: str, por_defecto: int) -> int:
         return int(registro.valor)
     except (TypeError, ValueError):
         return por_defecto
+
+
+def obtener_booleano(session, clave: str, por_defecto: bool) -> bool:
+    """El ajuste como si/no. Se guarda como "1" o "0".
+
+    Cualquier otro texto cae al por defecto: un valor a medio escribir no puede
+    terminar activando un permiso por accidente."""
+    registro = session.get(Configuracion, clave)
+    if registro is None:
+        return por_defecto
+    if registro.valor == "1":
+        return True
+    if registro.valor == "0":
+        return False
+    return por_defecto
 
 
 def guardar(session, clave: str, valor) -> None:

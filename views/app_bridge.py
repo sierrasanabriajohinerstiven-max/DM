@@ -300,6 +300,12 @@ class AppBridge(QObject):
     def guardarDiasPlazoFiado(self, dias):
         return json.dumps(self.configuracion_controller.guardar_dias_plazo_fiado(dias))
 
+    @Slot(bool, result=str)
+    def guardarPermitirVariosCiclosMes(self, activo):
+        return json.dumps(
+            self.configuracion_controller.guardar_permitir_varios_ciclos_mes(activo)
+        )
+
     @Slot(result=str)
     def listarMercancias(self):
         return json.dumps(self.mercancia_controller.listar())

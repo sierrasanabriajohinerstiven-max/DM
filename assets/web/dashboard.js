@@ -2750,8 +2750,37 @@
             campo.max = c.plazo_maximo;
             document.getElementById("error-config-plazo").style.display = "none";
             document.getElementById("ok-config-plazo").style.display = "none";
+
+            document.getElementById("config-varios-ciclos").checked = c.permitir_varios_ciclos_mes;
+            document.getElementById("error-config-ciclos").style.display = "none";
+            document.getElementById("ok-config-ciclos").style.display = "none";
         });
     }
+
+    // Un interruptor no necesita boton de guardar: se aplica al momento. Si el
+    // guardado fallara, se devuelve la palanca a donde estaba para que no quede
+    // mostrando algo distinto de lo que hay en la base.
+    document.getElementById("config-varios-ciclos").addEventListener("change", (e) => {
+        const activo = e.target.checked;
+        const error = document.getElementById("error-config-ciclos");
+        const ok = document.getElementById("ok-config-ciclos");
+        error.style.display = "none";
+        ok.style.display = "none";
+
+        bridge.guardarPermitirVariosCiclosMes(activo, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                e.target.checked = !activo;
+                error.textContent = res.error || "No se pudo guardar el ajuste.";
+                error.style.display = "block";
+                return;
+            }
+            ok.textContent = res.permitir_varios_ciclos_mes
+                ? "Listo: ahora puedes asignar mercancía otra vez en el mismo mes, aunque el vendedor ya haya cerrado ruta."
+                : "Listo: cada vendedor vuelve a recibir mercancía una sola vez al mes.";
+            ok.style.display = "block";
+        });
+    });
 
     document.getElementById("btn-guardar-plazo").addEventListener("click", () => {
         const error = document.getElementById("error-config-plazo");
