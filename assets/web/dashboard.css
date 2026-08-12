@@ -31,14 +31,19 @@
 /* ---------- Scroll delgado y azul en toda la app ---------- */
 /* Invisible en reposo; solo aparece mientras se hace scroll (ver el
    listener de "scroll" en dashboard.js que agrega/quita .scroll-activo).
-   El menu lateral queda fuera de esto a propósito: sigue siempre oculto. */
+   El menu lateral queda fuera de esto a propósito: sigue siempre oculto.
+
+   El ancho se mantiene SIEMPRE en "thin" y lo unico que cambia es el color
+   del pulgar. Alternar entre "none" y "thin" hacia aparecer y desaparecer
+   la barra, y con ella se corria toda la interfaz unos 10px: al terminar el
+   scroll los botones se movian bajo el cursor y el primer clic se perdia,
+   obligando a hacer doble clic en toda la aplicacion. */
 * {
-    scrollbar-width: none;
+    scrollbar-width: thin;
     scrollbar-color: transparent transparent;
 }
 
 *.scroll-activo {
-    scrollbar-width: thin;
     scrollbar-color: var(--azul-claro) transparent;
 }
 
