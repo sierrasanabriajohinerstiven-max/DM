@@ -13,8 +13,10 @@ from models.producto import Producto
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
 from controllers.cartera_controller import cuentas_asignacion
+from controllers.configuracion_controller import permitir_varios_ciclos_mes
 from controllers.inventario_controller import registrar_movimiento
 from models.movimiento_inventario import TipoMovimiento
+from utils.ciclos import asignacion_vigente
 from utils.festivos_colombia import ultimo_dia_habil_mes
 
 
@@ -116,14 +118,13 @@ class AsignacionController:
 
     def obtener_asignacion(self, empleado_id: int) -> dict:
         with SessionLocal() as session:
-            asignacion = (
+            asignacion = asignacion_vigente(
                 session.query(Asignacion)
                 .options(
                     joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
                     joinedload(Asignacion.entregas),
                 )
                 .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
-                .first()
             )
             if asignacion is None:
                 return {
@@ -225,18 +226,38 @@ class AsignacionController:
         return {"ok": True}
 
     def _obtener_o_crear_asignacion(self, session, empleado_id: int) -> Asignacion:
-        """La (unica) asignacion del mes en curso para el vendedor, o una nueva si no tiene."""
+        """El ciclo de mercancia del mes en curso para el vendedor, o uno nuevo.
+
+        Normalmente hay un solo ciclo por mes. Si el del mes ya se cerro, lo que
+        pasa depende del ajuste "permitir varios ciclos por mes":
+
+        - Apagado (como siempre): se devuelve el ciclo cerrado tal cual, y quien
+          llame responde el error de que el mes ya esta cerrado.
+        - Encendido: se abre un ciclo nuevo del mismo mes. La base ya lo admite
+          (no hay restriccion de un ciclo por periodo) y las pantallas los
+          distinguen con `etiquetas_de_ciclos`.
+        """
         periodo = _periodo_actual()
-        asignacion = (
-            session.query(Asignacion)
-            .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == periodo)
-            .first()
+        asignacion = asignacion_vigente(
+            session.query(Asignacion).filter(
+                Asignacion.empleado_id == empleado_id, Asignacion.periodo == periodo
+            )
         )
+
+        if (
+            asignacion is not None
+            and asignacion.estado == EstadoAsignacion.CERRADA
+            and permitir_varios_ciclos_mes(session)
+        ):
+            asignacion = None
+
         if asignacion is None:
             asignacion = Asignacion(
                 empleado_id=empleado_id,
                 periodo=periodo,
                 fecha_creacion=datetime.now(),
+                # La misma regla de siempre, tambien para un ciclo que arranca a
+                # mitad de mes: se responde por el al cerrar el mes.
                 fecha_limite=ultimo_dia_habil_mes(periodo.year, periodo.month),
             )
             session.add(asignacion)
@@ -547,10 +568,10 @@ class AsignacionController:
         periodo = fecha.replace(day=1)
 
         with SessionLocal() as session:
-            asignacion = (
-                session.query(Asignacion)
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == periodo)
-                .first()
+            asignacion = asignacion_vigente(
+                session.query(Asignacion).filter(
+                    Asignacion.empleado_id == empleado_id, Asignacion.periodo == periodo
+                )
             )
             if asignacion is None:
                 return {"productos": [], "total_unidades": 0, "total_valor": 0.0}
@@ -659,14 +680,13 @@ class AsignacionController:
         from openpyxl.styles import Font
 
         with SessionLocal() as session:
-            asignacion = (
+            asignacion = asignacion_vigente(
                 session.query(Asignacion)
                 .options(
                     joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
                     joinedload(Asignacion.empleado),
                 )
                 .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
-                .first()
             )
             if asignacion is None:
                 return {"ok": False, "error": "No hay mercancía asignada para este vendedor."}
