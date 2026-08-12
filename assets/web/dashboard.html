@@ -1252,31 +1252,6 @@
                     <h2>Configuración</h2>
                 </div>
 
-                <div class="tarjeta panel panel-configuracion">
-                    <div class="panel-header"><h2>Plazo de los fiados</h2></div>
-                    <p class="ayuda-modal">
-                        Días que tiene un cliente para pagar lo que se le fía. De aquí sale
-                        la fecha de vencimiento y el semáforo de colores del listado de
-                        clientes deudores.
-                    </p>
-
-                    <div class="campo-modal campo-plazo">
-                        <label>Días de plazo</label>
-                        <input type="number" id="config-dias-plazo" min="1" max="365" step="1" />
-                    </div>
-
-                    <div class="aviso-vencimiento" id="config-aviso-plazo">
-                        El vencimiento no se guarda con cada deuda: se calcula. Cambiar este
-                        número mueve la fecha de vencimiento de <strong>todas</strong> las
-                        deudas pendientes, también las de meses anteriores.
-                    </div>
-
-                    <p class="texto-error" id="error-config-plazo" style="display:none;"></p>
-                    <p class="mensaje-ok" id="ok-config-plazo" style="display:none;"></p>
-
-                    <button class="boton-primario" id="btn-guardar-plazo">Guardar plazo</button>
-                </div>
-
                 <!-- Copias de seguridad: antes tenía su propia entrada en el menú.
                      Vive aquí porque es un ajuste del negocio, no una pantalla de
                      trabajo diario. -->
@@ -1332,6 +1307,61 @@
                     <div class="estado-vacio" id="vacio-backups" style="display:none; padding:40px;">
                         <p>Todavía no hay copias de seguridad.</p>
                     </div>
+                </div>
+
+                <div class="tarjeta panel panel-configuracion">
+                    <div class="panel-header"><h2>Plazo de los fiados</h2></div>
+                    <p class="ayuda-modal">
+                        Días que tiene un cliente para pagar lo que se le fía. De aquí sale
+                        la fecha de vencimiento y el semáforo de colores del listado de
+                        clientes deudores.
+                    </p>
+
+                    <div class="campo-modal campo-plazo">
+                        <label>Días de plazo</label>
+                        <input type="number" id="config-dias-plazo" min="1" max="365" step="1" />
+                    </div>
+
+                    <div class="aviso-vencimiento" id="config-aviso-plazo">
+                        El vencimiento no se guarda con cada deuda: se calcula. Cambiar este
+                        número mueve la fecha de vencimiento de <strong>todas</strong> las
+                        deudas pendientes, también las de meses anteriores.
+                    </div>
+
+                    <p class="texto-error" id="error-config-plazo" style="display:none;"></p>
+                    <p class="mensaje-ok" id="ok-config-plazo" style="display:none;"></p>
+
+                    <button class="boton-primario" id="btn-guardar-plazo">Guardar plazo</button>
+                </div>
+
+                <div class="tarjeta panel panel-configuracion">
+                    <div class="panel-header"><h2>Ciclos de mercancía</h2></div>
+                    <p class="ayuda-modal">
+                        Normalmente cada vendedor recibe mercancía una vez al mes: cuando
+                        cierra ruta, su ciclo queda cerrado y hay que esperar al mes
+                        siguiente para volver a asignarle.
+                    </p>
+
+                    <label class="fila-interruptor">
+                        <span class="interruptor">
+                            <input type="checkbox" id="config-varios-ciclos" />
+                            <span class="interruptor-pista"></span>
+                        </span>
+                        <span class="fila-interruptor-texto">
+                            <strong>Permitir varios ciclos en el mismo mes</strong>
+                            <span>Deja volver a asignarle mercancía a un vendedor que ya cerró ruta, sin esperar al mes siguiente.</span>
+                        </span>
+                    </label>
+
+                    <div class="aviso-vencimiento">
+                        Cada ciclo lleva sus propias cuentas y se distingue en las pantallas
+                        como <strong>«ciclo 1»</strong>, <strong>«ciclo 2»</strong>… Las ventas
+                        se cargan siempre al ciclo abierto, y la fecha límite sigue siendo el
+                        fin de mes, también para un ciclo que empiece a mitad de mes.
+                    </div>
+
+                    <p class="texto-error" id="error-config-ciclos" style="display:none;"></p>
+                    <p class="mensaje-ok" id="ok-config-ciclos" style="display:none;"></p>
                 </div>
             </section>
 

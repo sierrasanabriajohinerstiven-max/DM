@@ -14,24 +14,11 @@ from models.historial import TipoAccionHistorial
 from controllers.venta_controller import VentaController, _rango_periodo, _periodo_actual
 from controllers.historial_controller import HistorialController
 from controllers.cartera_controller import cuentas_asignacion
+from utils.ciclos import asignacion_vigente
 
 
 def _formato_moneda(valor: float) -> str:
     return f"${valor:,.0f}".replace(",", ".")
-
-
-def _asignacion_vigente(consulta):
-    """El ciclo que le corresponde al cierre cuando el mes tiene varios.
-
-    Se prefiere el que sigue abierto; si ya estan todos cerrados, el mas reciente.
-    Antes se tomaba `.first()`, que devolvia un ciclo arbitrario: con dos ciclos en
-    el mismo mes podia mostrar las cifras del equivocado, o rechazar el cierre de
-    uno abierto porque el otro ya estaba cerrado."""
-    asignaciones = consulta.order_by(Asignacion.id.desc()).all()
-    if not asignaciones:
-        return None
-    abiertas = [a for a in asignaciones if a.estado == EstadoAsignacion.ABIERTA]
-    return abiertas[0] if abiertas else asignaciones[0]
 
 
 def _valor_en_poder(asignacion: Asignacion) -> float:
@@ -155,7 +142,7 @@ class CierreController:
 
     def obtener_resumen(self, empleado_id: int) -> dict:
         with SessionLocal() as session:
-            asignacion = _asignacion_vigente(
+            asignacion = asignacion_vigente(
                 session.query(Asignacion)
                 .options(
                     joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
@@ -224,7 +211,7 @@ class CierreController:
 
     def guardar_cierre(self, empleado_id: int, datos: dict) -> dict:
         with SessionLocal() as session:
-            asignacion = _asignacion_vigente(
+            asignacion = asignacion_vigente(
                 session.query(Asignacion)
                 .options(joinedload(Asignacion.detalles), joinedload(Asignacion.entregas))
                 .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
