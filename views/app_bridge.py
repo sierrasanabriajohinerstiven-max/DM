@@ -248,13 +248,15 @@ class AppBridge(QObject):
             ]
         )
 
-    @Slot(str)
+    @Slot(str, result=str)
     def crearEmpleado(self, datos_json):
-        self.empleado_controller.crear(json.loads(datos_json))
+        return json.dumps(self.empleado_controller.crear(json.loads(datos_json)))
 
-    @Slot(int, str)
+    @Slot(int, str, result=str)
     def editarEmpleado(self, empleado_id, datos_json):
-        self.empleado_controller.editar(empleado_id, json.loads(datos_json))
+        return json.dumps(
+            self.empleado_controller.editar(empleado_id, json.loads(datos_json))
+        )
 
     @Slot(int)
     def eliminarEmpleado(self, empleado_id):
