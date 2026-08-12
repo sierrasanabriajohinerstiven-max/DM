@@ -61,7 +61,7 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "backups", "configuracion"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "configuracion"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
@@ -75,8 +75,7 @@
         cierre: { titulo: "Cierre de Ruta", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
         historial: { titulo: "Historial de acciones", subtitulo: "Todos los movimientos registrados en el sistema" },
-        backups: { titulo: "Copias de seguridad", subtitulo: "Respalda y restaura los datos del negocio" },
-        configuracion: { titulo: "Configuración", subtitulo: "Ajustes del negocio" },
+        configuracion: { titulo: "Configuración", subtitulo: "Ajustes del negocio y copias de seguridad" },
     };
 
     const navItems = document.querySelectorAll(".nav-item");
@@ -103,8 +102,12 @@
             if (nombre === "cierre") cargarTarjetasCierre();
             if (nombre === "calendario") cargarCalendario();
             if (nombre === "historial") cargarHistorial();
-            if (nombre === "backups") cargarBackups();
-            if (nombre === "configuracion") cargarConfiguracion();
+            // Las copias de seguridad ya no son una seccion propia: viven dentro
+            // de Configuracion, asi que se cargan junto con ella.
+            if (nombre === "configuracion") {
+                cargarConfiguracion();
+                cargarBackups();
+            }
             if (nombre === "dashboard") cargarDashboard();
         } else {
             placeholderTitulo.textContent = info.titulo;
@@ -2595,6 +2598,147 @@
         return `${clase}_${datos.consecutivo}_${quien}`;
     }
 
+    // Hoja imprimible del ingreso de mercancia de un dia. Usa la misma cascara
+    // visual de la factura (adornos, logo, membrete y tabla), pero sin numero de
+    // recibo: el consecutivo pertenece al ciclo completo, no a un dia suelto.
+    function hojaIngresoDia(datos, productos, indice, totalHojas) {
+        const esUltima = indice === totalHojas - 1;
+        const altoFila = (FACTURA_ALTO_TABLA_CM / LISTADO_FILAS_POR_HOJA).toFixed(3);
+        const e = datos.empresa;
+
+        let filas = "";
+        for (let i = 0; i < LISTADO_FILAS_POR_HOJA; i += 1) {
+            const p = productos[i];
+            filas += p
+                ? `<tr>
+                       <td class="nombre">${esc(p.nombre)}</td>
+                       <td>${p.cantidad}</td>
+                       <td>${moneda(p.precio)}</td>
+                       <td>${moneda(p.total)}</td>
+                   </tr>`
+                : `<tr><td class="nombre"></td><td></td><td></td><td></td></tr>`;
+        }
+
+        return `
+        <div class="factura-hoja" style="--factura-alto-fila: ${altoFila}cm">
+            <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+            </svg>
+            <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+            </svg>
+
+            <div class="factura-contenido">
+                <div class="factura-enc">
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+
+                    <div class="factura-datos">
+                        <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
+                        <div class="factura-lema">${esc(e.lema)}</div>
+                        <div class="factura-contacto">
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
+                        </div>
+                        <div class="factura-contacto">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <div>${e.telefonos.map(esc).join("<br />")}</div>
+                        </div>
+                        <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
+                    </div>
+
+                    <div>
+                        <div class="factura-caja-numero">
+                            <div class="rotulo">INGRESO DE<br />MERCANCÍA</div>
+                        </div>
+                        <div class="factura-fecha">
+                            <div class="rotulo">FECHA:</div>
+                            <div class="factura-fecha-campos">
+                                <span class="factura-campo">${esc(datos.fecha)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="factura-separador" />
+                <hr class="factura-separador" />
+
+                <div class="factura-cliente">
+                    <div class="factura-fila">
+                        <label>VENDEDOR:</label>
+                        <span class="factura-campo ancho">${esc(datos.vendedor)}</span>
+                        <label>DOCUMENTO:</label>
+                        <span class="factura-campo corto">${esc(datos.documento)}</span>
+                    </div>
+                </div>
+
+                <table class="factura-productos">
+                    <colgroup>
+                        <col style="width: 50%" /><col style="width: 14%" />
+                        <col style="width: 18%" /><col style="width: 18%" />
+                    </colgroup>
+                    <thead>
+                        <tr><th>PRODUCTO</th><th>CANTIDAD</th><th>PRECIO UNITARIO</th><th>SUBTOTAL</th></tr>
+                    </thead>
+                    <tbody>
+                        ${filas}
+                        <tr>
+                            <td colspan="2" class="sin-borde"></td>
+                            ${
+                                esUltima
+                                    ? `<td class="rotulo-total">TOTAL (${datos.total_unidades} unidades)</td>
+                                       <td class="valor-total"><span class="simbolo">$</span>${moneda(datos.total_valor)}</td>`
+                                    : `<td class="rotulo-total"></td><td class="valor-total"></td>`
+                            }
+                        </tr>
+                    </tbody>
+                </table>
+
+                ${
+                    esUltima && datos.devoluciones.length
+                        ? `<div class="ingreso-devoluciones">
+                               <div class="rotulo">DEVOLUCIONES DE ESTE MISMO DÍA</div>
+                               ${datos.devoluciones
+                                   .map(
+                                       (d) =>
+                                           `<div class="fila">${esc(d.nombre)} — ${d.cantidad} und. — $${moneda(d.total)}</div>`
+                                   )
+                                   .join("")}
+                               <div class="fila total">Total devuelto: ${datos.devuelto_unidades} und. — $${moneda(datos.devuelto_valor)}</div>
+                           </div>`
+                        : ""
+                }
+
+                ${
+                    esUltima
+                        ? `<div class="factura-firma">
+                               <div class="espacio"></div>
+                               <div class="linea"></div>
+                               <div class="rotulo">FIRMA DEL VENDEDOR</div>
+                           </div>
+                           <div class="factura-legal">
+                               ${e.legal.map((t) => `<div>${esc(t)}</div>`).join("")}
+                           </div>`
+                        : `<div class="factura-paginacion">Continúa en la hoja siguiente</div>`
+                }
+                ${totalHojas > 1 ? `<div class="factura-paginacion">Página ${indice + 1} de ${totalHojas}</div>` : ""}
+            </div>
+        </div>`;
+    }
+
+    function prepararIngresoDia(datos) {
+        const hojas = [];
+        const total = Math.max(1, Math.ceil(datos.ingresos.length / LISTADO_FILAS_POR_HOJA));
+        for (let i = 0; i < total; i += 1) {
+            hojas.push(datos.ingresos.slice(i * LISTADO_FILAS_POR_HOJA, (i + 1) * LISTADO_FILAS_POR_HOJA));
+        }
+        document.getElementById("area-imprimible-ingreso").innerHTML = hojas
+            .map((productos, i) => hojaIngresoDia(datos, productos, i, hojas.length))
+            .join("");
+        activarAreaImprimible("area-imprimible-ingreso");
+    }
+
     // ---------- Configuración ----------
 
     function cargarConfiguracion() {
@@ -3271,7 +3415,8 @@
     }
 
     function cargarResumenMesCalendario() {
-        document.getElementById("calendario-mes-titulo").textContent = `${NOMBRES_MESES[calendarioMes - 1]} ${calendarioAnio}`;
+        document.getElementById("calendario-mes-titulo").textContent = NOMBRES_MESES[calendarioMes - 1];
+        document.getElementById("calendario-anio-titulo").textContent = calendarioAnio;
         bridge.obtenerResumenCalendario(calendarioAnio, calendarioMes, (json) => {
             calendarioResumenMes = JSON.parse(json);
             renderizarGridCalendario();
@@ -3419,14 +3564,14 @@
                 <td>${a.hora}</td><td>${a.empleado}</td><td>${a.productos}</td><td>${a.unidades}</td><td>${formatoMoneda(a.valor)}</td>
                 <td>
                     <div class="acciones-fila-tabla">
-                        <button class="btn-icono-lista" data-empleado-id="${a.empleado_id}" data-empleado-nombre="${a.empleado}" title="Ver lista acumulada">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        <button class="btn-icono-ver" data-empleado-id="${a.empleado_id}" data-empleado-nombre="${a.empleado}" title="Ver los productos de este ingreso">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
                         </button>
                     </div>
                 </td>
             `
         );
-        document.querySelectorAll("#tabla-calendario-asignaciones .btn-icono-lista").forEach((btn) => {
+        document.querySelectorAll("#tabla-calendario-asignaciones .btn-icono-ver").forEach((btn) => {
             btn.addEventListener("click", () => {
                 abrirListaAsignacionDia(
                     parseInt(btn.dataset.empleadoId, 10),
@@ -3451,31 +3596,63 @@
         );
     }
 
+    // Lo que entro y lo que volvio ese dia exactamente, cada movimiento por su
+    // lado: el backend los devuelve sin sumar (ver ingreso_dia), asi que una
+    // entrega y una devolucion del mismo producto el mismo dia no se cancelan.
+    let ingresoDiaActual = null;
+
     function abrirListaAsignacionDia(empleadoId, empleadoNombre, fechaIso) {
-        bridge.obtenerListaAsignacionHastaFecha(empleadoId, fechaIso, (json) => {
+        bridge.obtenerIngresoDia(empleadoId, fechaIso, (json) => {
             const datos = JSON.parse(json);
-            const fecha = new Date(fechaIso + "T00:00:00");
-
-            document.getElementById("lista-asignacion-dia-vendedor").textContent = empleadoNombre;
-            document.getElementById("lista-asignacion-dia-fecha").textContent = fecha.toLocaleDateString("es-CO", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-            });
-            document.getElementById("lista-asignacion-dia-total-unidades").textContent = datos.total_unidades;
-            document.getElementById("lista-asignacion-dia-total-valor").textContent = formatoMoneda(datos.total_valor);
-
-            const tbody = document.getElementById("tabla-lista-asignacion-dia-body");
-            tbody.innerHTML = "";
-            datos.productos.forEach((p) => {
-                const tr = document.createElement("tr");
-                tr.innerHTML = `<td>${p.nombre}</td><td>${p.cantidad}</td><td>${formatoMoneda(p.precio)}</td><td>${formatoMoneda(p.cantidad * p.precio)}</td>`;
-                tbody.appendChild(tr);
-            });
-
-            mostrarVistaCalendarioDia("lista");
+            if (!datos.ok) return;
+            pintarIngresoDia(datos);
         });
     }
+
+    function filaIngresoDia(p) {
+        return `<td>${p.nombre}</td><td>${p.cantidad}</td><td>${formatoMoneda(p.precio)}</td><td>${formatoMoneda(p.total)}</td>`;
+    }
+
+    function pintarIngresoDia(datos) {
+        ingresoDiaActual = datos;
+
+        document.getElementById("lista-asignacion-dia-vendedor").textContent = datos.vendedor;
+        document.getElementById("lista-asignacion-dia-fecha").textContent = datos.fecha;
+        document.getElementById("lista-asignacion-dia-total-unidades").textContent = datos.total_unidades;
+        document.getElementById("lista-asignacion-dia-total-valor").textContent = formatoMoneda(datos.total_valor);
+
+        const tbody = document.getElementById("tabla-lista-asignacion-dia-body");
+        tbody.innerHTML = "";
+        datos.ingresos.forEach((p) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = filaIngresoDia(p);
+            tbody.appendChild(tr);
+        });
+        document.getElementById("vacio-lista-asignacion-dia").style.display = datos.ingresos.length ? "none" : "block";
+
+        // El bloque de devoluciones solo aparece los dias en que hubo alguna.
+        const hayDevoluciones = datos.devoluciones.length > 0;
+        document.getElementById("bloque-devoluciones-dia").style.display = hayDevoluciones ? "block" : "none";
+        if (hayDevoluciones) {
+            const tbodyDev = document.getElementById("tabla-devoluciones-dia-body");
+            tbodyDev.innerHTML = "";
+            datos.devoluciones.forEach((p) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = filaIngresoDia(p);
+                tbodyDev.appendChild(tr);
+            });
+            document.getElementById("devoluciones-dia-total-unidades").textContent = datos.devuelto_unidades;
+            document.getElementById("devoluciones-dia-total-valor").textContent = formatoMoneda(datos.devuelto_valor);
+        }
+
+        mostrarVistaCalendarioDia("lista");
+    }
+
+    document.getElementById("btn-imprimir-ingreso-dia").addEventListener("click", () => {
+        if (!ingresoDiaActual) return;
+        prepararIngresoDia(ingresoDiaActual);
+        bridge.imprimirFactura();
+    });
 
     // ---------- Cartera ----------
     let carteraVendedores = [];
@@ -4806,8 +4983,8 @@
     }
 
     function cargarResumenMesPanelVendedor() {
-        document.getElementById("panel-calendario-mes-titulo").textContent =
-            `${NOMBRES_MESES[panelVendedorMes - 1]} ${panelVendedorAnio}`;
+        document.getElementById("panel-calendario-mes-titulo").textContent = NOMBRES_MESES[panelVendedorMes - 1];
+        document.getElementById("panel-calendario-anio-titulo").textContent = panelVendedorAnio;
         bridge.obtenerResumenCalendarioVendedor(panelVendedorActual.id, panelVendedorAnio, panelVendedorMes, (json) => {
             panelVendedorResumenMes = JSON.parse(json);
             renderizarGridPanelVendedor();
