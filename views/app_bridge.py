@@ -173,9 +173,19 @@ class AppBridge(QObject):
     @Slot(result=str)
     def listarClientes(self):
         clientes = self.cliente_controller.listar()
+        # Quien esta bloqueado por mora se calcula de las deudas, no se guarda:
+        # ver utils/bloqueo_clientes.py.
+        from controllers.configuracion_controller import dias_plazo_fiado
+        from database.db import SessionLocal
+        from utils.bloqueo_clientes import clientes_bloqueados
+
+        with SessionLocal() as session:
+            bloqueados = clientes_bloqueados(session, dias_plazo_fiado(session))
+
         return json.dumps(
             [
                 {
+                    "bloqueado": c.id in bloqueados,
                     "id": c.id,
                     "tipo": c.tipo.value,
                     "nombre": c.nombre,
