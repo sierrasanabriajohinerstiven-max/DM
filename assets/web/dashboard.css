@@ -1593,6 +1593,38 @@ table.tabla-inventario tr:last-child td {
     margin-top: 18px;
 }
 
+/* Precio editable de la lista para asignar. Va estrecho y sin adornos: es un
+   campo dentro de una tabla y lo unico que tiene que comunicar es que se puede
+   escribir en el. */
+.celda-precio-asignacion {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.input-precio-asignacion {
+    width: 110px;
+    padding: 5px 8px;
+    border: 1.5px solid var(--borde);
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--texto-principal);
+    background: white;
+    outline: none;
+}
+
+.input-precio-asignacion:focus {
+    border-color: var(--azul-claro);
+}
+
+/* Deja ver de un vistazo cuales se tocaron y cual era el precio de catalogo. */
+.precio-cambiado {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--naranja);
+}
+
 /* Selector de vendedor del listado de deudores. El <select> iba suelto y sin
    estilo entre dos botones: aqui se envuelve con su rotulo dentro de una caja
    que iguala la altura y el redondeo de .boton-secundario, para que la fila se
