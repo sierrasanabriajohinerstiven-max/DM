@@ -1,0 +1,92 @@
+===========================================================
+  BLUSS - Cómo instalar
+===========================================================
+
+Windows va a mostrarte un aviso al abrir el instalador.
+Es normal y esperado. Aquí abajo está el porqué y qué hacer.
+
+
+PASOS
+-----------------------------------------------------------
+
+1. Haz doble clic en "BlussInstalador-1.0.0.exe".
+
+2. Windows mostrará una pantalla azul que dice:
+
+       "Windows protegió su PC"
+       Editor desconocido
+
+   NO le des a "No ejecutar".
+
+3. Haz clic en el texto pequeño que dice "Más información".
+
+4. Aparecerá un botón nuevo abajo: "Ejecutar de todas formas".
+   Haz clic ahí.
+
+5. Sigue el asistente: Siguiente, Siguiente, Instalar.
+
+6. Listo. Bluss queda en el menú inicio y, si marcaste la
+   casilla, también en el escritorio.
+
+
+¿POR QUÉ SALE ESE AVISO?
+-----------------------------------------------------------
+
+Windows avisa de cualquier programa que no venga con un
+certificado de firma digital, que es un trámite de pago
+anual pensado para empresas que distribuyen software al
+público.
+
+El aviso NO significa que el programa tenga un virus.
+Significa que Windows no conoce a quien lo hizo.
+
+Es el mismo aviso que sale con cualquier programa pequeño
+o hecho a medida.
+
+
+SI NO APARECE "EJECUTAR DE TODAS FORMAS"
+-----------------------------------------------------------
+
+En algunos equipos con Windows 11 recién comprados viene
+activada una función llamada "Control de aplicaciones
+inteligente" (Smart App Control), que bloquea sin dar la
+opción de continuar.
+
+Si te pasa eso, el mensaje dirá algo como:
+"Una directiva de Control de aplicaciones bloqueó este
+archivo".
+
+En ese caso:
+
+  - Ve a: Inicio > Seguridad de Windows >
+          Control de aplicaciones y navegador >
+          Configuración del Control de aplicaciones
+          inteligente
+
+  - Cámbialo a "Desactivado".
+
+  AVISO IMPORTANTE: una vez desactivado, Windows no permite
+  volver a activarlo sin reinstalar el sistema. Piénsalo
+  antes de hacerlo.
+
+
+DÓNDE QUEDAN TUS DATOS
+-----------------------------------------------------------
+
+  Base de datos:        C:\Usuarios\<tu usuario>\AppData\
+                        Local\Bluss\bluss.db
+
+  Copias de seguridad:  Documentos\Bluss\
+                        Copias de seguridad\
+
+Desinstalar Bluss NO borra ninguna de las dos cosas, así que
+puedes reinstalar sin perder nada.
+
+
+ENTRAR POR PRIMERA VEZ
+-----------------------------------------------------------
+
+  Documento:   1005342152
+  Contraseña:  BLUSS2026
+
+Cambia la contraseña en cuanto puedas.
