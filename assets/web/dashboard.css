@@ -187,12 +187,53 @@ body {
 }
 
 .menu-notificaciones-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
     padding: 8px 10px 10px;
     border-bottom: 1px solid var(--borde);
     margin-bottom: 4px;
     font-size: 13px;
     font-weight: 600;
     color: var(--texto-principal);
+}
+
+.acciones-notificaciones {
+    display: flex;
+    gap: 4px;
+}
+
+.acciones-notificaciones button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--azul-medio);
+    cursor: pointer;
+}
+
+.acciones-notificaciones button:hover {
+    background: #eff6ff;
+}
+
+#btn-borrar-notificaciones {
+    color: var(--rojo);
+}
+
+#btn-borrar-notificaciones:hover {
+    background: #fef2f2;
+}
+
+/* Ya vista: sigue ahi porque el producto sigue bajo, pero deja de gritar. */
+.item-notificacion.leida {
+    opacity: 0.55;
 }
 
 .lista-notificaciones {
@@ -2807,7 +2848,9 @@ table.tabla-inventario tr:last-child td {
 
 .panel-configuracion {
     padding: 18px 20px;
-    max-width: 620px;
+    /* A todo lo ancho, como el panel de copias de seguridad: media pantalla
+       vacia al lado se veia como un error de maquetacion. Los campos de dentro
+       llevan su propio ancho (ver .campo-plazo), asi que no se estiran. */
     /* Va debajo de la tabla de copias de seguridad, que no trae margen
        propio: sin esto los dos quedaban pegados. */
     margin-top: 16px;
@@ -2918,6 +2961,64 @@ table.tabla-inventario tr:last-child td {
 
 .boton-primario.boton-peligro:hover {
     background: #dc2626;
+}
+
+/* Separa dos ajustes que viven en el mismo panel. */
+.separador-ajuste {
+    border: none;
+    border-top: 1px solid var(--borde);
+    margin: 18px 0 16px;
+}
+
+/* ----- Zona de riesgo: borrar la base de datos ----- */
+
+.panel-peligro {
+    border-color: #fecaca;
+}
+
+.panel-peligro .panel-header h2 {
+    color: var(--rojo);
+}
+
+.aviso-peligro {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 9px;
+    padding: 11px 13px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #991b1b;
+    margin-bottom: 14px;
+}
+
+.campo-confirmar-borrado {
+    max-width: 260px;
+    margin-bottom: 14px;
+}
+
+.boton-peligro {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--rojo);
+    color: white;
+    border: none;
+    border-radius: 9px;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.boton-peligro:hover:not(:disabled) {
+    background: #dc2626;
+}
+
+/* Deshabilitado mientras no se escriba la palabra: que se vea que el boton
+   existe pero todavia no hace nada, en vez de esconderlo. */
+.boton-peligro:disabled {
+    background: #fca5a5;
+    cursor: not-allowed;
 }
 
 /* ---------- Cartera ---------- */
