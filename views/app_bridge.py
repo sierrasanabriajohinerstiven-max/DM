@@ -77,6 +77,14 @@ class AppBridge(QObject):
         return json.dumps(self.dashboard_controller.productos_bajo_stock())
 
     @Slot(result=str)
+    def obtenerEmpresa(self):
+        """Membrete para los documentos que se arman en el navegador. Va aparte
+        de los recibos porque pedirlo por ahi asignaria un consecutivo."""
+        from config import EMPRESA
+
+        return json.dumps(EMPRESA)
+
+    @Slot(result=str)
     def marcarNotificacionesLeidas(self):
         return json.dumps(self.dashboard_controller.marcar_notificaciones_leidas())
 
