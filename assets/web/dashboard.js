@@ -159,16 +159,22 @@
 
             lista.innerHTML = "";
 
+            document.querySelector(".acciones-notificaciones").style.display =
+                items.length === 0 ? "none" : "flex";
+
             if (items.length === 0) {
                 vacio.style.display = "block";
                 badge.style.display = "none";
             } else {
                 vacio.style.display = "none";
-                badge.textContent = items.length;
-                badge.style.display = "flex";
+                // El contador cuenta solo las que no se han leido: marcarlas
+                // como leidas lo apaga sin ocultar nada de la lista.
+                const sinLeer = items.filter((p) => !p.leida).length;
+                badge.textContent = sinLeer;
+                badge.style.display = sinLeer ? "flex" : "none";
                 items.forEach((p) => {
                     const li = document.createElement("li");
-                    li.className = "item-notificacion";
+                    li.className = p.leida ? "item-notificacion leida" : "item-notificacion";
                     li.innerHTML = `
                         <div class="icono-notificacion">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
@@ -183,6 +189,17 @@
             }
         });
     }
+
+    // Las dos acciones no cierran el menu: el usuario ve el resultado al momento.
+    document.getElementById("btn-marcar-leidas").addEventListener("click", (e) => {
+        e.stopPropagation();
+        bridge.marcarNotificacionesLeidas(() => cargarNotificaciones());
+    });
+
+    document.getElementById("btn-borrar-notificaciones").addEventListener("click", (e) => {
+        e.stopPropagation();
+        bridge.silenciarNotificaciones(() => cargarNotificaciones());
+    });
 
     function cerrarSesion() {
         bridge.solicitarCerrarSesion();
@@ -2765,6 +2782,17 @@
             document.getElementById("config-varios-ciclos").checked = c.permitir_varios_ciclos_mes;
             document.getElementById("error-config-ciclos").style.display = "none";
             document.getElementById("ok-config-ciclos").style.display = "none";
+
+            const anticipo = document.getElementById("config-dias-anticipo");
+            anticipo.value = c.dias_anticipo_nuevo_ciclo;
+            anticipo.min = c.anticipo_minimo;
+            anticipo.max = c.anticipo_maximo;
+            document.getElementById("error-config-anticipo").style.display = "none";
+            document.getElementById("ok-config-anticipo").style.display = "none";
+
+            // La confirmacion de borrado no se hereda entre visitas: si quedara
+            // escrita, volver a Configuracion dejaria el boton ya armado.
+            reiniciarConfirmacionBorrado();
         });
     }
 
@@ -2790,6 +2818,86 @@
                 ? "Listo: ahora puedes asignar mercancía otra vez en el mismo mes, aunque el vendedor ya haya cerrado ruta."
                 : "Listo: cada vendedor vuelve a recibir mercancía una sola vez al mes.";
             ok.style.display = "block";
+        });
+    });
+
+    document.getElementById("btn-guardar-anticipo").addEventListener("click", () => {
+        const error = document.getElementById("error-config-anticipo");
+        const ok = document.getElementById("ok-config-anticipo");
+        error.style.display = "none";
+        ok.style.display = "none";
+
+        // parseInt a secas: aqui el 0 es un valor valido (desactiva la ventana),
+        // asi que no sirve el truco de tratar el vacio y el cero por igual.
+        const dias = parseInt(document.getElementById("config-dias-anticipo").value, 10);
+        if (Number.isNaN(dias)) {
+            error.textContent = "Escribe cuántos días de anticipo.";
+            error.style.display = "block";
+            return;
+        }
+
+        bridge.guardarDiasAnticipoCiclo(dias, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
+            ok.textContent = res.dias_anticipo_nuevo_ciclo
+                ? `Listo: en los últimos ${res.dias_anticipo_nuevo_ciclo} días del mes, la mercancía que entregues a un vendedor que ya cerró contará para el mes siguiente.`
+                : "Listo: la entrega anticipada queda desactivada. Habrá que esperar al día 1 del mes siguiente.";
+            ok.style.display = "block";
+        });
+    });
+
+    // ----- Borrar la base de datos -----
+    // El boton solo se arma cuando se escribe la palabra exacta: es la unica
+    // accion de la aplicacion que destruye datos sin vuelta atras.
+    const PALABRA_BORRADO = "BORRAR";
+    const campoConfirmarBorrado = document.getElementById("config-confirmar-borrado");
+    const botonBorrarBase = document.getElementById("btn-borrar-base");
+
+    function reiniciarConfirmacionBorrado() {
+        campoConfirmarBorrado.value = "";
+        botonBorrarBase.disabled = true;
+        document.getElementById("error-borrar-base").style.display = "none";
+        document.getElementById("ok-borrar-base").style.display = "none";
+    }
+
+    campoConfirmarBorrado.addEventListener("input", () => {
+        botonBorrarBase.disabled = campoConfirmarBorrado.value.trim().toUpperCase() !== PALABRA_BORRADO;
+    });
+
+    botonBorrarBase.addEventListener("click", () => {
+        if (botonBorrarBase.disabled) return;
+
+        const error = document.getElementById("error-borrar-base");
+        const ok = document.getElementById("ok-borrar-base");
+        error.style.display = "none";
+        ok.style.display = "none";
+
+        botonBorrarBase.disabled = true;
+        bridge.borrarBaseDeDatos((json) => {
+            const res = JSON.parse(json);
+            reiniciarConfirmacionBorrado();
+
+            if (!res.ok) {
+                // Cancelar el dialogo de guardado no es un fallo del que haya
+                // que avisar: simplemente no se borro nada.
+                if (res.error !== "cancelado") {
+                    error.textContent = res.error;
+                    error.style.display = "block";
+                }
+                return;
+            }
+            ok.textContent =
+                `Listo. Se guardó la copia en «${res.ruta}» y se borraron ${res.filas_borradas} registros. ` +
+                `Queda también la copia «${res.copia_previa}» en la carpeta de copias de seguridad.`;
+            ok.style.display = "block";
+
+            // Todo lo que hay en pantalla quedo obsoleto de golpe.
+            cargarBackups();
+            cargarDashboard();
         });
     });
 

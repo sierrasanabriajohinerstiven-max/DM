@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 
 from PySide6.QtCore import QObject, QMarginsF, Signal, Slot
 from PySide6.QtGui import QPageLayout, QPageSize
@@ -74,6 +75,14 @@ class AppBridge(QObject):
     @Slot(result=str)
     def obtenerProductosBajoStock(self):
         return json.dumps(self.dashboard_controller.productos_bajo_stock())
+
+    @Slot(result=str)
+    def marcarNotificacionesLeidas(self):
+        return json.dumps(self.dashboard_controller.marcar_notificaciones_leidas())
+
+    @Slot(result=str)
+    def silenciarNotificaciones(self):
+        return json.dumps(self.dashboard_controller.silenciar_notificaciones())
 
     @Slot(result=str)
     def obtenerUltimasAsignaciones(self):
@@ -307,6 +316,10 @@ class AppBridge(QObject):
         return json.dumps(
             self.configuracion_controller.guardar_permitir_varios_ciclos_mes(activo)
         )
+
+    @Slot(int, result=str)
+    def guardarDiasAnticipoCiclo(self, dias):
+        return json.dumps(self.configuracion_controller.guardar_dias_anticipo_ciclo(dias))
 
     @Slot(result=str)
     def listarMercancias(self):
@@ -574,6 +587,26 @@ class AppBridge(QObject):
         if not ruta.lower().endswith(".db"):
             ruta += ".db"
         return json.dumps(self.backup_controller.exportar(nombre, ruta))
+
+    @Slot(result=str)
+    def borrarBaseDeDatos(self):
+        """Vacia la base, pero solo despues de guardar una copia donde el usuario
+        elija. Si cancela el dialogo no se borra nada: elegir destino es parte
+        de la operacion, no un paso opcional previo."""
+        if self.view is None:
+            return json.dumps({"ok": False, "error": "La ventana no está lista."})
+        sugerido = f"bluss_antes_de_borrar_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+        ruta, _ = QFileDialog.getSaveFileName(
+            self.view,
+            "Guardar la copia obligatoria antes de borrar...",
+            sugerido,
+            "Base de datos (*.db)",
+        )
+        if not ruta:
+            return json.dumps({"ok": False, "error": "cancelado"})
+        if not ruta.lower().endswith(".db"):
+            ruta += ".db"
+        return json.dumps(self.backup_controller.borrar_todo(ruta))
 
     @Slot(result=str)
     def importarBackup(self):
