@@ -6,9 +6,10 @@ from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWidgets import QApplication
 
 from database.db import init_db
+from utils.recursos import ruta_recurso
 from views.login_window import LoginWindow
 
-ICONO_PATH = Path(__file__).resolve().parent / "assets" / "icono.ico"
+ICONO_PATH = ruta_recurso("assets", "icono.ico")
 
 
 def _forzar_icono_barra_tareas():
