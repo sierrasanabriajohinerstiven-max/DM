@@ -20,6 +20,8 @@ from controllers.inventario_controller import registrar_movimiento
 from utils.numero_a_letras import pesos_en_letras
 from utils.fechas import etiquetas_de_ciclos
 from utils.ciclos import asignacion_vigente, periodos_vigentes
+from utils.bloqueo_clientes import deuda_vencida_de
+from controllers.configuracion_controller import dias_plazo_fiado
 
 ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
 
@@ -30,6 +32,26 @@ def _periodo_actual() -> date:
 
 def _formato_moneda(valor: float) -> str:
     return f"${valor:,.0f}".replace(",", ".")
+
+
+def _error_si_bloqueado(session, cliente_id: int) -> dict | None:
+    """Corta la venta si el cliente esta bloqueado por mora.
+
+    Se comprueba aqui, en el controlador, y no solo en la pantalla: la pantalla
+    avisa, pero lo que impide la venta tiene que ser esto.
+    """
+    vencido = deuda_vencida_de(session, dias_plazo_fiado(session), cliente_id)
+    if vencido <= 0:
+        return None
+    cliente = session.get(Cliente, cliente_id)
+    nombre = cliente.nombre if cliente else "El cliente"
+    return {
+        "ok": False,
+        "error": (
+            f"{nombre} está bloqueado por mora: debe {_formato_moneda(vencido)} "
+            "de plazos ya vencidos. Registra el abono para desbloquearlo."
+        ),
+    }
 
 
 def _rango_periodo():
@@ -152,6 +174,10 @@ class VentaController:
         pendiente = max(0.0, total_venta - recibido)
 
         with SessionLocal() as session:
+            bloqueo = _error_si_bloqueado(session, cliente_id)
+            if bloqueo:
+                return bloqueo
+
             asignacion = self._asignacion_para_venta(session, empleado_id, asignacion_id)
             if asignacion is None:
                 return {"ok": False, "error": "Este vendedor no tiene mercancía asignada este periodo."}
@@ -298,6 +324,10 @@ class VentaController:
         pendiente = max(0.0, total_venta - recibido)
 
         with SessionLocal() as session:
+            bloqueo = _error_si_bloqueado(session, cliente_id)
+            if bloqueo:
+                return bloqueo
+
             productos = {pid: session.get(Producto, pid) for pid in cantidades}
             for producto_id, cantidad in cantidades.items():
                 producto = productos[producto_id]
