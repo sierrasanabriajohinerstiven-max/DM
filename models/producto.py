@@ -19,6 +19,7 @@ class Recipiente(enum.Enum):
     PIMPINA = "pimpina"
     TARRO = "tarro"
     BOLSA = "bolsa"
+    GALON = "galon"
     UNIDAD = "unidad"
 
 
@@ -26,6 +27,7 @@ ETIQUETAS_RECIPIENTE = {
     Recipiente.PIMPINA: "Pimpina",
     Recipiente.TARRO: "Tarro",
     Recipiente.BOLSA: "Bolsa",
+    Recipiente.GALON: "Galón",
     Recipiente.UNIDAD: "Unidad",
 }
 

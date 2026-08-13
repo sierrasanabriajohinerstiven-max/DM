@@ -59,6 +59,7 @@
         pimpina: "Pimpina",
         tarro: "Tarro",
         bolsa: "Bolsa",
+        galon: "Galón",
         unidad: "Unidad",
     };
 
@@ -2603,6 +2604,17 @@
         return hojas;
     }
 
+    // Un nombre largo se cortaba a media palabra: la celda va en una sola línea
+    // y con la altura de fila fija, así que lo que sobraba desaparecía sin
+    // aviso. La fila no puede crecer sin romper el reparto en hojas, de modo
+    // que lo que se ajusta es la letra: cuanto más largo el texto, más pequeña.
+    function claseTextoLargo(texto) {
+        const largo = (texto || "").length;
+        if (largo > 46) return " muy-largo";
+        if (largo > 34) return " largo";
+        return "";
+    }
+
     function filasFactura(items, filasVisibles) {
         let html = "";
         for (let i = 0; i < filasVisibles; i++) {
@@ -2610,8 +2622,8 @@
             html += it
                 ? `<tr>
                        <td>${esc(it.codigo)}</td>
-                       <td class="nombre">${esc(it.nombre)}</td>
-                       <td class="desc">${esc(it.descripcion)}</td>
+                       <td class="nombre${claseTextoLargo(it.nombre)}"><span>${esc(it.nombre)}</span></td>
+                       <td class="desc${claseTextoLargo(it.descripcion)}"><span>${esc(it.descripcion)}</span></td>
                        <td>${esc(it.cantidad)}</td>
                        <td>${moneda(it.precio_unitario)}</td>
                        <td>${moneda(it.total)}</td>
