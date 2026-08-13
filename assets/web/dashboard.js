@@ -734,13 +734,70 @@
         if (valorActual) select.value = valorActual;
     }
 
-    function refrescarSelectoresUbicacionCliente(prefix, departamentoActual, municipioActual) {
+    // Centro poblado, corregimiento y barrio salen del catálogo de Ubicaciones,
+    // igual que departamento y municipio. Siguen siendo opcionales, así que
+    // llevan una opción vacía delante: un desplegable sin ella obligaría a
+    // elegir algo aunque el cliente no tenga barrio.
+    const SIN_ESPECIFICAR = "— Sin especificar —";
+
+    function llenarSelectOpcional(select, opciones, valorActual) {
+        const valores = valorActual && !opciones.includes(valorActual) ? [valorActual, ...opciones] : opciones;
+        select.innerHTML =
+            `<option value="">${SIN_ESPECIFICAR}</option>` +
+            valores.map((v) => `<option value="${v}">${v}</option>`).join("");
+        select.value = valorActual || "";
+    }
+
+    // Cada nivel se filtra por lo elegido en los de arriba. Si arriba no hay nada
+    // elegido, ese nivel no filtra: así la lista nunca sale vacía solo porque el
+    // catálogo no tenga esa combinación exacta registrada.
+    function opcionesNivel(campo, prefix) {
+        const valor = (id) => {
+            const el = document.getElementById(`${prefix}-${id}`);
+            return el ? el.value : "";
+        };
+        const depto = valor("departamento");
+        const muni = valor("municipio");
+        const centro = valor("centro-poblado");
+        const corregimiento = valor("corregimiento");
+
+        let filas = ubicacionesData.filter((u) => u.departamento === depto && u.municipio === muni);
+        if (campo !== "centro_poblado" && centro) {
+            filas = filas.filter((u) => (u.centro_poblado || "") === centro);
+        }
+        if (campo === "barrio" && corregimiento) {
+            filas = filas.filter((u) => (u.corregimiento || "") === corregimiento);
+        }
+        return opcionesOrdenadas(filas.map((u) => u[campo]).filter(Boolean));
+    }
+
+    function refrescarNivelesFinos(prefix, valores) {
+        valores = valores || {};
+        llenarSelectOpcional(
+            document.getElementById(`${prefix}-centro-poblado`),
+            opcionesNivel("centro_poblado", prefix),
+            valores.centro_poblado
+        );
+        llenarSelectOpcional(
+            document.getElementById(`${prefix}-corregimiento`),
+            opcionesNivel("corregimiento", prefix),
+            valores.corregimiento
+        );
+        llenarSelectOpcional(
+            document.getElementById(`${prefix}-barrio`),
+            opcionesNivel("barrio", prefix),
+            valores.barrio
+        );
+    }
+
+    function refrescarSelectoresUbicacionCliente(prefix, departamentoActual, municipioActual, finos) {
         const selectDepto = document.getElementById(`${prefix}-departamento`);
         const selectMuni = document.getElementById(`${prefix}-municipio`);
         const departamentos = departamentosUnicos();
 
         llenarSelect(selectDepto, departamentos, departamentoActual || departamentos[0] || "");
         llenarSelect(selectMuni, municipiosDe(selectDepto.value), municipioActual);
+        refrescarNivelesFinos(prefix, finos);
 
         document
             .getElementById(`${prefix}-sin-ubicaciones`)
@@ -750,6 +807,30 @@
     ["natural", "empresa", "vendedor"].forEach((prefix) => {
         document.getElementById(`${prefix}-departamento`).addEventListener("change", (e) => {
             llenarSelect(document.getElementById(`${prefix}-municipio`), municipiosDe(e.target.value), null);
+            refrescarNivelesFinos(prefix);
+        });
+        document.getElementById(`${prefix}-municipio`).addEventListener("change", () => {
+            refrescarNivelesFinos(prefix);
+        });
+        // Al cambiar un nivel se rehacen los de abajo, no los de arriba: si no,
+        // elegir un barrio borraría el corregimiento que se acaba de escoger.
+        //
+        // Lo de abajo conserva su valor solo si sigue siendo válido. Sin esa
+        // comprobación, al cambiar de centro poblado quedaba puesto el
+        // corregimiento anterior —que ahí ya no existe— y eso dejaba la lista de
+        // barrios vacía.
+        const rehacerNivel = (campo, id) => {
+            const select = document.getElementById(`${prefix}-${id}`);
+            const opciones = opcionesNivel(campo, prefix);
+            llenarSelectOpcional(select, opciones, opciones.includes(select.value) ? select.value : "");
+        };
+
+        document.getElementById(`${prefix}-centro-poblado`).addEventListener("change", () => {
+            rehacerNivel("corregimiento", "corregimiento");
+            rehacerNivel("barrio", "barrio");
+        });
+        document.getElementById(`${prefix}-corregimiento`).addEventListener("change", () => {
+            rehacerNivel("barrio", "barrio");
         });
     });
 
@@ -981,10 +1062,21 @@
         document.getElementById("natural-identificacion").value = cliente ? cliente.identificacion : "";
         document.getElementById("natural-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("natural-telefono-alterno").value = cliente ? cliente.telefono_alterno || "" : "";
-        refrescarSelectoresUbicacionCliente("natural", cliente ? cliente.departamento : "", cliente ? cliente.municipio : "");
-        document.getElementById("natural-centro-poblado").value = cliente ? cliente.centro_poblado || "" : "";
-        document.getElementById("natural-corregimiento").value = cliente ? cliente.corregimiento || "" : "";
-        document.getElementById("natural-barrio").value = cliente ? cliente.barrio || "" : "";
+        // Los tres niveles finos se pasan aqui para que el desplegable ya se
+        // abra con lo que tenia el registro, aunque esa combinacion ya no este
+        // en el catalogo de Ubicaciones.
+        refrescarSelectoresUbicacionCliente(
+            "natural",
+            cliente ? cliente.departamento : "",
+            cliente ? cliente.municipio : "",
+            cliente
+                ? {
+                      centro_poblado: cliente.centro_poblado || "",
+                      corregimiento: cliente.corregimiento || "",
+                      barrio: cliente.barrio || "",
+                  }
+                : null
+        );
         document.getElementById("natural-zona").value = cliente ? cliente.zona : "";
         document.getElementById("natural-direccion").value = cliente ? cliente.direccion : "";
         document.getElementById("natural-referencia").value = cliente ? cliente.referencia || "" : "";
@@ -1043,10 +1135,21 @@
         document.getElementById("empresa-representante").value = cliente ? cliente.representante || "" : "";
         document.getElementById("empresa-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("empresa-correo").value = cliente ? cliente.correo || "" : "";
-        refrescarSelectoresUbicacionCliente("empresa", cliente ? cliente.departamento : "", cliente ? cliente.municipio : "");
-        document.getElementById("empresa-centro-poblado").value = cliente ? cliente.centro_poblado || "" : "";
-        document.getElementById("empresa-corregimiento").value = cliente ? cliente.corregimiento || "" : "";
-        document.getElementById("empresa-barrio").value = cliente ? cliente.barrio || "" : "";
+        // Los tres niveles finos se pasan aqui para que el desplegable ya se
+        // abra con lo que tenia el registro, aunque esa combinacion ya no este
+        // en el catalogo de Ubicaciones.
+        refrescarSelectoresUbicacionCliente(
+            "empresa",
+            cliente ? cliente.departamento : "",
+            cliente ? cliente.municipio : "",
+            cliente
+                ? {
+                      centro_poblado: cliente.centro_poblado || "",
+                      corregimiento: cliente.corregimiento || "",
+                      barrio: cliente.barrio || "",
+                  }
+                : null
+        );
         document.getElementById("empresa-zona").value = cliente ? cliente.zona : "";
         document.getElementById("empresa-direccion").value = cliente ? cliente.direccion : "";
         document.getElementById("empresa-referencia").value = cliente ? cliente.referencia || "" : "";
@@ -1197,10 +1300,21 @@
         document.getElementById("vendedor-telefono").value = vendedor ? vendedor.telefono || "" : "";
         document.getElementById("vendedor-correo").value = vendedor ? vendedor.correo : "";
         document.getElementById("vendedor-tipo-sangre").value = vendedor ? vendedor.tipo_sangre || "" : "";
-        refrescarSelectoresUbicacionCliente("vendedor", vendedor ? vendedor.departamento : "", vendedor ? vendedor.municipio : "");
-        document.getElementById("vendedor-centro-poblado").value = vendedor ? vendedor.centro_poblado || "" : "";
-        document.getElementById("vendedor-corregimiento").value = vendedor ? vendedor.corregimiento || "" : "";
-        document.getElementById("vendedor-barrio").value = vendedor ? vendedor.barrio || "" : "";
+        // Los tres niveles finos se pasan aqui para que el desplegable ya se
+        // abra con lo que tenia el registro, aunque esa combinacion ya no este
+        // en el catalogo de Ubicaciones.
+        refrescarSelectoresUbicacionCliente(
+            "vendedor",
+            vendedor ? vendedor.departamento : "",
+            vendedor ? vendedor.municipio : "",
+            vendedor
+                ? {
+                      centro_poblado: vendedor.centro_poblado || "",
+                      corregimiento: vendedor.corregimiento || "",
+                      barrio: vendedor.barrio || "",
+                  }
+                : null
+        );
         document.getElementById("vendedor-zona").value = vendedor ? vendedor.zona : "";
         document.getElementById("vendedor-direccion").value = vendedor ? vendedor.direccion : "";
         document.getElementById("vendedor-referencia").value = vendedor ? vendedor.referencia || "" : "";
