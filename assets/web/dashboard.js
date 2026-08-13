@@ -1380,16 +1380,23 @@
     function poblarFiltroUbicacion(prefix) {
         const deptoSelect = document.getElementById(`filtro-${prefix}-departamento`);
         const muniSelect = document.getElementById(`filtro-${prefix}-municipio`);
+        const centroSelect = document.getElementById(`filtro-${prefix}-centro-poblado`);
         const corSelect = document.getElementById(`filtro-${prefix}-corregimiento`);
 
         const deptoActual = deptoSelect.value;
         const muniActual = muniSelect.value;
+        const centroActual = centroSelect.value;
         const corActual = corSelect.value;
 
+        // Cada nivel ofrece solo lo que cabe dentro de lo ya elegido arriba.
         const departamentos = departamentosUnicos();
         const baseMunicipios = deptoActual ? ubicacionesData.filter((u) => u.departamento === deptoActual) : ubicacionesData;
         const municipios = opcionesOrdenadas(baseMunicipios.map((u) => u.municipio));
-        const baseCorregimientos = muniActual ? baseMunicipios.filter((u) => u.municipio === muniActual) : baseMunicipios;
+        const baseCentros = muniActual ? baseMunicipios.filter((u) => u.municipio === muniActual) : baseMunicipios;
+        const centros = opcionesOrdenadas(baseCentros.map((u) => u.centro_poblado).filter(Boolean));
+        const baseCorregimientos = centroActual
+            ? baseCentros.filter((u) => u.centro_poblado === centroActual)
+            : baseCentros;
         const corregimientos = opcionesOrdenadas(baseCorregimientos.map((u) => u.corregimiento).filter(Boolean));
 
         const construirOpciones = (lista) =>
@@ -1397,10 +1404,14 @@
 
         deptoSelect.innerHTML = construirOpciones(departamentos);
         muniSelect.innerHTML = construirOpciones(municipios);
+        centroSelect.innerHTML = construirOpciones(centros);
         corSelect.innerHTML = construirOpciones(corregimientos);
 
+        // Si lo que estaba elegido ya no cabe en la nueva lista, se vuelve a
+        // "Todos" en vez de quedarse filtrando por algo que no se ve.
         deptoSelect.value = departamentos.includes(deptoActual) ? deptoActual : "";
         muniSelect.value = municipios.includes(muniActual) ? muniActual : "";
+        centroSelect.value = centros.includes(centroActual) ? centroActual : "";
         corSelect.value = corregimientos.includes(corActual) ? corActual : "";
     }
 
@@ -1408,6 +1419,7 @@
         return {
             departamento: document.getElementById(`filtro-${prefix}-departamento`).value,
             municipio: document.getElementById(`filtro-${prefix}-municipio`).value,
+            centro_poblado: document.getElementById(`filtro-${prefix}-centro-poblado`).value,
             corregimiento: document.getElementById(`filtro-${prefix}-corregimiento`).value,
         };
     }
@@ -1415,6 +1427,7 @@
     function coincideFiltroUbicacion(item, filtro) {
         if (filtro.departamento && item.departamento !== filtro.departamento) return false;
         if (filtro.municipio && item.municipio !== filtro.municipio) return false;
+        if (filtro.centro_poblado && item.centro_poblado !== filtro.centro_poblado) return false;
         if (filtro.corregimiento && item.corregimiento !== filtro.corregimiento) return false;
         return true;
     }
@@ -1423,7 +1436,9 @@
         { prefix: "cliente", renderizar: () => renderizarClientes() },
         { prefix: "vendedor", renderizar: () => renderizarVendedores() },
     ].forEach(({ prefix, renderizar }) => {
-        ["departamento", "municipio", "corregimiento"].forEach((campo) => {
+        const CAMPOS_UBICACION = ["departamento", "municipio", "centro-poblado", "corregimiento"];
+
+        CAMPOS_UBICACION.forEach((campo) => {
             document.getElementById(`filtro-${prefix}-${campo}`).addEventListener("change", () => {
                 poblarFiltroUbicacion(prefix);
                 renderizar();
@@ -1431,9 +1446,9 @@
         });
 
         document.getElementById(`btn-limpiar-filtros-${prefix}`).addEventListener("click", () => {
-            document.getElementById(`filtro-${prefix}-departamento`).value = "";
-            document.getElementById(`filtro-${prefix}-municipio`).value = "";
-            document.getElementById(`filtro-${prefix}-corregimiento`).value = "";
+            CAMPOS_UBICACION.forEach((campo) => {
+                document.getElementById(`filtro-${prefix}-${campo}`).value = "";
+            });
             poblarFiltroUbicacion(prefix);
             renderizar();
         });
