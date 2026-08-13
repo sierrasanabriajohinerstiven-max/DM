@@ -72,7 +72,7 @@
         ventas: { titulo: "Ventas", subtitulo: "Registra las ventas de tus vendedores y las de la empresa" },
         facturas: { titulo: "Facturas", subtitulo: "Consulta e imprime los recibos emitidos" },
         cartera: { titulo: "Cartera", subtitulo: "Lo que te deben los vendedores y los clientes" },
-        cierre: { titulo: "Cierre de Ruta", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
+        cierre: { titulo: "Cierre de mercancía", subtitulo: "Verifica el dinero y la mercancía que entrega cada vendedor" },
         calendario: { titulo: "Calendario", subtitulo: "Movimientos de mercancía, ventas y cierres" },
         historial: { titulo: "Historial de acciones", subtitulo: "Todos los movimientos registrados en el sistema" },
         configuracion: { titulo: "Configuración", subtitulo: "Ajustes del negocio y copias de seguridad" },
@@ -3193,7 +3193,7 @@
         if (facturaVentaActual !== null) exportarFacturaPdf(facturaVentaActual);
     });
 
-    // ---------- Cierre de Ruta ----------
+    // ---------- Cierre de mercancía ----------
     let cierreEmpleados = [];
     let cierreResumenes = {};
     let cierreEmpleadoActual = null;
@@ -3254,7 +3254,7 @@
                     etiquetaBoton = "Ver cierre";
                     infoExtra = `<div class="valor-mercancia">Ruta cerrada · ${resumen.ventas.numero_ventas} venta(s)</div>`;
                 } else {
-                    etiquetaBoton = "Hacer cierre de ruta";
+                    etiquetaBoton = "Hacer cierre de mercancía";
                     infoExtra = `<div>${resumen.ventas.numero_ventas} venta(s) registradas</div>`;
                 }
             }
@@ -3431,7 +3431,7 @@
     function abrirCierreVendedor(empleado) {
         cierreEmpleadoActual = empleado;
         ocultarErrorCierre();
-        document.getElementById("cierre-nombre-vendedor").textContent = `Cierre de Ruta · ${empleado.nombre}`;
+        document.getElementById("cierre-nombre-vendedor").textContent = `Cierre de mercancía · ${empleado.nombre}`;
         mostrarVistaCierre("formulario");
 
         bridge.obtenerResumenCierre(empleado.id, (json) => {
@@ -3482,64 +3482,191 @@
         return `Cierre_${base.trim().replace(/\s+/g, "_")}`;
     }
 
-    function prepararAreaImprimibleCierre() {
-        activarAreaImprimible("area-imprimible-cierre");
-        const datos = cierreDatosActuales;
+    // Iconos de cada seccion del cierre impreso, en su placa azul.
+    const ICONOS_CIERRE = {
+        mercancia: '<path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/>',
+        ventas: '<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="4" width="3" height="14"/>',
+        dinero: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a2.5 2.5 0 0 0-2.5-1.5c-1.4 0-2.5.7-2.5 2s1.1 2 2.5 2 2.5.7 2.5 2-1.1 2-2.5 2a2.5 2.5 0 0 1-2.5-1.5M12 6v12"/>',
+        deudas: '<path d="M11 17 8.5 19.5a2.1 2.1 0 0 1-3-3L11 11l3 3 5-5"/><path d="M3 8l4-4 4 3 4-2 6 6"/>',
+        observaciones: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L13 14l-4 1 1-4Z"/>',
+    };
 
-        document.getElementById("imprimible-cierre-titulo").textContent =
-            `Cierre de Ruta · ${cierreEmpleadoActual ? cierreEmpleadoActual.nombre : ""}`;
-        document.getElementById("imprimible-cierre-fecha").textContent =
-            `Fecha: ${fechaLargaHoy()} — ${document.getElementById("cierre-hora").textContent}`;
+    function seccionCierre(icono, titulo, filas) {
+        return `
+        <div class="cierre-seccion">
+            <div class="cierre-seccion-titulo">
+                <span class="cierre-placa">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONOS_CIERRE[icono]}</svg>
+                </span>
+                <h2>${esc(titulo)}</h2>
+            </div>
+            <table class="cierre-tabla">
+                <thead><tr><th>DESCRIPCIÓN</th><th>VALOR / CANTIDAD</th></tr></thead>
+                <tbody>${filas}</tbody>
+            </table>
+        </div>`;
+    }
 
-        const filaKV = (label, valor) => `<tr><td>${label}</td><td>${valor}</td></tr>`;
+    const filaCierre = (rotulo, valor) =>
+        `<tr><td>${esc(rotulo)}</td><td class="valor">${esc(String(valor))}</td></tr>`;
 
-        document.getElementById("imprimible-cierre-mercancia").innerHTML =
-            filaKV("Mercancía entregada", formatoMoneda(datos.mercancia.entregada_valor)) +
-            filaKV("Cantidad entregada", datos.mercancia.entregada_unidades) +
-            filaKV("Mercancía vendida", formatoMoneda(datos.mercancia.vendida_valor)) +
-            filaKV("Mercancía devuelta", formatoMoneda(datos.mercancia.devuelta_valor)) +
-            filaKV("Cantidad devuelta", datos.mercancia.devuelta_unidades);
-
-        document.getElementById("imprimible-cierre-ventas").innerHTML =
-            filaKV("Ventas registradas", datos.ventas.numero_ventas) +
-            filaKV("Total vendido", formatoMoneda(datos.ventas.total_vendido)) +
-            filaKV("Total cobrado", formatoMoneda(datos.ventas.total_cobrado)) +
-            filaKV("Total a crédito", formatoMoneda(datos.ventas.total_credito)) +
-            filaKV("Clientes atendidos", datos.ventas.clientes_atendidos);
-
-        // Las mismas filas de "La cuenta" de la pantalla, en el mismo orden: el papel
-        // que se archiva tiene que contar la historia igual que la pantalla.
+    function hojaCierre(datos, empresa) {
         const c = datos.cuenta;
-        document.getElementById("imprimible-cierre-dinero").innerHTML =
-            filaKV("Responde por", formatoMoneda(c.responde_por)) +
-            filaKV("Entregó en plata", formatoMoneda(c.entregado)) +
-            filaKV("Mercancía que todavía tiene", formatoMoneda(c.mercancia_en_poder)) +
-            filaKV("Fiado sin cobrar", formatoMoneda(c.fiado_pendiente)) +
-            filaKV("Respaldo", formatoMoneda(c.respaldo)) +
-            filaKV(
+        const m = datos.mercancia;
+        const v = datos.ventas;
+        const vendedor = cierreEmpleadoActual ? cierreEmpleadoActual.nombre : "";
+        const observaciones = document.getElementById("cierre-observaciones").value.trim();
+        // El veredicto completo, como en pantalla: el titulo dice cuanto y el
+        // detalle por que. Solo con el detalle el papel no decia la cifra.
+        const veredictoTitulo = document.getElementById("cierre-veredicto-titulo").textContent.trim();
+        const veredictoDetalle = document.getElementById("cierre-veredicto-detalle").textContent.trim();
+        const aviso = [veredictoTitulo && `${veredictoTitulo}.`, veredictoDetalle]
+            .filter(Boolean)
+            .join(" ");
+
+        const mercancia =
+            filaCierre("Mercancía entregada", formatoMoneda(m.entregada_valor)) +
+            filaCierre("Cantidad entregada", m.entregada_unidades) +
+            filaCierre("Mercancía vendida", formatoMoneda(m.vendida_valor)) +
+            filaCierre("Mercancía devuelta", formatoMoneda(m.devuelta_valor)) +
+            filaCierre("Cantidad devuelta", m.devuelta_unidades);
+
+        const ventas =
+            filaCierre("Ventas registradas", v.numero_ventas) +
+            filaCierre("Total vendido", formatoMoneda(v.total_vendido)) +
+            filaCierre("Total cobrado", formatoMoneda(v.total_cobrado)) +
+            filaCierre("Total a crédito", formatoMoneda(v.total_credito)) +
+            filaCierre("Clientes atendidos", v.clientes_atendidos);
+
+        // Las mismas filas de "La cuenta" de la pantalla y en el mismo orden: el
+        // papel que se archiva tiene que contar la historia igual que la pantalla.
+        const dinero =
+            filaCierre("Responde por", formatoMoneda(c.responde_por)) +
+            filaCierre("Entregó en plata", formatoMoneda(c.entregado)) +
+            filaCierre("Mercancía que todavía tiene", formatoMoneda(c.mercancia_en_poder)) +
+            filaCierre("Fiado sin cobrar", formatoMoneda(c.fiado_pendiente)) +
+            filaCierre("Respaldo", formatoMoneda(c.respaldo)) +
+            filaCierre(
                 c.estado === "sobra" ? "Entregó de más" : "Falta por explicar",
                 formatoMoneda(Math.abs(c.diferencia))
             );
 
-        document.getElementById("imprimible-cierre-deudas").innerHTML =
-            filaKV("Clientes con deuda", datos.deudas.numero_clientes) +
-            filaKV("Valor total pendiente", formatoMoneda(datos.deudas.valor_total));
+        const deudas =
+            filaCierre("Clientes con deuda", datos.deudas.numero_clientes) +
+            filaCierre("Valor total pendiente", formatoMoneda(datos.deudas.valor_total));
 
-        document.getElementById("imprimible-cierre-validacion").textContent =
-            `${document.getElementById("cierre-veredicto-titulo").textContent}. ` +
-            document.getElementById("cierre-veredicto-detalle").textContent;
-        document.getElementById("imprimible-cierre-observaciones").textContent =
-            document.getElementById("cierre-observaciones").value || "Sin observaciones.";
+        return `
+        <div class="factura-hoja cierre-hoja">
+            <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+            </svg>
+            <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+            </svg>
+
+            <div class="factura-contenido">
+                <div class="factura-enc">
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+
+                    <div class="factura-datos">
+                        <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
+                        <div class="factura-lema">${esc(empresa.lema)}</div>
+                        <div class="factura-contacto">
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <div>${esc(empresa.ciudad)}<br />${esc(empresa.direccion)}</div>
+                        </div>
+                        <div class="factura-contacto">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <div>${empresa.telefonos.map(esc).join("<br />")}</div>
+                        </div>
+                        <div class="factura-nit">NIT: <span class="factura-campo">${esc(empresa.nit)}</span></div>
+                    </div>
+
+                    <div class="cierre-caja">
+                        <div class="rotulo">CIERRE DE MERCANCÍA</div>
+                        <div class="vendedor">${esc(vendedor)}</div>
+                        <div class="dato">Fecha: ${esc(fechaLargaHoy())}</div>
+                        <!-- El elemento ya trae la frase entera ("Cerrado el ..."
+                             o "Sin cerrar"), asi que no se le antepone nada. -->
+                        <div class="dato">${esc(document.getElementById("cierre-hora").textContent)}</div>
+                    </div>
+                </div>
+
+                ${seccionCierre("mercancia", "RESUMEN DE MERCANCÍA", mercancia)}
+                ${seccionCierre("ventas", "RESUMEN DE VENTAS", ventas)}
+                ${seccionCierre("dinero", "DINERO ENTREGADO", dinero)}
+                ${seccionCierre("deudas", "DEUDAS", deudas)}
+
+                ${
+                    aviso
+                        ? `<div class="cierre-aviso">
+                               <span class="cierre-aviso-icono">
+                                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+                               </span>
+                               <div>${esc(aviso)}</div>
+                           </div>`
+                        : ""
+                }
+
+                <div class="cierre-seccion">
+                    <div class="cierre-seccion-titulo">
+                        <span class="cierre-placa">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONOS_CIERRE.observaciones}</svg>
+                        </span>
+                        <h2>OBSERVACIONES</h2>
+                    </div>
+                    <div class="cierre-observaciones">${esc(observaciones || "Sin observaciones.")}</div>
+                </div>
+
+                <div class="factura-firma">
+                    <div class="espacio"></div>
+                    <div class="linea"></div>
+                    <div class="rotulo">FIRMA DEL CLIENTE</div>
+                </div>
+
+                <div class="factura-legal">
+                    <div>Este cierre de mercancía se asimila en todos sus efectos legales a una declaración juramentada de las cifras aquí contenidas.</div>
+                    <div>El vendedor declara haber entregado la mercancía en buen estado y recibido el dinero aquí consignado.</div>
+                    <div>Conserve este documento, es la prueba de su gestión y puede ser requerido para cualquier reclamación o garantía.</div>
+                    <div>${esc(empresa.legal[empresa.legal.length - 1])}</div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    // El membrete se pide una vez y se guarda: son datos fijos de config.py.
+    let empresaCache = null;
+
+    function conEmpresa(alListo) {
+        if (empresaCache) {
+            alListo(empresaCache);
+            return;
+        }
+        bridge.obtenerEmpresa((json) => {
+            empresaCache = JSON.parse(json);
+            alListo(empresaCache);
+        });
+    }
+
+    function prepararAreaImprimibleCierre(alListo) {
+        conEmpresa((empresa) => {
+            document.getElementById("area-imprimible-cierre").innerHTML = hojaCierre(
+                cierreDatosActuales,
+                empresa
+            );
+            activarAreaImprimible("area-imprimible-cierre");
+            alListo();
+        });
     }
 
     document.getElementById("btn-imprimir-cierre").addEventListener("click", () => {
-        prepararAreaImprimibleCierre();
-        bridge.imprimirVista();
+        prepararAreaImprimibleCierre(() => bridge.imprimirVista());
     });
 
     document.getElementById("btn-exportar-pdf-cierre").addEventListener("click", () => {
-        prepararAreaImprimibleCierre();
-        bridge.exportarVistaPdf(nombreArchivoCierre());
+        prepararAreaImprimibleCierre(() => bridge.exportarVistaPdf(nombreArchivoCierre()));
     });
 
     // ---------- Calendario ----------
@@ -4966,7 +5093,7 @@
 
     const ETIQUETAS_TIPO_HISTORIAL = {
         asignacion: "Asignación",
-        cierre: "Cierre de ruta",
+        cierre: "Cierre de mercancía",
         venta: "Venta",
         devolucion_inventario: "Devolución a inventario",
         traslado_asignacion: "Traslado a nueva asignación",
