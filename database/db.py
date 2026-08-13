@@ -40,6 +40,7 @@ def init_db():
     import models.movimiento_inventario  # noqa: F401
     import models.abono_cliente  # noqa: F401
     import models.configuracion  # noqa: F401
+    import models.notificacion_stock  # noqa: F401
 
     Base.metadata.create_all(engine)
     _migrar_columnas_nuevas()

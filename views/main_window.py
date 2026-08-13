@@ -21,7 +21,6 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(ICONO_PATH)))
         self.resize(1280, 800)
         self.setMinimumSize(1024, 680)
-        aplicar_barra_titulo_azul(self)
 
         self.bridge = AppBridge(usuario)
         self.bridge.cerrarSesion.connect(self._cerrar_sesion)
@@ -48,7 +47,15 @@ class MainWindow(QMainWindow):
         self.login_window.showMaximized()
         self.close()
 
+    def showEvent(self, event):
+        # Aqui y no en __init__: al mostrarse, Qt recrea la ventana nativa y el
+        # color puesto sobre el handle anterior se pierde (barra negra).
+        super().showEvent(event)
+        aplicar_barra_titulo_azul(self)
+
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             forzar_repintado_webview(self.view)
+            # Maximizar o restaurar tambien puede rehacer la ventana nativa.
+            aplicar_barra_titulo_azul(self)

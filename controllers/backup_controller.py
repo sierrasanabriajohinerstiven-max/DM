@@ -29,6 +29,17 @@ TIPOS = {
 # comprobacion, importar el .db equivocado dejaria el programa en un estado roto.
 TABLAS_ESPERADAS = {"productos", "clientes", "empleados", "ventas", "asignaciones"}
 
+# Lo unico que sobrevive a un borrado total.
+#
+# "usuarios" no es negociable: las cuentas solo se crean con
+# scripts/crear_usuario.py y main.py no siembra ninguna, asi que vaciar esa
+# tabla dejaria al usuario fuera de su propia aplicacion, con la terminal como
+# unica salida.
+#
+# "configuracion" son ajustes del negocio (plazo de los fiados, ciclos de
+# mercancia), no datos del dia a dia: perderlos solo seria una molestia.
+TABLAS_QUE_SOBREVIVEN = {"usuarios", "configuracion"}
+
 
 def _marca_de_tiempo() -> str:
     return datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -239,6 +250,88 @@ class BackupController:
             return {"ok": False, "error": f"No se pudo importar: {e}"}
 
         return {"ok": True, "nombre": destino.name}
+
+    # ------------------------------------------------------------------ vaciar
+
+    def borrar_todo(self, ruta_export: str) -> dict:
+        """Deja la base como recien instalada, conservando usuarios y ajustes.
+
+        La exportacion no es un extra: es la condicion para borrar. Si falla
+        (ruta invalida, USB sin espacio, permisos) no se toca ni una fila, para
+        que sea imposible quedarse sin datos y sin respaldo. Ademas se guarda
+        una copia en la carpeta de la aplicacion, por si el archivo exportado
+        se pierde.
+        """
+        if not DB_PATH.exists():
+            return {"ok": False, "error": "Todavía no hay una base de datos que borrar."}
+        if not str(ruta_export).strip():
+            return {"ok": False, "error": "Hay que elegir dónde guardar la copia antes de borrar."}
+
+        destino = Path(ruta_export)
+        try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            _copiar_base(DB_PATH, destino)
+        except (sqlite3.Error, OSError) as e:
+            return {"ok": False, "error": f"No se borró nada: falló la copia a «{destino}» ({e})."}
+
+        previa = self.crear("previa")
+        if not previa["ok"]:
+            return {"ok": False, "error": f"No se borró nada: {previa['error']}"}
+
+        # Igual que al restaurar: sin soltar las conexiones, la aplicacion
+        # seguiria trabajando con paginas de la base anterior desde su cache.
+        from database.db import engine
+
+        engine.dispose()
+
+        try:
+            con = sqlite3.connect(DB_PATH)
+            try:
+                tablas = [
+                    fila[0]
+                    for fila in con.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' "
+                        "AND name NOT LIKE 'sqlite_%'"
+                    )
+                    if fila[0] not in TABLAS_QUE_SOBREVIVEN
+                ]
+
+                borradas = {}
+                # Las claves foraneas se apagan durante el vaciado: con ellas
+                # activas habria que borrar en un orden exacto y cualquier
+                # relacion nueva volveria a romperlo. Al terminar no queda nada
+                # a que apuntar, asi que no puede haber referencias huerfanas.
+                con.execute("PRAGMA foreign_keys=OFF")
+                with con:
+                    for tabla in tablas:
+                        n = con.execute(f'SELECT COUNT(*) FROM "{tabla}"').fetchone()[0]
+                        con.execute(f'DELETE FROM "{tabla}"')
+                        if n:
+                            borradas[tabla] = n
+                    # Sin esto los ids seguirian donde quedaron y el primer
+                    # producto nuevo no empezaria en 1.
+                    if con.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+                    ).fetchone():
+                        marcadores = ",".join("?" for _ in tablas)
+                        con.execute(f"DELETE FROM sqlite_sequence WHERE name IN ({marcadores})", tablas)
+                con.execute("PRAGMA foreign_keys=ON")
+                con.execute("VACUUM")  # devuelve al disco el espacio liberado
+            finally:
+                con.close()
+        except sqlite3.Error as e:
+            return {
+                "ok": False,
+                "error": f"La base quedó a medio borrar ({e}). Restaura la copia «{previa['nombre']}».",
+            }
+
+        return {
+            "ok": True,
+            "ruta": str(destino),
+            "copia_previa": previa["nombre"],
+            "filas_borradas": sum(borradas.values()),
+            "tablas": len(borradas),
+        }
 
     def abrir_carpeta(self) -> dict:
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)

@@ -13,10 +13,19 @@ from models.producto import Producto
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
 from controllers.cartera_controller import cuentas_asignacion
-from controllers.configuracion_controller import permitir_varios_ciclos_mes
+from controllers.configuracion_controller import (
+    dias_anticipo_nuevo_ciclo,
+    permitir_varios_ciclos_mes,
+)
 from controllers.inventario_controller import registrar_movimiento
 from models.movimiento_inventario import TipoMovimiento
-from utils.ciclos import asignacion_vigente
+from utils.ciclos import (
+    asignacion_vigente,
+    dias_hasta_fin_de_mes,
+    periodo_de,
+    periodo_siguiente,
+    periodos_vigentes,
+)
 from utils.festivos_colombia import ultimo_dia_habil_mes
 
 
@@ -124,7 +133,7 @@ class AsignacionController:
                     joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
                     joinedload(Asignacion.entregas),
                 )
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
+                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo.in_(periodos_vigentes()))
             )
             if asignacion is None:
                 return {
@@ -226,38 +235,47 @@ class AsignacionController:
         return {"ok": True}
 
     def _obtener_o_crear_asignacion(self, session, empleado_id: int) -> Asignacion:
-        """El ciclo de mercancia del mes en curso para el vendedor, o uno nuevo.
+        """El ciclo de mercancia vigente del vendedor, o uno nuevo.
 
-        Normalmente hay un solo ciclo por mes. Si el del mes ya se cerro, lo que
-        pasa depende del ajuste "permitir varios ciclos por mes":
+        Normalmente hay un solo ciclo por mes. Si el del mes ya se cerro, hay dos
+        caminos, y el primero manda sobre el segundo:
 
-        - Apagado (como siempre): se devuelve el ciclo cerrado tal cual, y quien
-          llame responde el error de que el mes ya esta cerrado.
-        - Encendido: se abre un ciclo nuevo del mismo mes. La base ya lo admite
-          (no hay restriccion de un ciclo por periodo) y las pantallas los
-          distinguen con `etiquetas_de_ciclos`.
+        - Estamos en los ultimos dias del mes (ventana de anticipo): la mercancia
+          que se entregue ya es la ruta del mes que viene, asi que el ciclo nuevo
+          nace con el periodo del mes siguiente. Existe porque el ultimo dia del
+          mes puede caer en fin de semana o festivo y la ruta se cierra antes: sin
+          esto habria que esperar al dia 1 para volver a entregar.
+        - Ajuste "permitir varios ciclos por mes" encendido: se abre otro ciclo
+          del mismo mes. Con el apagado se devuelve el ciclo cerrado tal cual y
+          quien llame responde el error de que el mes ya esta cerrado.
         """
-        periodo = _periodo_actual()
+        hoy = date.today()
+        periodo = periodo_de(hoy)
         asignacion = asignacion_vigente(
             session.query(Asignacion).filter(
-                Asignacion.empleado_id == empleado_id, Asignacion.periodo == periodo
+                Asignacion.empleado_id == empleado_id,
+                Asignacion.periodo.in_(periodos_vigentes(hoy)),
             )
         )
 
-        if (
-            asignacion is not None
-            and asignacion.estado == EstadoAsignacion.CERRADA
-            and permitir_varios_ciclos_mes(session)
-        ):
-            asignacion = None
+        if asignacion is not None and asignacion.estado == EstadoAsignacion.CERRADA:
+            anticipo = dias_anticipo_nuevo_ciclo(session)
+            # La condicion del periodo evita saltar dos meses de golpe: si el
+            # ciclo cerrado ya era el del mes siguiente, la ventana no vuelve a
+            # aplicar.
+            if asignacion.periodo == periodo and dias_hasta_fin_de_mes(hoy) <= anticipo:
+                periodo = periodo_siguiente(periodo)
+                asignacion = None
+            elif permitir_varios_ciclos_mes(session):
+                asignacion = None
 
         if asignacion is None:
             asignacion = Asignacion(
                 empleado_id=empleado_id,
                 periodo=periodo,
                 fecha_creacion=datetime.now(),
-                # La misma regla de siempre, tambien para un ciclo que arranca a
-                # mitad de mes: se responde por el al cerrar el mes.
+                # Siempre el ultimo dia habil del mes al que pertenece el ciclo,
+                # que con el anticipo puede no ser el mes en curso.
                 fecha_limite=ultimo_dia_habil_mes(periodo.year, periodo.month),
             )
             session.add(asignacion)
@@ -686,7 +704,7 @@ class AsignacionController:
                     joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
                     joinedload(Asignacion.empleado),
                 )
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
+                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo.in_(periodos_vigentes()))
             )
             if asignacion is None:
                 return {"ok": False, "error": "No hay mercancía asignada para este vendedor."}

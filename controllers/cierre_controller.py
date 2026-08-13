@@ -14,7 +14,7 @@ from models.historial import TipoAccionHistorial
 from controllers.venta_controller import VentaController, _rango_periodo, _periodo_actual
 from controllers.historial_controller import HistorialController
 from controllers.cartera_controller import cuentas_asignacion
-from utils.ciclos import asignacion_vigente
+from utils.ciclos import asignacion_vigente, periodos_vigentes
 
 
 def _formato_moneda(valor: float) -> str:
@@ -148,7 +148,7 @@ class CierreController:
                     joinedload(Asignacion.detalles).joinedload(AsignacionDetalle.producto),
                     joinedload(Asignacion.entregas),
                 )
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
+                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo.in_(periodos_vigentes()))
             )
 
             if asignacion is None:
@@ -214,7 +214,7 @@ class CierreController:
             asignacion = asignacion_vigente(
                 session.query(Asignacion)
                 .options(joinedload(Asignacion.detalles), joinedload(Asignacion.entregas))
-                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual())
+                .filter(Asignacion.empleado_id == empleado_id, Asignacion.periodo.in_(periodos_vigentes()))
             )
             if asignacion is None:
                 return {"ok": False, "error": "Este vendedor no tiene mercancía asignada este periodo."}
