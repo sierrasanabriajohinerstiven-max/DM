@@ -23,6 +23,17 @@ def main():
     _forzar_icono_barra_tareas()
     init_db()
 
+    # La aplicacion no tiene registro: sin esto, una base recien creada o
+    # restaurada de antes de que existieran las cuentas deja al dueno fuera,
+    # con la terminal como unica salida.
+    try:
+        from controllers.usuario_semilla import asegurar_usuario_semilla
+
+        if asegurar_usuario_semilla():
+            print("Usuario de acceso creado.")
+    except Exception as e:  # noqa: BLE001
+        print(f"No se pudo asegurar el usuario de acceso: {e}")
+
     # Una copia por dia, apenas se abre el programa. Va aqui y no en un boton
     # para que el respaldo no dependa de que alguien se acuerde de hacerlo.
     # Si falla no se interrumpe el arranque: sin base no se puede trabajar,

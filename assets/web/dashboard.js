@@ -22,6 +22,35 @@
         );
     })();
 
+    // Puntitos del fondo. Se generan aqui y no en el HTML para no dejar treinta
+    // spans escritos a mano, y porque repartirlos al azar evita el patron
+    // regular que se nota enseguida cuando las posiciones van fijas.
+    (function sembrarBurbujas() {
+        const capa = document.getElementById("fondo-burbujas");
+        if (!capa) return;
+
+        const CUANTAS = 34;
+        const azar = (min, max) => min + Math.random() * (max - min);
+
+        for (let i = 0; i < CUANTAS; i += 1) {
+            const punto = document.createElement("span");
+            punto.className = "burbuja";
+            // Nucleo pequeño: lo que se ve grande es el halo, no el punto.
+            const tamano = azar(2, 4);
+            punto.style.width = `${tamano.toFixed(1)}px`;
+            punto.style.height = `${tamano.toFixed(1)}px`;
+            punto.style.left = `${azar(0, 100).toFixed(2)}%`;
+            punto.style.top = `${azar(0, 100).toFixed(2)}%`;
+            // Alta a proposito: por debajo de esto el punto se difumina y vuelve
+            // a parecer una mancha. La variedad la dan el tamaño y el halo.
+            punto.style.opacity = azar(0.55, 0.95).toFixed(2);
+            punto.style.animationDuration = `${azar(4, 9).toFixed(1)}s`;
+            // Arrancan desfasados para que no suban todos a la vez.
+            punto.style.animationDelay = `-${azar(0, 9).toFixed(1)}s`;
+            capa.appendChild(punto);
+        }
+    })();
+
     let bridge = null;
 
     const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };

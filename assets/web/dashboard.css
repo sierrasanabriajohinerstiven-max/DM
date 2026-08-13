@@ -1,8 +1,11 @@
 :root {
     --bg-app: #f1f4f9;
-    --bg-panel: #ffffff;
-    --bg-card: #ffffff;
-    --bg-card-hover: #f8fafc;
+    /* Blanco roto y no #fff: en pantalla, superficies grandes de blanco puro
+       sobre fondo azul deslumbran y cansan la vista. Los campos de texto si se
+       quedan en blanco, para que se lean como algo donde se escribe. */
+    --bg-panel: #f6f8fc;
+    --bg-card: #f6f8fc;
+    --bg-card-hover: #eaf0f9;
     --borde: #e5e7eb;
     --texto-principal: #111827;
     --texto-secundario: #6b7280;
@@ -168,98 +171,149 @@ body {
 
 .menu-notificaciones {
     position: absolute;
-    top: calc(100% + 10px);
+    top: calc(100% + 12px);
     right: 0;
     background: var(--bg-card);
-    border: 1px solid var(--borde);
-    border-radius: 10px;
-    box-shadow: 0 12px 28px rgba(16, 24, 40, 0.16);
-    padding: 6px;
-    width: 280px;
-    max-height: 320px;
-    overflow-y: auto;
+    border: 1px solid #dbe4f3;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(29, 78, 216, 0.06);
+    padding: 0;
+    width: 320px;
+    max-height: 380px;
+    overflow: hidden auto;
     display: none;
     z-index: 50;
+}
+
+/* Pico que la ata al campanita, para que no flote suelta bajo la barra. */
+.menu-notificaciones::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    right: 16px;
+    width: 11px;
+    height: 11px;
+    background: var(--azul-medio);
+    transform: rotate(45deg);
+    border-radius: 2px;
 }
 
 .topbar-notificaciones-contenedor.abierto .menu-notificaciones {
     display: block;
 }
 
+/* Cabecera azul: le da identidad y separa las acciones de la lista sin
+   necesidad de una linea divisoria mas. */
 .menu-notificaciones-cabecera {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
-    padding: 8px 10px 10px;
-    border-bottom: 1px solid var(--borde);
-    margin-bottom: 4px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--texto-principal);
+    padding: 11px 14px;
+    background: linear-gradient(135deg, var(--azul-medio), var(--azul-oscuro));
+    font-size: 13.5px;
+    font-weight: 700;
+    color: white;
+    position: sticky;
+    top: 0;
+    z-index: 1;
 }
 
 .acciones-notificaciones {
     display: flex;
-    gap: 4px;
+    gap: 5px;
 }
 
 .acciones-notificaciones button {
     display: flex;
     align-items: center;
     gap: 4px;
-    background: transparent;
+    background: rgba(255, 255, 255, 0.16);
     border: none;
-    border-radius: 6px;
-    padding: 4px 6px;
-    font-size: 11px;
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 10.5px;
     font-weight: 600;
-    color: var(--azul-medio);
+    color: white;
     cursor: pointer;
+    transition: background 0.15s ease;
 }
 
 .acciones-notificaciones button:hover {
-    background: #eff6ff;
-}
-
-#btn-borrar-notificaciones {
-    color: var(--rojo);
+    background: rgba(255, 255, 255, 0.32);
 }
 
 #btn-borrar-notificaciones:hover {
-    background: #fef2f2;
+    background: rgba(254, 202, 202, 0.4);
+}
+
+.lista-notificaciones {
+    padding: 6px;
 }
 
 /* Ya vista: sigue ahi porque el producto sigue bajo, pero deja de gritar. */
 .item-notificacion.leida {
-    opacity: 0.55;
+    opacity: 0.62;
+    background: var(--bg-card-hover);
+}
+
+.item-notificacion.leida::before {
+    background: #cbd5e1;
+}
+
+.item-notificacion.leida .icono-notificacion {
+    background: #e2e8f0;
+    color: var(--texto-secundario);
 }
 
 .lista-notificaciones {
     list-style: none;
     margin: 0;
-    padding: 0;
 }
 
+/* Cada aviso es una tarjetita: fondo propio, borde suave y una barra naranja
+   a la izquierda que se apaga cuando ya se leyo. */
 .item-notificacion {
     display: flex;
     align-items: flex-start;
-    gap: 9px;
-    padding: 9px 10px;
-    border-radius: 7px;
+    gap: 10px;
+    padding: 10px 11px 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #eef2f9;
+    background: white;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 5px;
+    transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.item-notificacion::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--naranja);
+}
+
+.item-notificacion:last-child {
+    margin-bottom: 0;
 }
 
 .item-notificacion:hover {
-    background: var(--bg-card-hover);
+    border-color: #c7d9f5;
+    transform: translateX(2px);
+    box-shadow: 0 3px 10px rgba(29, 78, 216, 0.1);
 }
 
 .item-notificacion .icono-notificacion {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: #fef3c7;
-    color: var(--naranja);
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #fde68a, #fbbf24);
+    color: #92400e;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -268,22 +322,27 @@ body {
 
 .item-notificacion .mensaje {
     font-size: 12.5px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--texto-principal);
     line-height: 1.35;
 }
 
 .item-notificacion .detalle {
-    font-size: 11px;
-    color: var(--texto-terciario);
-    margin-top: 2px;
+    display: inline-block;
+    margin-top: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #fef3c7;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #92400e;
 }
 
 .notificaciones-vacio {
-    padding: 22px 10px;
+    padding: 26px 14px;
     text-align: center;
     font-size: 12.5px;
-    color: var(--texto-terciario);
+    color: var(--texto-secundario);
     display: none;
 }
 
@@ -609,11 +668,74 @@ body {
     min-width: 0;
 }
 
+/* Fondo de todos los apartados: azul arriba que se va aclarando hacia abajo,
+   con burbujas de azul oscuro repartidas por encima.
+
+   Va en `background` y no en un elemento decorativo aparte por dos razones: no
+   añade nada al DOM que pueda tapar clics, y el fondo de un contenedor con
+   scroll se queda quieto mientras el contenido se desplaza, que es justo lo que
+   se quiere aqui (si se moviera con el scroll, las burbujas irian pasando).
+
+   El degradado va el ultimo de la lista porque en CSS la primera capa es la de
+   arriba: asi las burbujas quedan sobre el color y no debajo. */
 .contenido {
     flex: 1;
     overflow-y: auto;
     padding: 22px 26px 40px;
     position: relative;
+    background: linear-gradient(180deg, #a8c6ee 0%, #cadcf6 32%, #e6eefb 64%, #f6f9ff 100%);
+}
+
+/* Capa de puntitos que flotan sobre el degradado. Los genera dashboard.js.
+
+   Va en `fixed` a proposito: es hija del contenedor con scroll, y si fuera
+   absoluta los puntos subirian y bajarian con el contenido, que marea. Asi se
+   queda quieta como un telon de fondo.
+
+   `pointer-events: none` para que no se coma ningun clic, y z-index 0 contra el
+   1 de las secciones, que es lo que garantiza que quede detras del contenido. */
+.fondo-burbujas {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+    perspective: 600px;
+}
+
+.seccion {
+    position: relative;
+    z-index: 1;
+}
+
+/* Punto, no mancha: el nucleo va pequeño y a color pleno, y lo que se difumina
+   es el halo de alrededor, no el punto en si. Antes el difuminado se conseguia
+   bajando la opacidad de todo el elemento, y eso lo que daba era una mancha
+   desvaida en vez de un punto con brillo. */
+.burbuja {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--azul-oscuro);
+    /* Dos halos: uno pegado y vivo, otro amplio y tenue. */
+    box-shadow:
+        0 0 5px 1.5px rgba(59, 130, 246, 0.7),
+        0 0 12px 4px rgba(59, 130, 246, 0.3);
+    transform-style: preserve-3d;
+    animation-name: flotar-burbuja;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+}
+
+/* Sube, gira sobre sus ejes y se acerca: el rotateX/rotateY con la perspectiva
+   del contenedor es lo que le da el volumen, no un simple desplazamiento. */
+@keyframes flotar-burbuja {
+    from {
+        transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg);
+    }
+    to {
+        transform: translate3d(6px, -22px, 60px) rotateX(180deg) rotateY(180deg);
+    }
 }
 
 .encabezado-dashboard {
@@ -1029,8 +1151,9 @@ table.tabla-dashboard tr:last-child td {
 
 .encabezado-seccion h2 {
     margin: 0;
-    font-size: 17px;
-    font-weight: 600;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
     color: var(--azul-oscuro);
 }
 
@@ -1361,7 +1484,7 @@ table.tabla-inventario tr:last-child td {
 }
 
 .modal {
-    background: white;
+    background: var(--bg-card);
     border-radius: 16px;
     padding: 26px;
     width: min(460px, 92vw);
@@ -1516,36 +1639,56 @@ table.tabla-inventario tr:last-child td {
     isolation: isolate;
 }
 
-/* Destello que abarca toda la tarjeta de esquina a esquina. En reposo no
-   se mueve nada; solo al pasar el cursor cruza una vez, de la esquina
-   inferior izquierda a la superior derecha, y se detiene ahi hasta que el
-   cursor vuelve a salir y a entrar. */
+/* Destello que cruza la tarjeta de borde a borde. En reposo esta parado fuera
+   del borde izquierdo; al pasar el cursor lo recorre una vez y sale por el
+   derecho.
+
+   Es una franja propia y no un degradado de fondo: moviendo background-position
+   el brillo se desplazaba por dentro del degradado, pero nunca se veia entrar
+   por un borde y salir por el otro. Al ser un elemento se puede llevar de un
+   extremo al otro con translateX y el recorrido es completo y visible.
+
+   El rotateY que la acompaña la inclina mientras pasa, que es lo que le da el
+   aire de reflejo sobre una superficie con volumen en vez de una barra plana. */
 .tarjeta-vendedor::before {
     content: "";
     position: absolute;
-    inset: 0;
+    top: -50%;
+    left: -55%;
+    width: 45%;
+    height: 200%;
     background: linear-gradient(
-        135deg,
-        rgba(59, 130, 246, 0) 15%,
-        rgba(191, 219, 254, 0.55) 50%,
-        rgba(59, 130, 246, 0) 85%
+        90deg,
+        rgba(219, 234, 254, 0) 0%,
+        rgba(219, 234, 254, 0.9) 50%,
+        rgba(219, 234, 254, 0) 100%
     );
-    background-size: 300% 300%;
-    background-position: 0% 100%;
+    transform: translateX(0) rotate(18deg);
     pointer-events: none;
     z-index: 1;
+    opacity: 0;
 }
 
 .tarjeta-vendedor:hover::before {
-    animation: brillo-tarjeta-vendedor 0.9s ease-in-out;
+    animation: destello-tarjeta-vendedor 0.85s ease-out;
 }
 
-@keyframes brillo-tarjeta-vendedor {
+@keyframes destello-tarjeta-vendedor {
     from {
-        background-position: 0% 100%;
+        transform: translateX(0) rotate(18deg) rotateY(-45deg);
+        opacity: 0;
+    }
+    15% {
+        opacity: 1;
+    }
+    85% {
+        opacity: 1;
     }
     to {
-        background-position: 100% 0%;
+        /* 380% de su propio ancho: suficiente para salir por el borde opuesto
+           sea cual sea el ancho de la tarjeta. */
+        transform: translateX(380%) rotate(18deg) rotateY(45deg);
+        opacity: 0;
     }
 }
 
@@ -2185,7 +2328,7 @@ table.tabla-inventario tr:last-child td {
 .panel-flotante {
     width: min(560px, 94vw);
     max-height: min(760px, 92vh);
-    background: white;
+    background: var(--bg-card);
     border-radius: 16px;
     box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
     display: flex;
