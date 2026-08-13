@@ -6,11 +6,12 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
+from utils.recursos import ruta_recurso
 from utils.tema_ventana import aplicar_barra_titulo_azul, forzar_repintado_webview
 from views.app_bridge import AppBridge
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "assets" / "web"
-ICONO_PATH = Path(__file__).resolve().parent.parent / "assets" / "icono.ico"
+WEB_DIR = ruta_recurso("assets", "web")
+ICONO_PATH = ruta_recurso("assets", "icono.ico")
 
 
 class MainWindow(QMainWindow):

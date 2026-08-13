@@ -9,11 +9,12 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout
 
 from controllers.auth_controller import AuthController
 from views.main_window import MainWindow
+from utils.recursos import ruta_recurso
 from utils.tema_ventana import aplicar_barra_titulo_azul, forzar_repintado_webview
 from utils.credenciales_guardadas import guardar_credenciales, cargar_credenciales, borrar_credenciales
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "assets" / "web"
-ICONO_PATH = Path(__file__).resolve().parent.parent / "assets" / "icono.ico"
+WEB_DIR = ruta_recurso("assets", "web")
+ICONO_PATH = ruta_recurso("assets", "icono.ico")
 
 
 class AuthBridge(QObject):
