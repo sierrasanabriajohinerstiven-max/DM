@@ -19,7 +19,7 @@ from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
 from utils.numero_a_letras import pesos_en_letras
 from utils.fechas import etiquetas_de_ciclos
-from utils.ciclos import asignacion_vigente
+from utils.ciclos import asignacion_vigente, periodos_vigentes
 
 ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
 
@@ -82,7 +82,7 @@ class VentaController:
             ).first()
         return asignacion_vigente(
             consulta.filter(
-                Asignacion.empleado_id == empleado_id, Asignacion.periodo == _periodo_actual()
+                Asignacion.empleado_id == empleado_id, Asignacion.periodo.in_(periodos_vigentes())
             )
         )
 

@@ -1,10 +1,11 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from database.db import SessionLocal
 from models.abono_cliente import AbonoCliente
+from models.notificacion_stock import NotificacionStock
 from models.producto import Producto
 from models.deuda import Deuda, EstadoDeuda
 from models.empleado import Empleado
@@ -100,6 +101,13 @@ class DashboardController:
             }
 
     def productos_bajo_stock(self) -> list[dict]:
+        """Alertas de stock bajo, con su estado de leida/silenciada.
+
+        Una alerta silenciada no se devuelve, salvo que el stock haya bajado por
+        debajo del que tenia al silenciarla: el usuario dejo de querer verla
+        sabiendo como estaba, no aceptando que empeorara. Lo mismo para "leida":
+        vuelve a contar como nueva si el producto sigue cayendo.
+        """
         with SessionLocal() as session:
             productos = (
                 session.query(Producto)
@@ -107,14 +115,69 @@ class DashboardController:
                 .order_by(Producto.stock)
                 .all()
             )
-            return [
-                {
-                    "nombre": p.nombre,
-                    "stock_actual": p.stock,
-                    "mensaje": f"{p.nombre} está próximo a agotarse",
-                }
-                for p in productos
-            ]
+            estados = {
+                n.producto_id: n
+                for n in session.query(NotificacionStock)
+                .filter(NotificacionStock.producto_id.in_([p.id for p in productos] or [0]))
+                .all()
+            }
+
+            alertas = []
+            for p in productos:
+                estado = estados.get(p.id)
+                silenciado = estado.stock_al_silenciar if estado else None
+                if silenciado is not None and p.stock >= silenciado:
+                    continue
+
+                leido = estado.stock_al_leer if estado else None
+                alertas.append(
+                    {
+                        "producto_id": p.id,
+                        "nombre": p.nombre,
+                        "stock_actual": p.stock,
+                        "mensaje": f"{p.nombre} está próximo a agotarse",
+                        "leida": leido is not None and p.stock >= leido,
+                    }
+                )
+            return alertas
+
+    @staticmethod
+    def _marcar(session, producto_id: int, campo: str, stock: int) -> None:
+        estado = session.get(NotificacionStock, producto_id)
+        if estado is None:
+            estado = NotificacionStock(producto_id=producto_id)
+            session.add(estado)
+        setattr(estado, campo, stock)
+        estado.actualizada = datetime.now()
+
+    def marcar_notificaciones_leidas(self) -> dict:
+        """Apaga el contador: las alertas siguen visibles, pero ya no son nuevas."""
+        with SessionLocal() as session:
+            productos = (
+                session.query(Producto).filter(Producto.stock < Producto.stock_minimo).all()
+            )
+            for p in productos:
+                self._marcar(session, p.id, "stock_al_leer", p.stock)
+            session.commit()
+            return {"ok": True, "marcadas": len(productos)}
+
+    def silenciar_notificaciones(self) -> dict:
+        """Quita las alertas de la lista. Vuelven solo si el stock baja aun mas."""
+        with SessionLocal() as session:
+            productos = (
+                session.query(Producto).filter(Producto.stock < Producto.stock_minimo).all()
+            )
+            silenciadas = 0
+            for p in productos:
+                estado = session.get(NotificacionStock, p.id)
+                # Las ya silenciadas y sin empeorar ni siquiera se estan viendo.
+                if estado is not None and estado.stock_al_silenciar is not None and p.stock >= estado.stock_al_silenciar:
+                    continue
+                self._marcar(session, p.id, "stock_al_silenciar", p.stock)
+                self._marcar(session, p.id, "stock_al_leer", p.stock)
+                silenciadas += 1
+            session.commit()
+            return {"ok": True, "silenciadas": silenciadas}
 
     def ultimas_asignaciones(self, limite: int = 6) -> list[dict]:
         with SessionLocal() as session:
