@@ -1761,7 +1761,10 @@
                     asignacionBorrador.push({
                         producto_id: id,
                         nombre: producto.nombre,
+                        // `precio` es el del inventario y no se toca: sirve para
+                        // saber si el usuario lo cambió y para poder volver a él.
                         precio: producto.precio,
+                        precio_asignacion: producto.precio,
                         cantidad,
                     });
                 }
@@ -1797,13 +1800,26 @@
         let totalValor = 0;
 
         asignacionBorrador.forEach((item) => {
+            const precio = item.precio_asignacion;
             totalUnidades += item.cantidad;
-            totalValor += item.cantidad * item.precio;
+            totalValor += item.cantidad * precio;
+            const cambiado = precio !== item.precio;
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${item.nombre}</td>
                 <td>${item.cantidad}</td>
-                <td>${formatoMoneda(item.cantidad * item.precio)}</td>
+                <td>
+                    <div class="celda-precio-asignacion">
+                        <input type="number" class="input-precio-asignacion" min="0" step="1"
+                               value="${precio}" data-id="${item.producto_id}" />
+                        ${
+                            cambiado
+                                ? `<span class="precio-cambiado" title="Precio del inventario">antes ${formatoMoneda(item.precio)}</span>`
+                                : ""
+                        }
+                    </div>
+                </td>
+                <td>${formatoMoneda(item.cantidad * precio)}</td>
                 <td>
                     <button class="btn-icono-eliminar" data-id="${item.producto_id}" title="Quitar de la lista">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -1816,6 +1832,20 @@
         vacio.style.display = asignacionBorrador.length === 0 ? "block" : "none";
         document.getElementById("asignacion-total-unidades").textContent = totalUnidades;
         document.getElementById("asignacion-total-valor").textContent = formatoMoneda(totalValor);
+
+        // El precio se recalcula al salir del campo y no en cada tecla: redibujar
+        // la tabla mientras se escribe le quitaría el foco al input a media cifra.
+        tbody.querySelectorAll(".input-precio-asignacion").forEach((input) => {
+            input.addEventListener("change", () => {
+                const id = parseInt(input.dataset.id, 10);
+                const item = asignacionBorrador.find((i) => i.producto_id === id);
+                if (!item) return;
+                const valor = parseFloat(input.value);
+                // Un precio vacío o negativo no dice nada: se vuelve al del inventario.
+                item.precio_asignacion = Number.isFinite(valor) && valor >= 0 ? valor : item.precio;
+                renderizarBorrador();
+            });
+        });
 
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -1841,7 +1871,13 @@
             return;
         }
 
-        const items = asignacionBorrador.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad }));
+        const items = asignacionBorrador.map((i) => ({
+            producto_id: i.producto_id,
+            cantidad: i.cantidad,
+            // Va siempre, aunque no se haya tocado: el backend no tiene por qué
+            // adivinar cuál de los dos precios se quiso usar.
+            precio_unitario: i.precio_asignacion,
+        }));
 
         bridge.guardarListaAsignacion(asignacionEmpleadoActual.id, JSON.stringify(items), (json) => {
             const resultado = JSON.parse(json);
