@@ -70,6 +70,16 @@ def construir_instalador() -> Path | None:
     if not instaladores:
         raise SystemExit("Inno Setup termino pero no aparecio el instalador")
     print(f"Listo: {instaladores[-1]}")
+
+    # El instalador no esta firmado, asi que Windows avisa de "editor
+    # desconocido" antes de dejarlo abrir. Ese aviso llega antes que cualquier
+    # cosa que pueda decir el propio instalador, asi que la explicacion tiene
+    # que viajar fuera, en un archivo aparte que se entrega junto a el.
+    leeme = RAIZ / "instalador" / "LEEME-ANTES-DE-INSTALAR.txt"
+    if leeme.exists():
+        shutil.copy2(leeme, DIST / leeme.name)
+        print(f"Listo: {DIST / leeme.name}")
+
     return instaladores[-1]
 
 

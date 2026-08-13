@@ -31,6 +31,11 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; Pide elevacion solo si hace falta: instalando "para mi" no la necesita.
 PrivilegesRequiredOverridesAllowed=dialog
 
+; Pagina que se muestra nada mas abrir el asistente. Llega despues del aviso de
+; SmartScreen, asi que no sirve para evitarlo, pero si para que quien acaba de
+; verlo entienda que era esperado y no se quede con la duda.
+InfoBeforeFile=aviso-editor.txt
+
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 

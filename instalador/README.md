@@ -13,13 +13,36 @@ winget install --id JRSoftware.InnoSetup -e
 venv\Scripts\python scripts\empaquetar.py
 ```
 
-Deja dos cosas en `dist\`:
+Deja tres cosas en `dist\`:
 
 - **`Bluss\`** — la aplicación suelta. Se copia a cualquier Windows de 64 bits y
   funciona sin instalar Python.
 - **`BlussInstalador-1.0.0.exe`** — el instalador con asistente: crea accesos
   directos en el escritorio y el menú inicio, y aparece en «Aplicaciones
   instaladas» para desinstalar.
+- **`LEEME-ANTES-DE-INSTALAR.txt`** — hay que entregarlo **junto** al instalador.
+
+## El aviso de Windows al instalar
+
+El instalador no está firmado digitalmente, así que Windows muestra la pantalla
+azul «Windows protegió su PC — Editor desconocido» antes de dejarlo abrir. Se
+pasa con **Más información → Ejecutar de todas formas**.
+
+Firmar el ejecutable quitaría el aviso, pero requiere un certificado de firma de
+código de pago anual. Mientras no lo haya, la vía es explicarlo, y por eso hay
+dos textos:
+
+- **`LEEME-ANTES-DE-INSTALAR.txt`** se copia a `dist\` al empaquetar. Es el que
+  importa: el aviso de Windows aparece *antes* que nada que pueda decir el
+  instalador, así que la explicación tiene que llegar por fuera. **Entrégalo
+  siempre con el `.exe`.**
+- **`aviso-editor.txt`** lo muestra el propio asistente en su primera página,
+  para quien ya pasó el aviso y se quedó con la duda.
+
+En equipos con **Smart App Control** activado (viene así en algunos Windows 11
+nuevos) el bloqueo no ofrece la opción de continuar. El LÉEME explica cómo
+desactivarlo y advierte de que esa acción no se puede deshacer sin reinstalar
+Windows.
 
 ### Opciones
 
