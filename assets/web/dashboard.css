@@ -2480,7 +2480,8 @@ table.tabla-inventario tr:last-child td {
        carta exacta: el padding de arriba los empujaba a una segunda página en blanco. */
     #area-imprimible-factura,
     #area-imprimible-deudores,
-    #area-imprimible-ingreso {
+    #area-imprimible-ingreso,
+    #area-imprimible-cierre {
         padding: 0;
     }
 
@@ -2501,49 +2502,8 @@ table.tabla-inventario tr:last-child td {
         margin: 0 0 14px;
     }
 
-    #imprimible-tabla {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 12px;
-    }
-
-    #imprimible-tabla th,
-    #imprimible-tabla td {
-        border: 1px solid #d1d5db;
-        padding: 6px 10px;
-        text-align: left;
-    }
-
-    #imprimible-tabla th {
-        background: #f3f4f6;
-    }
-
-    #imprimible-totales {
-        margin-top: 14px;
-        font-weight: 700;
-        font-size: 13px;
-    }
-
-    .imprimible-tabla-kv {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 12px;
-        margin-bottom: 4px;
-    }
-
-    .imprimible-tabla-kv td {
-        border: 1px solid #d1d5db;
-        padding: 5px 10px;
-    }
-
-    .imprimible-tabla-kv td:first-child {
-        color: #374151;
-    }
-
-    .imprimible-tabla-kv td:last-child {
-        font-weight: 700;
-        text-align: right;
-    }
+    /* El cierre ya no usa tablas sueltas: se dibuja como una hoja con membrete
+       (ver .cierre-hoja, junto a los estilos de la factura). */
 }
 
 /* ---------- Copias de seguridad ---------- */
@@ -3582,6 +3542,157 @@ table.factura-productos td.valor-total .simbolo {
 }
 
 .factura-legal div { margin-bottom: 0.2cm; }
+
+/* ---------- Cierre de mercancía impreso ----------
+   Comparte hoja, adornos y membrete con la factura. Lo propio son las secciones
+   con su placa de icono y las tablas de dos columnas.                        */
+
+/* Caja de la derecha, en lugar del numero de factura: aqui no hay consecutivo,
+   lo que identifica el papel es de quien es el cierre y cuando se hizo. */
+.cierre-caja {
+    border: 1.4px solid #1226a8;
+    border-radius: 0.28cm;
+    padding: 0.18cm 0.3cm;
+    text-align: center;
+}
+
+/* La ultima columna del membrete es de 4.4cm y aqui va texto largo (el nombre
+   del vendedor, la fecha en letras): se le da mas aire que a la factura. */
+.cierre-hoja .factura-enc {
+    grid-template-columns: 6.2cm 1fr 5.4cm;
+}
+
+/* El logo de la factura mide 7.4cm y aqui su columna es mas estrecha. */
+.cierre-hoja .factura-logo {
+    width: 6.2cm;
+}
+
+.cierre-caja .rotulo {
+    font-size: 8.5pt;
+    font-weight: 800;
+    color: #1226a8;
+    letter-spacing: 0.02em;
+}
+
+.cierre-caja .vendedor {
+    margin-top: 0.1cm;
+    font-size: 8pt;
+    font-weight: 700;
+    color: #1226a8;
+}
+
+.cierre-caja .dato {
+    margin-top: 0.08cm;
+    font-size: 7pt;
+    color: #101010;
+}
+
+/* El espaciado va justo: las cinco secciones, el aviso y el pie tienen que
+   caber en una sola carta. Cada decima de centimetro aqui se multiplica por
+   las casi veinte filas de las tablas. */
+.cierre-seccion {
+    margin-top: 0.2cm;
+}
+
+.cierre-seccion-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.16cm;
+    margin-bottom: 0.07cm;
+}
+
+/* La placa cuadrada azul con el icono, como en el modelo. */
+.cierre-placa {
+    width: 0.62cm;
+    height: 0.62cm;
+    border-radius: 0.14cm;
+    background: #1226a8;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cierre-placa svg {
+    width: 0.36cm;
+    height: 0.36cm;
+}
+
+.cierre-seccion-titulo h2 {
+    margin: 0;
+    font-size: 9.5pt;
+    font-weight: 800;
+    color: #1226a8;
+    letter-spacing: 0.01em;
+}
+
+table.cierre-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+table.cierre-tabla th {
+    background: #1226a8;
+    color: #fff;
+    font-size: 6.8pt;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    padding: 0.08cm 0.24cm;
+    text-align: center;
+}
+
+table.cierre-tabla th:first-child { width: 66%; }
+
+table.cierre-tabla td {
+    border: 1px solid #c9d4f5;
+    padding: 0.07cm 0.24cm;
+    font-size: 7.6pt;
+    color: #101010;
+}
+
+table.cierre-tabla td.valor {
+    text-align: right;
+    font-weight: 800;
+}
+
+/* Aviso de descuadre: el mismo texto que explica la pantalla. */
+.cierre-aviso {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.2cm;
+    margin-top: 0.18cm;
+    padding: 0.12cm 0.2cm;
+    border: 1px solid #c9d4f5;
+    border-radius: 0.16cm;
+    font-size: 7.2pt;
+    line-height: 1.4;
+    color: #101010;
+}
+
+.cierre-aviso-icono {
+    width: 0.44cm;
+    height: 0.44cm;
+    flex-shrink: 0;
+    color: #1226a8;
+}
+
+.cierre-aviso-icono svg { width: 100%; height: 100%; }
+
+.cierre-observaciones {
+    border: 1px solid #c9d4f5;
+    border-radius: 0.16cm;
+    padding: 0.14cm 0.24cm;
+    min-height: 0.7cm;
+    font-size: 7.6pt;
+    color: #101010;
+}
+
+/* La hoja del cierre no tiene tabla de productos que estire, asi que el pie no
+   se empuja solo hasta abajo como en la factura. */
+.cierre-hoja .factura-firma { margin-top: 0.3cm; }
+.cierre-hoja .factura-firma .espacio { height: 0.5cm; }
 
 .factura-paginacion {
     margin-top: 0.2cm;
