@@ -12,6 +12,7 @@ from models.empleado import Empleado
 from models.historial import TipoAccionHistorial
 from controllers.configuracion_controller import dias_plazo_fiado
 from controllers.historial_controller import HistorialController
+from utils.bloqueo_clientes import MENSAJE_BLOQUEO, clientes_bloqueados
 
 
 def _formato_moneda(valor: float) -> str:
@@ -156,10 +157,12 @@ class DeudaController:
             # todas las deudas, tambien las viejas. Es a proposito, porque el plazo
             # es una politica del negocio y no una condicion pactada venta por venta.
             plazo = dias_plazo_fiado(session)
+            bloqueados = clientes_bloqueados(session, plazo)
             filas = []
             for i, g in enumerate(sorted(grupos.values(), key=lambda g: g["fecha"]), start=1):
                 vence = g["fecha"] + timedelta(days=plazo)
                 dias = (vence - hoy).days
+                bloqueado = g["cliente_id"] in bloqueados
                 filas.append(
                     {
                         "numero": i,
@@ -171,6 +174,10 @@ class DeudaController:
                         "dias": dias,
                         "estado": _estado_plazo(dias),
                         "monto": round(g["monto"], 2),
+                        "bloqueado": bloqueado,
+                        # Va por renglon y no una nota al pie: quien cobra lee fila
+                        # a fila, y el aviso tiene que estar donde esta el nombre.
+                        "descripcion": MENSAJE_BLOQUEO if bloqueado else "",
                     }
                 )
 

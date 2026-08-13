@@ -878,8 +878,12 @@
         clientes.forEach((c) => {
             const etiquetaTipo = c.tipo === "empresa" ? "Empresa" : "Natural";
             const tr = document.createElement("tr");
+            // El bloqueo se ve aqui para que no sorprenda al intentar la venta.
+            const marcaBloqueo = c.bloqueado
+                ? ` <span class="badge-bloqueado" title="No se le pueden hacer ventas hasta que abone lo vencido">Bloqueado</span>`
+                : "";
             tr.innerHTML = `
-                <td>${c.nombre}</td>
+                <td>${c.nombre}${marcaBloqueo}</td>
                 <td><span class="badge-tipo-cliente ${c.tipo}">${etiquetaTipo}</span></td>
                 <td>${ETIQUETAS_TIPO_DOCUMENTO[c.tipo_documento] || c.tipo_documento} ${c.identificacion}</td>
                 <td>${c.telefono}</td>
@@ -2933,7 +2937,10 @@
 
     function filasListado(filas, hasta) {
         let html = "";
-        for (let i = 0; i < hasta; i += 1) {
+        // Los renglones de aviso tambien ocupan sitio: se descuentan del relleno
+        // para que la hoja mida siempre lo mismo.
+        const ocupados = filas.length + filas.filter((f) => f && f.descripcion).length;
+        for (let i = 0; i < Math.max(filas.length, hasta - (ocupados - filas.length)); i += 1) {
             const f = filas[i];
             if (!f) {
                 html += `<tr class="listado-fila-vacia">
@@ -2944,7 +2951,7 @@
             // La columna es angosta: "Vencida hace 15 días" se corta a media palabra.
             // El dato que importa ahí es que ya se pasó; el cuánto está en la fecha.
             const dias = f.estado === "vencida" ? "Vencida" : f.dias;
-            html += `<tr>
+            html += `<tr${f.bloqueado ? ' class="listado-bloqueado"' : ""}>
                 <td>${f.numero}</td>
                 <td class="izq">${esc(f.cliente)}</td>
                 <td>${esc(f.telefono)}</td>
@@ -2954,6 +2961,15 @@
                 <td class="der">${moneda(f.monto)}</td>
                 <td class="listado-recibido"><span></span></td>
             </tr>`;
+            // La descripcion va en su propio renglon debajo del cliente, no en una
+            // columna nueva: las ocho que ya hay no dejan sitio, y el aviso se lee
+            // mejor a todo lo ancho.
+            if (f.descripcion) {
+                html += `<tr class="listado-descripcion">
+                    <td></td>
+                    <td class="izq" colspan="7">${esc(f.descripcion)}</td>
+                </tr>`;
+            }
         }
         return html;
     }
@@ -3097,11 +3113,29 @@
         </div>`;
     }
 
-    function prepararListado(datos) {
+    // Un cliente bloqueado ocupa dos renglones (el suyo y el del aviso), asi que
+    // las hojas se llenan por renglones y no por clientes: contando clientes, una
+    // hoja con varios bloqueados se pasaba de alto y se partia en dos paginas.
+    function repartirListadoEnHojas(filas) {
         const hojas = [];
-        for (let i = 0; i < Math.max(1, Math.ceil(datos.filas.length / LISTADO_FILAS_POR_HOJA)); i += 1) {
-            hojas.push(datos.filas.slice(i * LISTADO_FILAS_POR_HOJA, (i + 1) * LISTADO_FILAS_POR_HOJA));
-        }
+        let actual = [];
+        let usados = 0;
+        filas.forEach((f) => {
+            const cuesta = f.descripcion ? 2 : 1;
+            if (usados + cuesta > LISTADO_FILAS_POR_HOJA && actual.length) {
+                hojas.push(actual);
+                actual = [];
+                usados = 0;
+            }
+            actual.push(f);
+            usados += cuesta;
+        });
+        if (actual.length || hojas.length === 0) hojas.push(actual);
+        return hojas;
+    }
+
+    function prepararListado(datos) {
+        const hojas = repartirListadoEnHojas(datos.filas);
         document.getElementById("area-imprimible-deudores").innerHTML = hojas
             .map((filas, i) => hojaListado(datos, filas, i, hojas.length))
             .join("");
@@ -4309,7 +4343,7 @@
             <div class="ciclo-cartera-cifras">
                 <span>Mercancía entregada <strong>${formatoMoneda(c.recibido)}</strong></span>
                 <span>Abonado <strong>${formatoMoneda(c.abonado)}</strong></span>
-                <span>Devuelto <strong>${formatoMoneda(c.devuelto)}</strong></span>
+                <span>Mercancía devuelta <strong>${formatoMoneda(c.devuelto)}</strong></span>
                 <span>Saldo <strong class="${claseSaldo(c.saldo)}">${formatoMoneda(c.saldo)}</strong></span>
             </div>
             <div class="ciclo-cartera-lista">${productos}${abonos}</div>

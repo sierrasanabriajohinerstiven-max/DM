@@ -2930,6 +2930,22 @@ table.tabla-inventario tr:last-child td {
     margin: 18px 0 16px;
 }
 
+/* Cliente bloqueado por mora. El estado no se guarda: se calcula de sus deudas
+   vencidas (ver utils/bloqueo_clientes.py). */
+.badge-bloqueado {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #fca5a5;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
 /* ----- Zona de riesgo: borrar la base de datos ----- */
 
 .panel-peligro {
@@ -3478,6 +3494,27 @@ table.factura-productos td.valor-total .simbolo {
 .listado-tabla td { font-weight: 600; }
 .listado-tabla td.izq { text-align: left; }
 .listado-tabla td.der { text-align: right; }
+
+/* Cliente bloqueado por mora: el renglon en rojo y, debajo, el aviso a todo lo
+   ancho, que es lo que necesita ver quien sale a cobrar. */
+.listado-tabla tr.listado-bloqueado td {
+    color: #b91c1c;
+    font-weight: 800;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.listado-tabla tr.listado-descripcion td {
+    font-size: 6.3pt;
+    font-style: italic;
+    font-weight: 600;
+    color: #b91c1c;
+    border-top: none;
+    padding-top: 0;
+    white-space: normal;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
 
 /* El semáforo del formato impreso: cuánto falta para que se venza el fiado. */
 .listado-dias {
