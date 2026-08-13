@@ -289,12 +289,26 @@ class AsignacionController:
             return {"ok": False, "error": "La lista está vacía."}
 
         cantidades_por_producto: dict[int, int] = {}
+        # Precio con el que se entrega ESTA vez. Puede no ser el del inventario:
+        # la pantalla deja ajustarlo para una entrega concreta. Se queda en el
+        # detalle de esta asignacion, no toca al producto ni a otros vendedores.
+        precios_por_producto: dict[int, float] = {}
         for item in items:
             cantidad = int(item["cantidad"])
             if cantidad <= 0:
                 return {"ok": False, "error": "Hay cantidades inválidas en la lista."}
             producto_id = int(item["producto_id"])
             cantidades_por_producto[producto_id] = cantidades_por_producto.get(producto_id, 0) + cantidad
+
+            if item.get("precio_unitario") is not None:
+                try:
+                    precio = float(item["precio_unitario"])
+                except (TypeError, ValueError):
+                    return {"ok": False, "error": "Hay precios inválidos en la lista."}
+                if precio < 0:
+                    return {"ok": False, "error": "El precio no puede ser negativo."}
+                # Si el mismo producto llega repetido, manda el ultimo precio dado.
+                precios_por_producto[producto_id] = precio
 
         with SessionLocal() as session:
             productos = {
@@ -336,25 +350,31 @@ class AsignacionController:
                     )
                     session.add(detalle)
 
+                # Sin precio propio se usa el del inventario, como siempre.
+                precio = precios_por_producto.get(producto_id, producto.precio)
+
                 registrar_movimiento(
                     session, producto, TipoMovimiento.SALIDA_ASIGNACION, -cantidad,
                     f"Entrega a {session.get(Empleado, empleado_id).nombre}",
                     asignacion_id=asignacion.id,
                 )
-                self._sumar_mercancia(detalle, cantidad, producto.precio)
+                self._sumar_mercancia(detalle, cantidad, precio)
                 session.add(
                     AsignacionMovimiento(
                         asignacion_id=asignacion.id,
                         producto_id=producto_id,
                         fecha=ahora,
                         cantidad=cantidad,
-                        precio_unitario=producto.precio,
+                        precio_unitario=precio,
                     )
                 )
 
             nombre_empleado = session.get(Empleado, empleado_id).nombre
             total_unidades = sum(cantidades_por_producto.values())
-            total_valor = sum(productos[pid].precio * cant for pid, cant in cantidades_por_producto.items())
+            total_valor = sum(
+                precios_por_producto.get(pid, productos[pid].precio) * cant
+                for pid, cant in cantidades_por_producto.items()
+            )
 
             session.commit()
 
