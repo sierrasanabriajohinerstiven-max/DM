@@ -2534,7 +2534,7 @@
         </p>
         <div class="campo-modal">
             <label>Factura a la que abona</label>
-            <select id="abono-factura"></select>
+            <div class="lista-facturas" id="abono-facturas"></div>
         </div>
         <p class="ayuda-modal">
             Pendiente de esa factura: <strong id="abono-saldo">$0</strong>
@@ -2560,7 +2560,14 @@
     <div class="modal">
         <h3>Registrar abono</h3>
         <p class="ayuda-modal">
-            <strong id="abono-cliente-nombre"></strong> · <strong id="abono-cliente-factura"></strong> del <strong id="abono-cliente-fecha"></strong><br />
+            <strong id="abono-cliente-nombre"></strong><br />
+            Elige la factura a la que se abona.
+        </p>
+        <div class="campo-modal">
+            <label>Facturas pendientes</label>
+            <div class="lista-facturas" id="abono-cliente-facturas"></div>
+        </div>
+        <p class="ayuda-modal">
             Pendiente de esa factura: <strong id="abono-cliente-saldo">$0</strong>
         </p>
         <div class="campo-modal">
@@ -2619,9 +2626,13 @@
 </div>
 
 <!-- ---------- Visor: la factura tal como saldría en papel ---------- -->
-<div class="overlay-modal overlay-visor" id="overlay-visor-factura">
+<div class="visor-pantalla" id="overlay-visor-factura">
     <div class="visor-factura">
         <div class="visor-barra">
+            <button class="boton-secundario btn-volver-visor" id="btn-cerrar-visor">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                Volver
+            </button>
             <div class="visor-titulos">
                 <h3 id="visor-titulo">Factura</h3>
                 <p id="visor-subtitulo"></p>
@@ -2629,7 +2640,6 @@
             <div class="visor-acciones">
                 <button class="boton-secundario" id="btn-visor-pdf">Exportar PDF</button>
                 <button class="boton-primario" id="btn-visor-imprimir">Imprimir</button>
-                <button class="boton-secundario" id="btn-cerrar-visor">Cerrar</button>
             </div>
         </div>
         <div class="visor-hojas" id="visor-hojas"></div>
