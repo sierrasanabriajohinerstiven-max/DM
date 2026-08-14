@@ -3421,6 +3421,92 @@
         exportarDocumentoPdf(porVenta(ventaId));
     }
 
+    // ---------- Visor de documentos ----------
+    // La hoja ya se dibuja completa para imprimir, pero vivia escondida: solo
+    // existia camino al papel. Aqui se muestra la misma, sin rehacerla, para
+    // poder revisar los productos y los totales antes de gastar tinta.
+    let documentoEnVisor = null;
+
+    function abrirVisorDocumento(pedir, titulo) {
+        pedir((json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) {
+                mostrarAvisoVisor(datos.error || "No se pudo abrir el documento.");
+                return;
+            }
+            documentoEnVisor = pedir;
+            prepararFactura(datos);
+
+            document.getElementById("visor-titulo").textContent = titulo || "Documento";
+            document.getElementById("visor-subtitulo").textContent =
+                `N.º ${datos.consecutivo} · ${datos.cliente.nombre} · ${formatoMoneda(datos.total)}`;
+
+            const contenedor = document.getElementById("visor-hojas");
+            contenedor.innerHTML = "";
+            document.querySelectorAll("#area-imprimible-factura .factura-hoja").forEach((hoja) => {
+                const marco = document.createElement("div");
+                marco.className = "visor-hoja";
+                marco.appendChild(hoja.cloneNode(true));
+                contenedor.appendChild(marco);
+            });
+
+            document.getElementById("overlay-visor-factura").classList.add("abierto");
+            // El ancho disponible solo se conoce con el visor ya abierto.
+            ajustarEscalaVisor();
+        });
+    }
+
+    function ajustarEscalaVisor() {
+        const contenedor = document.getElementById("visor-hojas");
+        const estilo = getComputedStyle(contenedor);
+        const disponible =
+            contenedor.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
+
+        contenedor.querySelectorAll(".visor-hoja").forEach((marco) => {
+            const hoja = marco.firstElementChild;
+            // Se mide sin escalar para no encadenar reducciones al redimensionar.
+            hoja.style.transform = "none";
+            const ancho = hoja.offsetWidth;
+            const alto = hoja.offsetHeight;
+            if (!ancho || !alto) return;
+            // Nunca se agranda: una hoja mas grande que su tamaño real engaña.
+            const escala = Math.min(1, disponible / ancho);
+            hoja.style.transform = `scale(${escala})`;
+            marco.style.width = `${ancho * escala}px`;
+            marco.style.height = `${alto * escala}px`;
+        });
+    }
+
+    window.addEventListener("resize", () => {
+        if (document.getElementById("overlay-visor-factura").classList.contains("abierto")) {
+            ajustarEscalaVisor();
+        }
+    });
+
+    function mostrarAvisoVisor(mensaje) {
+        const contenedor = document.getElementById("visor-hojas");
+        contenedor.innerHTML = `<div class="estado-vacio" style="padding:40px"><p>${esc(mensaje)}</p></div>`;
+        document.getElementById("visor-titulo").textContent = "No se pudo abrir";
+        document.getElementById("visor-subtitulo").textContent = "";
+        document.getElementById("overlay-visor-factura").classList.add("abierto");
+    }
+
+    function cerrarVisor() {
+        document.getElementById("overlay-visor-factura").classList.remove("abierto");
+        documentoEnVisor = null;
+    }
+
+    document.getElementById("btn-cerrar-visor").addEventListener("click", cerrarVisor);
+    document.getElementById("overlay-visor-factura").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-visor-factura") cerrarVisor();
+    });
+    document.getElementById("btn-visor-imprimir").addEventListener("click", () => {
+        if (documentoEnVisor) imprimirDocumento(documentoEnVisor);
+    });
+    document.getElementById("btn-visor-pdf").addEventListener("click", () => {
+        if (documentoEnVisor) exportarDocumentoPdf(documentoEnVisor);
+    });
+
     // Panel que aparece al guardar algo que se entrega en papel. Lo comparten la
     // venta y la entrega de mercancia: cambia el texto, no el camino de impresion.
     let documentoRecienGuardado = null;
@@ -4783,6 +4869,7 @@
                 <td>${formatoMoneda(r.total)}</td>
                 <td>
                     <div class="acciones-fila-tabla">
+                        <button class="btn-icono-ver btn-registro-ver" data-numero="${r.numero_crudo}" title="Ver el documento">${ICONO_VER}</button>
                         <button class="btn-icono-editar btn-registro-imprimir" data-numero="${r.numero_crudo}" title="Imprimir recibo">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                         </button>
@@ -4795,6 +4882,13 @@
             tbody.appendChild(tr);
         });
 
+        tbody.querySelectorAll(".btn-registro-ver").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const numero = parseInt(btn.dataset.numero, 10);
+                const fila = registroVentas.find((r) => r.numero_crudo === numero);
+                abrirVisorDocumento(porRecibo(numero), fila ? fila.tipo_etiqueta : "Documento");
+            });
+        });
         tbody.querySelectorAll(".btn-registro-imprimir").forEach((btn) => {
             btn.addEventListener("click", () => imprimirDocumento(porRecibo(parseInt(btn.dataset.numero, 10))));
         });

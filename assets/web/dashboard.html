@@ -2571,6 +2571,24 @@
     </div>
 </div>
 
+<!-- ---------- Visor: la factura tal como saldría en papel ---------- -->
+<div class="overlay-modal overlay-visor" id="overlay-visor-factura">
+    <div class="visor-factura">
+        <div class="visor-barra">
+            <div class="visor-titulos">
+                <h3 id="visor-titulo">Factura</h3>
+                <p id="visor-subtitulo"></p>
+            </div>
+            <div class="visor-acciones">
+                <button class="boton-secundario" id="btn-visor-pdf">Exportar PDF</button>
+                <button class="boton-primario" id="btn-visor-imprimir">Imprimir</button>
+                <button class="boton-secundario" id="btn-cerrar-visor">Cerrar</button>
+            </div>
+        </div>
+        <div class="visor-hojas" id="visor-hojas"></div>
+    </div>
+</div>
+
 <div id="area-imprimible-factura" class="area-imprimible"></div>
 
 <!-- Listado de clientes deudores: mismo camino de impresión que la factura, otra hoja -->
