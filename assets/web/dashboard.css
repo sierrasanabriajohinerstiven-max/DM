@@ -1957,6 +1957,15 @@ table.tabla-inventario tr:last-child td {
     max-height: min(30vh, 280px);
 }
 
+.subtitulo-pendientes {
+    margin: 22px 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
+
+.subtitulo-pendientes:first-of-type { margin-top: 8px; }
+
 /* ----- Visor de la factura -----
    Muestra en pantalla la misma hoja que se manda a la impresora. La hoja mide
    21.59cm de ancho y no se puede tocar sin cambiar lo que sale en papel, asi que
