@@ -13,7 +13,9 @@ from config import EMPRESA
 from database.db import SessionLocal
 from models.asignacion import Asignacion
 from models.asignacion_detalle import AsignacionDetalle
+from models.asignacion_movimiento import AsignacionMovimiento
 from models.consecutivo import siguiente_numero
+from models.entrega_mercancia import EntregaMercancia
 from models.recibo import Recibo, TipoRecibo
 from models.venta import Venta, TipoPago
 from controllers.cartera_controller import cuentas_asignacion
@@ -53,6 +55,10 @@ class ReciboController:
                 joinedload(Recibo.asignacion).joinedload(Asignacion.empleado),
                 joinedload(Recibo.asignacion).joinedload(Asignacion.detalles),
                 joinedload(Recibo.asignacion).joinedload(Asignacion.entregas),
+                joinedload(Recibo.entrega).joinedload(EntregaMercancia.movimientos),
+                joinedload(Recibo.entrega)
+                .joinedload(EntregaMercancia.asignacion)
+                .joinedload(Asignacion.empleado),
             )
 
             if filtros.get("tipo"):
@@ -95,6 +101,7 @@ class ReciboController:
             "descripcion": recibo.descripcion,
             "venta_id": recibo.venta_id,
             "asignacion_id": recibo.asignacion_id,
+            "entrega_id": recibo.entrega_id,
         }
 
         if recibo.tipo == TipoRecibo.VENTA:
@@ -113,6 +120,27 @@ class ReciboController:
                 "total": round(total, 2),
                 "recibido": round(recibido, 2),
                 "pendiente": round(max(0.0, total - recibido), 2),
+            }
+
+        # Recibo de una entrega concreta: sus cifras son las de esa salida, no las
+        # de la cuenta del vendedor. Lo entregado ese dia se debe entero, porque
+        # los abonos van contra la asignacion y no contra un papel suelto.
+        if recibo.entrega_id is not None:
+            entrega = recibo.entrega
+            if entrega is None:
+                return None
+            unidades = sum(m.cantidad for m in entrega.movimientos)
+            total = sum(m.cantidad * m.precio_unitario for m in entrega.movimientos)
+            return {
+                **base,
+                "contraparte": entrega.asignacion.empleado.nombre,
+                "empleado_id": entrega.asignacion.empleado_id,
+                "vendedor": EMPRESA["nombre"],
+                "forma_pago": "Crédito",
+                "unidades": unidades,
+                "total": round(total, 2),
+                "recibido": 0.0,
+                "pendiente": round(total, 2),
             }
 
         asignacion = recibo.asignacion
@@ -216,6 +244,91 @@ class ReciboController:
                 "total_letras": pesos_en_letras(total),
             }
 
+    def datos_entrega_lote(self, entrega_id: int) -> dict:
+        """Recibo de UNA entrega: solo lo que salio ese dia, a los precios de ese dia.
+
+        La asignacion es la cuenta acumulada del vendedor y no sirve como papel:
+        repetiria en cada entrega todo lo de las anteriores. Este documento es el
+        que se firma el dia que la mercancia cambia de manos.
+        """
+        with SessionLocal() as session:
+            entrega = (
+                session.query(EntregaMercancia)
+                .options(
+                    joinedload(EntregaMercancia.movimientos).joinedload(
+                        AsignacionMovimiento.producto
+                    ),
+                    joinedload(EntregaMercancia.asignacion).joinedload(Asignacion.empleado),
+                )
+                .filter(EntregaMercancia.id == entrega_id)
+                .first()
+            )
+            if entrega is None:
+                return {"ok": False, "error": "No se encontró la entrega."}
+
+            items = [
+                {
+                    "codigo": m.producto.codigo,
+                    "nombre": m.producto.nombre,
+                    "descripcion": m.producto.descripcion,
+                    "cantidad": m.cantidad,
+                    "precio_unitario": m.precio_unitario,
+                    "total": round(m.cantidad * m.precio_unitario, 2),
+                }
+                for m in sorted(entrega.movimientos, key=lambda m: m.producto.nombre)
+                if m.cantidad > 0
+            ]
+            if not items:
+                return {"ok": False, "error": "Esta entrega no tiene mercancía."}
+
+            asignacion = entrega.asignacion
+            vendedor = asignacion.empleado
+            ciclo = self._etiqueta_ciclo(session, asignacion)
+
+            if entrega.consecutivo is None:
+                entrega.consecutivo = siguiente_numero(session)
+                session.add(
+                    Recibo(
+                        numero=entrega.consecutivo,
+                        tipo=TipoRecibo.ENTREGA_VENDEDOR,
+                        fecha=entrega.fecha,
+                        descripcion=f"Entrega de mercancía a {vendedor.nombre} · {ciclo}",
+                        entrega_id=entrega.id,
+                    )
+                )
+                session.commit()
+
+            total = sum(i["total"] for i in items)
+            ciudad = f"{vendedor.municipio} ({vendedor.departamento})" if vendedor.municipio else ""
+
+            return {
+                "ok": True,
+                "empresa": EMPRESA,
+                "titulo_numero": TITULO_ENTREGA,
+                "rotulo_vendedor": ROTULO_ENTREGA,
+                "rotulo_firma": ROTULO_FIRMA_ENTREGA,
+                "consecutivo": f"{entrega.consecutivo:04d}",
+                "fecha": {
+                    "dia": f"{entrega.fecha.day:02d}",
+                    "mes": f"{entrega.fecha.month:02d}",
+                    "anio": str(entrega.fecha.year),
+                },
+                # En este documento el vendedor es quien recibe la mercancia.
+                "cliente": {
+                    "nombre": vendedor.nombre,
+                    "documento": vendedor.identificacion,
+                    "telefono": vendedor.telefono or "",
+                    "ciudad": ciudad,
+                    "barrio": vendedor.barrio or "",
+                    "direccion": vendedor.direccion or "",
+                },
+                "vendedor": EMPRESA["nombre"],
+                "forma_pago": "Crédito",
+                "items": items,
+                "total": round(total, 2),
+                "total_letras": pesos_en_letras(total),
+            }
+
     @staticmethod
     def _etiqueta_ciclo(session, asignacion: Asignacion) -> str:
         hermanas = (
@@ -232,8 +345,17 @@ class ReciboController:
             recibo = session.get(Recibo, int(numero))
             if recibo is None:
                 return {"ok": False, "error": f"No existe el recibo N.º {numero}."}
-            tipo, venta_id, asignacion_id = recibo.tipo, recibo.venta_id, recibo.asignacion_id
+            tipo = recibo.tipo
+            venta_id, asignacion_id, entrega_id = (
+                recibo.venta_id,
+                recibo.asignacion_id,
+                recibo.entrega_id,
+            )
 
         if tipo == TipoRecibo.VENTA:
             return self.venta_controller.datos_factura(venta_id)
+        # Los recibos viejos numeran la asignacion entera y se reimprimen tal cual
+        # salieron; los nuevos, una entrega.
+        if entrega_id is not None:
+            return self.datos_entrega_lote(entrega_id)
         return self.datos_entrega(asignacion_id)
