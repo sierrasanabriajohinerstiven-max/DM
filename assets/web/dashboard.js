@@ -1899,6 +1899,9 @@
                 return;
             }
             cargarTarjetasVendedores();
+            // La entrega acaba de ocurrir y es cuando hay que darle el papel al
+            // vendedor, igual que la factura al cerrar una venta.
+            if (resultado.entrega_id) mostrarModalEntrega(resultado.entrega_id);
         });
     });
 
@@ -3407,6 +3410,7 @@
     const porVenta = (ventaId) => (cb) => bridge.obtenerDatosFactura(ventaId, cb);
     const porRecibo = (numero) => (cb) => bridge.obtenerDatosRecibo(numero, cb);
     const porEntrega = (asignacionId) => (cb) => bridge.obtenerDatosEntrega(asignacionId, cb);
+    const porEntregaLote = (entregaId) => (cb) => bridge.obtenerDatosEntregaLote(entregaId, cb);
 
     function imprimirFactura(ventaId) {
         imprimirDocumento(porVenta(ventaId));
@@ -3416,20 +3420,45 @@
         exportarDocumentoPdf(porVenta(ventaId));
     }
 
-    // Al guardar una venta se ofrece la factura: es el unico momento en que se
-    // puede imprimir, porque la app no guarda una lista de facturas emitidas.
-    let facturaVentaActual = null;
+    // Panel que aparece al guardar algo que se entrega en papel. Lo comparten la
+    // venta y la entrega de mercancia: cambia el texto, no el camino de impresion.
+    let documentoRecienGuardado = null;
+
+    function mostrarModalDocumento({ pedir, titulo, texto, rotuloImprimir }) {
+        documentoRecienGuardado = pedir;
+        document.getElementById("factura-modal-titulo").textContent = titulo;
+        document.getElementById("factura-modal-texto").innerHTML = texto;
+        document.getElementById("btn-imprimir-factura").textContent = rotuloImprimir;
+        document.getElementById("overlay-factura").classList.add("abierto");
+    }
 
     function mostrarModalFactura(ventaId, consecutivo) {
-        facturaVentaActual = ventaId;
-        document.getElementById("factura-consecutivo").textContent =
-            String(consecutivo).padStart(4, "0");
-        document.getElementById("overlay-factura").classList.add("abierto");
+        mostrarModalDocumento({
+            pedir: porVenta(ventaId),
+            titulo: "Venta registrada",
+            texto:
+                `Se guardó como factura N.º <strong>${String(consecutivo).padStart(4, "0")}</strong>. ` +
+                "Puedes imprimirla ahora para entregársela al cliente.",
+            rotuloImprimir: "Imprimir factura",
+        });
+    }
+
+    // El numero no se anuncia aqui porque todavia no existe: se asigna al emitir
+    // el recibo, para no gastar consecutivos en entregas que nadie imprime.
+    function mostrarModalEntrega(entregaId) {
+        mostrarModalDocumento({
+            pedir: porEntregaLote(entregaId),
+            titulo: "Mercancía asignada",
+            texto:
+                "Puedes imprimir el recibo de esta entrega para que el vendedor lo firme. " +
+                "Lleva solo lo que le entregaste ahora, no lo de las entregas anteriores.",
+            rotuloImprimir: "Imprimir entrega",
+        });
     }
 
     function cerrarModalFactura() {
         document.getElementById("overlay-factura").classList.remove("abierto");
-        facturaVentaActual = null;
+        documentoRecienGuardado = null;
     }
 
     document.getElementById("btn-cerrar-factura").addEventListener("click", cerrarModalFactura);
@@ -3439,11 +3468,11 @@
     });
 
     document.getElementById("btn-imprimir-factura").addEventListener("click", () => {
-        if (facturaVentaActual !== null) imprimirFactura(facturaVentaActual);
+        if (documentoRecienGuardado) imprimirDocumento(documentoRecienGuardado);
     });
 
     document.getElementById("btn-exportar-factura-pdf").addEventListener("click", () => {
-        if (facturaVentaActual !== null) exportarFacturaPdf(facturaVentaActual);
+        if (documentoRecienGuardado) exportarDocumentoPdf(documentoRecienGuardado);
     });
 
     // ---------- Cierre de mercancía ----------

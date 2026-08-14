@@ -2593,9 +2593,11 @@
 <!-- ---------- Modal: venta registrada, ofrece la factura ---------- -->
 <div class="overlay-modal" id="overlay-factura">
     <div class="modal">
-        <h3>Venta registrada</h3>
-        <p class="ayuda-modal">
-            Se guardó como factura N.º <strong id="factura-consecutivo">0000</strong>.
+        <!-- Lo usan la venta y la entrega de mercancia: el texto y el rotulo del
+             boton los pone quien lo abre. -->
+        <h3 id="factura-modal-titulo">Venta registrada</h3>
+        <p class="ayuda-modal" id="factura-modal-texto">
+            Se guardó como factura N.º <strong>0000</strong>.
             Puedes imprimirla ahora para entregársela al cliente.
         </p>
         <div class="modal-acciones">
