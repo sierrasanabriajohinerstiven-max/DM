@@ -1,10 +1,11 @@
 import json
+import logging
 from datetime import datetime
 
 from PySide6.QtCore import QObject, QMarginsF, Signal, Slot
 from PySide6.QtGui import QPageLayout, QPageSize
 from PySide6.QtPrintSupport import QPrinter, QPrintDialog
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
@@ -23,6 +24,9 @@ from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
 from controllers.backup_controller import BackupController
 from controllers.inventario_controller import InventarioController
+from utils.registro import RUTA_REGISTRO
+
+log = logging.getLogger("bluss.impresion")
 
 
 class AppBridge(QObject):
@@ -390,26 +394,96 @@ class AppBridge(QObject):
             ruta += ".xlsx"
         return json.dumps(self.asignacion_controller.exportar_excel(empleado_id, ruta))
 
+    def _describir_impresora(self, printer) -> str:
+        """Lo que hace falta saber de un trabajo que no salio: quien iba a
+        imprimirlo, en que hoja y con que margenes acabo de verdad."""
+        try:
+            disposicion = printer.pageLayout()
+            m = disposicion.margins(QPageLayout.Unit.Millimeter)
+            return (
+                f"impresora={printer.printerName()!r} "
+                f"valida={printer.isValid()} "
+                f"salida={printer.outputFormat().name} "
+                f"archivo={printer.outputFileName()!r} "
+                f"hoja={disposicion.pageSize().name()!r} "
+                f"margenes_mm=({m.left():.1f},{m.top():.1f},{m.right():.1f},{m.bottom():.1f}) "
+                f"hoja_completa={printer.fullPage()} "
+                f"resolucion={printer.resolution()} "
+                f"copias={printer.copyCount()}"
+            )
+        except Exception as e:  # noqa: BLE001
+            return f"<no se pudo describir la impresora: {e}>"
+
+    def _margenes_al_borde(self, printer) -> None:
+        """Deja la factura duena de toda la hoja.
+
+        La plantilla dibuja la carta al milimetro, asi que pide margen cero. Casi
+        ninguna impresora de tinta acepta eso en papel normal: tienen un borde que
+        no alcanzan, y ahi setPageMargins devuelve False y deja los margenes de
+        Qt. La factura sale corrida o no sale, y nadie se entera porque el valor
+        de retorno se ignoraba. Si los rechaza, se pasa a hoja completa, que es
+        justo el modo para cuando el que pinta la pagina entera es uno mismo.
+        """
+        if printer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter):
+            return
+        log.warning(
+            "La impresora rechazo los margenes de cero; se pasa a hoja completa. %s",
+            self._describir_impresora(printer),
+        )
+        printer.setFullPage(True)
+
     def _enviar_a_impresora(self, printer) -> None:
         """Manda la vista a imprimir y sostiene el QPrinter hasta que termine.
 
         Imprimir es asincrono: si el QPrinter fuera una variable local, Python lo
         destruiria al volver de aqui y el trabajo moriria a medias, sin aviso.
         """
+        log.info("Enviando a imprimir. %s", self._describir_impresora(printer))
         self._printer = printer
-        self.view.print(printer)
+        try:
+            self.view.print(printer)
+        except Exception:
+            self._printer = None
+            log.exception("Fallo al enviar el trabajo a la impresora")
+            self._avisar_fallo_impresion(
+                "No se pudo enviar el documento a la impresora."
+            )
 
-    def _olvidar_printer(self, _ok: bool) -> None:
+    def _olvidar_printer(self, ok: bool) -> None:
+        printer = self._printer
+        if ok:
+            log.info("Impresion terminada correctamente.")
+        else:
+            # Qt no dice por que: lo unico que queda es dejar constancia de con
+            # que se intento, que es lo que luego permite reconstruir el fallo.
+            detalle = self._describir_impresora(printer) if printer else "<sin impresora>"
+            log.error("La impresion termino con error. %s", detalle)
+            self._avisar_fallo_impresion(
+                "La impresora no completo el trabajo.\n\n"
+                "Revise que este encendida, con papel y sin trabajos atascados "
+                "en la cola de impresion de Windows."
+            )
         self._printer = None
+
+    def _avisar_fallo_impresion(self, mensaje: str) -> None:
+        """Un fallo de impresion tiene que verse. Antes no se veia nada."""
+        QMessageBox.warning(
+            self.view,
+            "No se pudo imprimir",
+            f"{mensaje}\n\nDetalles tecnicos en:\n{RUTA_REGISTRO}",
+        )
 
     @Slot()
     def imprimirVista(self):
         if self.view is None:
+            log.error("Se pidio imprimir sin vista asignada.")
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         dialogo = QPrintDialog(printer, self.view)
         if dialogo.exec() == QPrintDialog.DialogCode.Accepted:
             self._enviar_a_impresora(printer)
+        else:
+            log.info("El usuario cancelo el dialogo de impresion.")
 
     @Slot(str)
     def exportarVistaPdf(self, nombre_sugerido):
@@ -436,13 +510,19 @@ class AppBridge(QObject):
     @Slot()
     def imprimirFactura(self):
         if self.view is None:
+            log.error("Se pidio imprimir una factura sin vista asignada.")
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
-        printer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter)
         dialogo = QPrintDialog(printer, self.view)
         if dialogo.exec() == QPrintDialog.DialogCode.Accepted:
+            # Despues del dialogo y no antes: al elegir impresora, Qt rehace la
+            # disposicion de pagina con la del equipo elegido y se lleva por
+            # delante cualquier margen puesto de antemano.
+            self._margenes_al_borde(printer)
             self._enviar_a_impresora(printer)
+        else:
+            log.info("El usuario cancelo el dialogo de impresion de la factura.")
 
     @Slot(str)
     def exportarFacturaPdf(self, nombre_sugerido):
