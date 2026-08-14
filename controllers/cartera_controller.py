@@ -455,21 +455,22 @@ class CarteraController:
                     ),
                 }
 
-            session.add(
-                EntregaDinero(
-                    asignacion_id=asignacion.id,
-                    entrega_id=entrega.id,
-                    fecha=datetime.now(),
-                    monto=monto,
-                    observaciones=(observaciones or "").strip() or None,
-                )
+            abono = EntregaDinero(
+                asignacion_id=asignacion.id,
+                entrega_id=entrega.id,
+                fecha=datetime.now(),
+                monto=monto,
+                observaciones=(observaciones or "").strip() or None,
             )
+            session.add(abono)
             nombre_empleado = session.get(Empleado, empleado_id).nombre
             session.commit()
+            abono_id = abono.id
 
         self.historial.registrar(
             TipoAccionHistorial.ENTREGA_DINERO,
             f"{nombre_empleado} abonó {_formato_moneda(monto)} a la factura {rotulo}",
             nombre_empleado,
         )
-        return {"ok": True}
+        # El id vuelve para poder ofrecer el recibo apenas se registra.
+        return {"ok": True, "abono_id": abono_id}

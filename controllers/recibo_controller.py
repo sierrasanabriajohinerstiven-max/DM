@@ -7,11 +7,15 @@ numero sin importar de que tipo sean. La descripcion es lo que las distingue.
 
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from config import EMPRESA
 from database.db import SessionLocal
+from models.abono_cliente import AbonoCliente
 from models.asignacion import Asignacion
+from models.deuda import Deuda
+from models.entrega_dinero import EntregaDinero
 from models.asignacion_detalle import AsignacionDetalle
 from models.asignacion_movimiento import AsignacionMovimiento
 from models.consecutivo import siguiente_numero
@@ -26,12 +30,19 @@ from utils.numero_a_letras import pesos_en_letras
 ETIQUETAS_TIPO = {
     TipoRecibo.VENTA: "Venta",
     TipoRecibo.ENTREGA_VENDEDOR: "Entrega a vendedor",
+    TipoRecibo.ABONO_CLIENTE: "Abono",
+    TipoRecibo.ABONO_VENDEDOR: "Abono",
 }
 
 TITULO_ENTREGA = "ENTREGA DE MERCANCÍA No."
 ROTULO_ENTREGA = "ENTREGADO POR:"
 # Quien firma no es un cliente sino el vendedor que recibe la mercancia.
 ROTULO_FIRMA_ENTREGA = "FIRMA DE QUIEN RECIBE"
+
+TITULO_ABONO = "RECIBO DE ABONO No."
+# En un abono la plata va en sentido contrario: la firma la pone quien recibe
+# el dinero, o sea la empresa, y el papel se lo lleva quien pago.
+ROTULO_FIRMA_ABONO = "FIRMA DE QUIEN RECIBE EL PAGO"
 
 
 class ReciboController:
@@ -58,6 +69,11 @@ class ReciboController:
                 joinedload(Recibo.entrega).joinedload(EntregaMercancia.movimientos),
                 joinedload(Recibo.entrega)
                 .joinedload(EntregaMercancia.asignacion)
+                .joinedload(Asignacion.empleado),
+                joinedload(Recibo.abono_cliente).joinedload(AbonoCliente.cliente),
+                joinedload(Recibo.abono_cliente).joinedload(AbonoCliente.empleado),
+                joinedload(Recibo.entrega_dinero)
+                .joinedload(EntregaDinero.asignacion)
                 .joinedload(Asignacion.empleado),
             )
 
@@ -102,6 +118,8 @@ class ReciboController:
             "venta_id": recibo.venta_id,
             "asignacion_id": recibo.asignacion_id,
             "entrega_id": recibo.entrega_id,
+            "abono_cliente_id": recibo.abono_cliente_id,
+            "entrega_dinero_id": recibo.entrega_dinero_id,
         }
 
         if recibo.tipo == TipoRecibo.VENTA:
@@ -120,6 +138,35 @@ class ReciboController:
                 "total": round(total, 2),
                 "recibido": round(recibido, 2),
                 "pendiente": round(max(0.0, total - recibido), 2),
+            }
+
+        # Un abono no mueve mercancia: mueve plata en sentido contrario. Se lista
+        # con el monto como total y sin unidades.
+        if recibo.abono_cliente_id is not None or recibo.entrega_dinero_id is not None:
+            if recibo.abono_cliente_id is not None:
+                abono = recibo.abono_cliente
+                if abono is None:
+                    return None
+                contraparte = abono.cliente.nombre
+                empleado_id = abono.empleado_id
+                cobrador = abono.empleado.nombre if abono.empleado else EMPRESA["nombre"]
+            else:
+                abono = recibo.entrega_dinero
+                if abono is None:
+                    return None
+                contraparte = abono.asignacion.empleado.nombre
+                empleado_id = abono.asignacion.empleado_id
+                cobrador = EMPRESA["nombre"]
+            return {
+                **base,
+                "contraparte": contraparte,
+                "empleado_id": empleado_id,
+                "vendedor": cobrador,
+                "forma_pago": "Abono",
+                "unidades": 0,
+                "total": round(abono.monto, 2),
+                "recibido": round(abono.monto, 2),
+                "pendiente": 0.0,
             }
 
         # Recibo de una entrega concreta: sus cifras son las de esa salida, no las
@@ -329,6 +376,216 @@ class ReciboController:
                 "total_letras": pesos_en_letras(total),
             }
 
+    # ---------------------------------------------------------------- abonos
+
+    def _documento_abono(
+        self, *, consecutivo, fecha, quien: dict, concepto: str, monto: float, resumen: list[dict]
+    ) -> dict:
+        """Cascara comun de los dos recibos de abono.
+
+        Usa la misma plantilla de la factura, con una sola linea: un abono es un
+        movimiento de plata, no una lista de productos. El detalle de la cuenta
+        (lo que debia, lo que abono y lo que queda) va en el resumen del pie.
+        """
+        return {
+            "ok": True,
+            "empresa": EMPRESA,
+            "titulo_numero": TITULO_ABONO,
+            "rotulo_vendedor": "RECIBIDO POR:",
+            "rotulo_firma": ROTULO_FIRMA_ABONO,
+            "consecutivo": f"{consecutivo:04d}",
+            "fecha": {
+                "dia": f"{fecha.day:02d}",
+                "mes": f"{fecha.month:02d}",
+                "anio": str(fecha.year),
+            },
+            "cliente": quien,
+            "vendedor": EMPRESA["nombre"],
+            "forma_pago": "Abono",
+            "items": [
+                {
+                    "codigo": "",
+                    "nombre": concepto,
+                    "descripcion": "",
+                    "cantidad": 1,
+                    "precio_unitario": monto,
+                    "total": round(monto, 2),
+                }
+            ],
+            "resumen": resumen,
+            "total": round(monto, 2),
+            "total_letras": pesos_en_letras(monto),
+        }
+
+    def datos_abono_cliente(self, abono_id: int) -> dict:
+        """Recibo del pago que un cliente hizo sobre una factura suya."""
+        with SessionLocal() as session:
+            abono = (
+                session.query(AbonoCliente)
+                .options(joinedload(AbonoCliente.cliente), joinedload(AbonoCliente.empleado))
+                .filter(AbonoCliente.id == abono_id)
+                .first()
+            )
+            if abono is None:
+                return {"ok": False, "error": "No se encontró el abono."}
+
+            cliente = abono.cliente
+            factura = self._numero_de_venta(session, abono.venta_id)
+            concepto = f"Abono a la factura {factura}" if factura else "Abono a deuda pendiente"
+
+            if abono.consecutivo is None:
+                abono.consecutivo = siguiente_numero(session)
+                session.add(
+                    Recibo(
+                        numero=abono.consecutivo,
+                        tipo=TipoRecibo.ABONO_CLIENTE,
+                        fecha=abono.fecha,
+                        descripcion=f"Abono de {cliente.nombre}",
+                        abono_cliente_id=abono.id,
+                    )
+                )
+                session.commit()
+
+            antes, despues = self._deuda_alrededor_del_abono(session, abono)
+            ciudad = f"{cliente.municipio} ({cliente.departamento})" if cliente.municipio else ""
+            cobrador = abono.empleado.nombre if abono.empleado else EMPRESA["nombre"]
+
+            return self._documento_abono(
+                consecutivo=abono.consecutivo,
+                fecha=abono.fecha,
+                quien={
+                    "nombre": cliente.nombre,
+                    "documento": cliente.identificacion,
+                    "telefono": cliente.telefono or "",
+                    "ciudad": ciudad,
+                    "barrio": cliente.barrio or "",
+                    "direccion": cliente.direccion or "",
+                },
+                concepto=concepto,
+                monto=abono.monto,
+                resumen=[
+                    {"etiqueta": "DEUDA ANTES DEL ABONO", "valor": antes},
+                    {"etiqueta": "ABONO RECIBIDO", "valor": abono.monto},
+                    {"etiqueta": "SALDO PENDIENTE", "valor": despues},
+                    {"etiqueta": "RECIBIÓ", "texto": cobrador},
+                ],
+            )
+
+    def datos_abono_vendedor(self, entrega_dinero_id: int) -> dict:
+        """Recibo del dinero que un vendedor entrega contra una de sus facturas."""
+        with SessionLocal() as session:
+            abono = (
+                session.query(EntregaDinero)
+                .options(
+                    joinedload(EntregaDinero.asignacion).joinedload(Asignacion.empleado),
+                    joinedload(EntregaDinero.entrega),
+                )
+                .filter(EntregaDinero.id == entrega_dinero_id)
+                .first()
+            )
+            if abono is None:
+                return {"ok": False, "error": "No se encontró el abono."}
+
+            vendedor = abono.asignacion.empleado
+            entrega = abono.entrega
+            if entrega is None:
+                concepto = "Abono a la mercancía del mes"
+            elif entrega.consecutivo:
+                concepto = f"Abono a la factura N.º {entrega.consecutivo:04d}"
+            else:
+                concepto = f"Abono a la entrega del {entrega.fecha.strftime('%d/%m/%Y')}"
+
+            if abono.consecutivo is None:
+                abono.consecutivo = siguiente_numero(session)
+                session.add(
+                    Recibo(
+                        numero=abono.consecutivo,
+                        tipo=TipoRecibo.ABONO_VENDEDOR,
+                        fecha=abono.fecha,
+                        descripcion=f"Abono de {vendedor.nombre}",
+                        entrega_dinero_id=abono.id,
+                    )
+                )
+                session.commit()
+
+            antes, despues = self._factura_alrededor_del_abono(session, abono)
+            ciudad = f"{vendedor.municipio} ({vendedor.departamento})" if vendedor.municipio else ""
+
+            resumen = [{"etiqueta": "ABONO RECIBIDO", "valor": abono.monto}]
+            if entrega is not None:
+                resumen = [
+                    {"etiqueta": "PENDIENTE DE LA FACTURA", "valor": antes},
+                    {"etiqueta": "ABONO RECIBIDO", "valor": abono.monto},
+                    {"etiqueta": "QUEDA DE ESA FACTURA", "valor": despues},
+                ]
+
+            return self._documento_abono(
+                consecutivo=abono.consecutivo,
+                fecha=abono.fecha,
+                quien={
+                    "nombre": vendedor.nombre,
+                    "documento": vendedor.identificacion,
+                    "telefono": vendedor.telefono or "",
+                    "ciudad": ciudad,
+                    "barrio": vendedor.barrio or "",
+                    "direccion": vendedor.direccion or "",
+                },
+                concepto=concepto,
+                monto=abono.monto,
+                resumen=resumen,
+            )
+
+    @staticmethod
+    def _numero_de_venta(session, venta_id) -> str:
+        if not venta_id:
+            return ""
+        venta = session.get(Venta, venta_id)
+        return f"N.º {venta.consecutivo:04d}" if venta and venta.consecutivo else ""
+
+    @staticmethod
+    def _deuda_alrededor_del_abono(session, abono: AbonoCliente) -> tuple[float, float]:
+        """Cuanto debia el cliente de esa venta justo antes y despues del abono.
+
+        Se reconstruye sumando los abonos posteriores al saldo de hoy: el papel
+        tiene que decir lo que era cierto el dia que se pago, no lo de ahora.
+        """
+        lineas = (
+            session.query(Deuda)
+            .filter(Deuda.cliente_id == abono.cliente_id, Deuda.venta_id == abono.venta_id)
+            .all()
+            if abono.venta_id
+            else session.query(Deuda).filter(Deuda.cliente_id == abono.cliente_id).all()
+        )
+        pendiente_hoy = sum(
+            max(0.0, d.cantidad * d.precio_unitario - d.monto_pagado) for d in lineas
+        )
+        posteriores = (
+            session.query(func.coalesce(func.sum(AbonoCliente.monto), 0.0))
+            .filter(
+                AbonoCliente.cliente_id == abono.cliente_id,
+                AbonoCliente.venta_id == abono.venta_id,
+                AbonoCliente.id > abono.id,
+            )
+            .scalar()
+        )
+        despues = round(pendiente_hoy + float(posteriores or 0), 2)
+        return round(despues + abono.monto, 2), despues
+
+    @staticmethod
+    def _factura_alrededor_del_abono(session, abono: EntregaDinero) -> tuple[float, float]:
+        """Lo que quedaba de esa factura de entrega antes y despues del abono."""
+        entrega = abono.entrega
+        if entrega is None:
+            return 0.0, 0.0
+        valor = sum(m.cantidad * m.precio_unitario for m in entrega.movimientos)
+        hasta_aqui = (
+            session.query(func.coalesce(func.sum(EntregaDinero.monto), 0.0))
+            .filter(EntregaDinero.entrega_id == entrega.id, EntregaDinero.id <= abono.id)
+            .scalar()
+        )
+        despues = round(valor - float(hasta_aqui or 0), 2)
+        return round(despues + abono.monto, 2), despues
+
     @staticmethod
     def _etiqueta_ciclo(session, asignacion: Asignacion) -> str:
         hermanas = (
@@ -351,7 +608,13 @@ class ReciboController:
                 recibo.asignacion_id,
                 recibo.entrega_id,
             )
+            abono_cliente_id = recibo.abono_cliente_id
+            entrega_dinero_id = recibo.entrega_dinero_id
 
+        if abono_cliente_id is not None:
+            return self.datos_abono_cliente(abono_cliente_id)
+        if entrega_dinero_id is not None:
+            return self.datos_abono_vendedor(entrega_dinero_id)
         if tipo == TipoRecibo.VENTA:
             return self.venta_controller.datos_factura(venta_id)
         # Los recibos viejos numeran la asignacion entera y se reimprimen tal cual

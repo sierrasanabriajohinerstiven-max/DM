@@ -192,6 +192,28 @@ def _migrar_columnas_nuevas():
             )
             conn.commit()
 
+        # Los abonos tambien se entregan en papel: el del cliente que paga su
+        # fiado y el del vendedor que trae plata. Comparten la serie de recibos.
+        if "abono_cliente_id" not in columnas_recibos:
+            conn.exec_driver_sql(
+                "ALTER TABLE recibos ADD COLUMN abono_cliente_id INTEGER REFERENCES abonos_cliente(id)"
+            )
+            conn.exec_driver_sql(
+                "ALTER TABLE recibos ADD COLUMN entrega_dinero_id INTEGER REFERENCES entregas_dinero(id)"
+            )
+            conn.commit()
+
+        for tabla in ("abonos_cliente", "entregas_dinero"):
+            columnas = {fila[1] for fila in conn.exec_driver_sql(f"PRAGMA table_info({tabla})")}
+            if "consecutivo" not in columnas:
+                conn.exec_driver_sql(f"ALTER TABLE {tabla} ADD COLUMN consecutivo INTEGER")
+                conn.commit()
+            # SQLite no deja agregar UNIQUE con ALTER TABLE; va por indice.
+            conn.exec_driver_sql(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS ix_{tabla}_consecutivo ON {tabla} (consecutivo)"
+            )
+        conn.commit()
+
         columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
         # De que mercancia salio cada venta. Las que ya existen se rellenan por
         # vendedor y periodo, que es la unica pista que quedo: alcanza porque hasta
