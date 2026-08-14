@@ -3427,7 +3427,7 @@
     // poder revisar los productos y los totales antes de gastar tinta.
     let documentoEnVisor = null;
 
-    function abrirVisorDocumento(pedir, titulo) {
+    function abrirVisorDocumento(pedir, titulo, alEmitir) {
         pedir((json) => {
             const datos = JSON.parse(json);
             if (!datos.ok) {
@@ -3453,6 +3453,7 @@
             document.getElementById("overlay-visor-factura").classList.add("abierto");
             // El ancho disponible solo se conoce con el visor ya abierto.
             ajustarEscalaVisor();
+            if (alEmitir) alEmitir();
         });
     }
 
@@ -4391,11 +4392,10 @@
                 <td class="${claseSaldo(f.pendiente)}">${formatoMoneda(f.pendiente)}</td>
                 <td>
                     <div class="acciones-fila-tabla">
-                        ${
-                            f.numero_crudo
-                                ? `<button class="btn-icono-ver btn-pendiente-ver" data-numero="${f.numero_crudo}" title="Ver la factura">${ICONO_VER}</button>`
-                                : ""
-                        }
+                        <button class="btn-icono-ver btn-pendiente-ver"
+                                data-numero="${f.numero_crudo || ""}"
+                                data-entrega="${f.entrega_id || ""}"
+                                title="Ver la factura">${ICONO_VER}</button>
                     </div>
                 </td>
             `;
@@ -4403,9 +4403,15 @@
         });
 
         tbody.querySelectorAll(".btn-pendiente-ver").forEach((btn) => {
-            btn.addEventListener("click", () =>
-                abrirVisorDocumento(porRecibo(parseInt(btn.dataset.numero, 10)), titulo)
-            );
+            btn.addEventListener("click", () => {
+                const numero = parseInt(btn.dataset.numero, 10);
+                // Si todavia no tiene numero se pide por la entrega: el documento
+                // se emite en ese momento y ahi toma el suyo.
+                const pedir = numero
+                    ? porRecibo(numero)
+                    : porEntregaLote(parseInt(btn.dataset.entrega, 10));
+                abrirVisorDocumento(pedir, titulo, () => cargarFacturasPendientes());
+            });
         });
     }
 
@@ -4697,6 +4703,12 @@
                 ? datos.ciclos.map((c) => bloqueCiclo(datos.vendedor, c)).join("")
                 : `<div class="estado-vacio" style="padding:30px"><p>Este vendedor no tiene ciclos de mercancía.</p></div>`;
 
+            contenedor.querySelectorAll(".btn-ver-ciclo").forEach((btn) => {
+                btn.addEventListener("click", () =>
+                    abrirVisorDocumento(porEntrega(parseInt(btn.dataset.ciclo, 10)), "Entrega a vendedor")
+                );
+            });
+
             contenedor.querySelectorAll(".btn-recibo-ciclo").forEach((btn) => {
                 btn.addEventListener("click", () =>
                     imprimirDocumento(porEntrega(parseInt(btn.dataset.ciclo, 10)))
@@ -4741,8 +4753,12 @@
                        data-periodo="${esc(c.periodo)}" data-saldo="${c.saldo}">Registrar abono</button>`
                 : "";
 
-        const botonRecibo = `<button class="boton-secundario btn-recibo-ciclo"
-                data-ciclo="${c.asignacion_id}">Imprimir recibo</button>`;
+        // Ver antes que imprimir: casi siempre lo que se quiere es comprobar el
+        // monto, no gastar papel.
+        const botonRecibo = `<button class="boton-secundario btn-ver-ciclo"
+                data-ciclo="${c.asignacion_id}">Ver recibo</button>
+            <button class="boton-secundario btn-recibo-ciclo"
+                data-ciclo="${c.asignacion_id}">Imprimir</button>`;
 
         return `
         <div class="ciclo-cartera">
@@ -5321,9 +5337,14 @@
             "vacio-panel-deuda-grupos",
             panelDeudaGrupos,
             (g) => `
-                <td>${g.fecha}</td><td>${g.vendedor}</td><td>${formatoMoneda(g.monto)}</td>
+                <td>${g.numero ? "N.º " + g.numero : g.fecha}</td><td>${g.vendedor}</td><td>${formatoMoneda(g.monto)}</td>
                 <td>
                     <div class="acciones-fila-tabla">
+                        ${
+                            g.numero_crudo
+                                ? `<button class="btn-icono-ver btn-ver-factura-deuda" data-numero="${g.numero_crudo}" title="Ver la factura">${ICONO_VER}</button>`
+                                : ""
+                        }
                         <button class="btn-icono-lista" data-id="${g.id}" title="Ver productos">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                         </button>
@@ -5334,6 +5355,12 @@
                 </td>
             `
         );
+
+        document.querySelectorAll("#panel-deuda-tabla-grupos .btn-ver-factura-deuda").forEach((btn) => {
+            btn.addEventListener("click", () =>
+                abrirVisorDocumento(porRecibo(parseInt(btn.dataset.numero, 10)), "Venta")
+            );
+        });
 
         document.querySelectorAll("#panel-deuda-tabla-grupos .btn-icono-lista").forEach((btn) => {
             btn.addEventListener("click", () => {
