@@ -74,7 +74,11 @@ class DeudaController:
         with SessionLocal() as session:
             deudas = (
                 session.query(Deuda)
-                .options(joinedload(Deuda.empleado), joinedload(Deuda.producto))
+                .options(
+                    joinedload(Deuda.empleado),
+                    joinedload(Deuda.producto),
+                    joinedload(Deuda.venta),
+                )
                 .filter(Deuda.cliente_id == cliente_id, Deuda.estado == EstadoDeuda.PENDIENTE)
                 .order_by(Deuda.fecha)
                 .all()
@@ -87,6 +91,10 @@ class DeudaController:
                     clave,
                     {
                         "id": clave,
+                        # Numero de la factura que se esta pagando. Sin el, al
+                        # abonar no se sabe a cual de varias compras va la plata.
+                        "numero": f"{d.venta.consecutivo:04d}" if d.venta and d.venta.consecutivo else "",
+                        "numero_crudo": d.venta.consecutivo if d.venta else None,
                         "fecha": d.fecha.strftime("%d/%m/%Y"),
                         "vendedor": d.empleado.nombre if d.empleado else EMPRESA["nombre"],
                         "monto": 0.0,
