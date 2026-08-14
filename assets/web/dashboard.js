@@ -5371,6 +5371,9 @@
     function abrirModalAbonoCliente(grupo) {
         abonoClienteContexto = { clienteId: panelDeudaActual.id, grupoId: grupo.id };
         document.getElementById("abono-cliente-nombre").textContent = panelDeudaActual.nombre;
+        // Sin numero es una deuda que no nacio de una venta facturada.
+        document.getElementById("abono-cliente-factura").textContent =
+            grupo.numero ? `factura N.º ${grupo.numero}` : "deuda";
         document.getElementById("abono-cliente-fecha").textContent = grupo.fecha;
         document.getElementById("abono-cliente-saldo").textContent = formatoMoneda(grupo.monto);
         document.getElementById("abono-cliente-monto").value = "";
