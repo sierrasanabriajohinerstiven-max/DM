@@ -4337,8 +4337,77 @@
             document
                 .querySelectorAll("#seccion-cartera .panel-pestana")
                 .forEach((p) => p.classList.toggle("activo", p.id === `pestana-cartera-${destino}`));
+            if (destino === "pendientes") cargarFacturasPendientes();
         });
     });
+
+    // ----- Pestaña Facturas pendientes: lo que falta por cobrar, documento a
+    // documento. Son dos deudas distintas -el vendedor responde por la mercancia
+    // que recibio; el cliente, por lo que compro fiado-, asi que van separadas.
+    function cargarFacturasPendientes() {
+        bridge.listarFacturasPendientes((json) => renderizarFacturasPendientes(JSON.parse(json)));
+    }
+
+    function renderizarFacturasPendientes(datos) {
+        document.getElementById("pendientes-total-vendedores").textContent =
+            formatoMoneda(datos.total_vendedores);
+        document.getElementById("pendientes-total-clientes").textContent =
+            formatoMoneda(datos.total_clientes);
+
+        pintarPendientes({
+            filas: datos.vendedores,
+            tbody: "tabla-pendientes-vendedores-body",
+            vacio: "vacio-pendientes-vendedores",
+            columnaExtra: (f) => esc(f.periodo || ""),
+            titulo: "Entrega a vendedor",
+        });
+        pintarPendientes({
+            filas: datos.clientes,
+            tbody: "tabla-pendientes-clientes-body",
+            vacio: "vacio-pendientes-clientes",
+            columnaExtra: (f) => esc(f.vendedor || ""),
+            titulo: "Venta",
+        });
+    }
+
+    function pintarPendientes({ filas, tbody: idTbody, vacio: idVacio, columnaExtra, titulo }) {
+        const tbody = document.getElementById(idTbody);
+        const vacio = document.getElementById(idVacio);
+        tbody.innerHTML = "";
+        vacio.style.display = filas.length === 0 ? "block" : "none";
+
+        filas.forEach((f) => {
+            // Sin numero es una factura que nadie ha impreso todavia: existe la
+            // deuda, pero aun no hay papel al que ponerle un consecutivo.
+            const numero = f.numero || "<span class=\"sin-numero\">Sin imprimir</span>";
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${numero}</td>
+                <td>${f.fecha}</td>
+                <td>${esc(f.persona)}</td>
+                <td>${columnaExtra(f)}</td>
+                <td>${formatoMoneda(f.valor)}</td>
+                <td>${formatoMoneda(f.abonado)}</td>
+                <td class="${claseSaldo(f.pendiente)}">${formatoMoneda(f.pendiente)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        ${
+                            f.numero_crudo
+                                ? `<button class="btn-icono-ver btn-pendiente-ver" data-numero="${f.numero_crudo}" title="Ver la factura">${ICONO_VER}</button>`
+                                : ""
+                        }
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-pendiente-ver").forEach((btn) => {
+            btn.addEventListener("click", () =>
+                abrirVisorDocumento(porRecibo(parseInt(btn.dataset.numero, 10)), titulo)
+            );
+        });
+    }
 
     function claseSaldo(saldo) {
         return saldo > 0.5 ? "saldo-pendiente" : "saldo-cero";

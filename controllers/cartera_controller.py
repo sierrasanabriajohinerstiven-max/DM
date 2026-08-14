@@ -25,7 +25,10 @@ from models.entrega_mercancia import EntregaMercancia
 from models.venta import Venta
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
+from config import EMPRESA as _EMPRESA
 from utils.fechas import nombre_periodo as _nombre_periodo, etiquetas_de_ciclos
+
+EMPRESA_NOMBRE = _EMPRESA["nombre"]
 
 
 def _formato_moneda(valor: float) -> str:
@@ -328,6 +331,98 @@ class CarteraController:
                         totales["recibido"] - totales["abonado"] - totales["devuelto"], 2
                     ),
                 },
+            }
+
+    def facturas_pendientes(self) -> dict:
+        """Todo lo que esta sin pagar, por documento y no por persona.
+
+        Dos deudas distintas: la del vendedor, que responde por la mercancia que
+        recibio, y la del cliente, que compro fiado. Se miran juntas porque la
+        pregunta de todos los dias es la misma: que falta por cobrar.
+        """
+        with SessionLocal() as session:
+            entregas = (
+                session.query(EntregaMercancia)
+                .options(
+                    joinedload(EntregaMercancia.movimientos),
+                    joinedload(EntregaMercancia.asignacion).joinedload(Asignacion.empleado),
+                )
+                .order_by(EntregaMercancia.fecha.desc())
+                .all()
+            )
+            abonado = self._abonado_por_entrega(session, [e.id for e in entregas])
+
+            vendedores = []
+            for e in entregas:
+                valor = round(sum(m.cantidad * m.precio_unitario for m in e.movimientos), 2)
+                pendiente = round(valor - abonado.get(e.id, 0.0), 2)
+                if pendiente <= 0.01:
+                    continue
+                vendedores.append(
+                    {
+                        "entrega_id": e.id,
+                        "numero": f"{e.consecutivo:04d}" if e.consecutivo else "",
+                        "numero_crudo": e.consecutivo,
+                        "fecha": e.fecha.strftime("%d/%m/%Y"),
+                        "persona": e.asignacion.empleado.nombre,
+                        "periodo": _nombre_periodo(e.asignacion.periodo),
+                        "valor": valor,
+                        "abonado": round(abonado.get(e.id, 0.0), 2),
+                        "pendiente": pendiente,
+                    }
+                )
+
+            # Del lado del cliente la deuda vive linea por linea; la factura es la
+            # venta que las agrupa.
+            deudas = (
+                session.query(Deuda)
+                .options(
+                    joinedload(Deuda.cliente),
+                    joinedload(Deuda.empleado),
+                    joinedload(Deuda.venta),
+                )
+                .filter(Deuda.estado == EstadoDeuda.PENDIENTE)
+                .all()
+            )
+            por_venta: dict = {}
+            for d in deudas:
+                pendiente = round(d.cantidad * d.precio_unitario - d.monto_pagado, 2)
+                if pendiente <= 0.01:
+                    continue
+                clave = d.venta_id if d.venta_id is not None else f"deuda-{d.id}"
+                fila = por_venta.setdefault(
+                    clave,
+                    {
+                        "venta_id": d.venta_id,
+                        "numero": f"{d.venta.consecutivo:04d}" if d.venta and d.venta.consecutivo else "",
+                        "numero_crudo": d.venta.consecutivo if d.venta else None,
+                        "fecha": d.fecha.strftime("%d/%m/%Y"),
+                        "persona": d.cliente.nombre,
+                        "vendedor": d.empleado.nombre if d.empleado else EMPRESA_NOMBRE,
+                        "valor": 0.0,
+                        "abonado": 0.0,
+                        "pendiente": 0.0,
+                    },
+                )
+                fila["valor"] += d.cantidad * d.precio_unitario
+                fila["abonado"] += d.monto_pagado
+                fila["pendiente"] += pendiente
+
+            clientes = sorted(
+                (
+                    {**f, "valor": round(f["valor"], 2), "abonado": round(f["abonado"], 2),
+                     "pendiente": round(f["pendiente"], 2)}
+                    for f in por_venta.values()
+                ),
+                key=lambda f: f["fecha"],
+                reverse=True,
+            )
+
+            return {
+                "vendedores": vendedores,
+                "clientes": clientes,
+                "total_vendedores": round(sum(f["pendiente"] for f in vendedores), 2),
+                "total_clientes": round(sum(f["pendiente"] for f in clientes), 2),
             }
 
     @staticmethod
