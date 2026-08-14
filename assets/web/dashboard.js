@@ -3421,6 +3421,48 @@
         exportarDocumentoPdf(porVenta(ventaId));
     }
 
+    // Lista de facturas pendientes de un modal de abono. La comparten el vendedor
+    // y el cliente: en los dos casos la pregunta es la misma, a que papel va la
+    // plata, y en los dos hace falta poder mirarlo antes de aplicarla.
+    function pintarListaFacturas({ contenedor, facturas, alElegir, verFactura, vacio }) {
+        const caja = document.getElementById(contenedor);
+        if (!facturas.length) {
+            caja.innerHTML = `<div class="estado-vacio"><p>${vacio}</p></div>`;
+            return;
+        }
+
+        caja.innerHTML = facturas
+            .map((f, i) => {
+                const rotulo = f.numero ? `Factura N.º ${f.numero}` : "Sin imprimir";
+                return `
+                <div class="factura-opcion${i === 0 ? " elegida" : ""}" data-indice="${i}">
+                    <div class="factura-opcion-datos">
+                        <div class="factura-opcion-numero">${rotulo}</div>
+                        <div class="factura-opcion-fecha">${f.fecha}</div>
+                    </div>
+                    <div class="factura-opcion-monto">${formatoMoneda(f.pendiente)}</div>
+                    <button class="btn-icono-ver btn-ver-esta-factura" data-indice="${i}"
+                            title="Ver la factura">${ICONO_VER}</button>
+                </div>`;
+            })
+            .join("");
+
+        caja.querySelectorAll(".factura-opcion").forEach((fila) => {
+            fila.addEventListener("click", (e) => {
+                if (e.target.closest(".btn-ver-esta-factura")) return;
+                caja.querySelectorAll(".factura-opcion").forEach((o) => o.classList.remove("elegida"));
+                fila.classList.add("elegida");
+                alElegir(facturas[parseInt(fila.dataset.indice, 10)]);
+            });
+        });
+
+        caja.querySelectorAll(".btn-ver-esta-factura").forEach((btn) => {
+            btn.addEventListener("click", () => verFactura(facturas[parseInt(btn.dataset.indice, 10)]));
+        });
+
+        alElegir(facturas[0]);
+    }
+
     // ---------- Visor de documentos ----------
     // La hoja ya se dibuja completa para imprimir, pero vivia escondida: solo
     // existia camino al papel. Aqui se muestra la misma, sin rehacerla, para
@@ -3498,8 +3540,11 @@
     }
 
     document.getElementById("btn-cerrar-visor").addEventListener("click", cerrarVisor);
-    document.getElementById("overlay-visor-factura").addEventListener("click", (e) => {
-        if (e.target.id === "overlay-visor-factura") cerrarVisor();
+    // Escape hace de Volver: es la salida que la gente prueba primero.
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && document.getElementById("overlay-visor-factura").classList.contains("abierto")) {
+            cerrarVisor();
+        }
     });
     document.getElementById("btn-visor-imprimir").addEventListener("click", () => {
         if (documentoEnVisor) imprimirDocumento(documentoEnVisor);
@@ -4793,53 +4838,41 @@
     // El vendedor abona contra la factura que firmo el dia de la entrega, asi que
     // primero hay que saber cuales tiene abiertas y cuanto le queda de cada una.
     function abrirModalAbono(vendedor, asignacionId, periodo) {
-        abonoContexto = { empleadoId: vendedor.id, facturas: [] };
+        abonoContexto = { empleadoId: vendedor.id, factura: null };
         document.getElementById("abono-vendedor").textContent = vendedor.nombre;
         document.getElementById("abono-ciclo").textContent = periodo;
         document.getElementById("abono-monto").value = "";
         document.getElementById("abono-observaciones").value = "";
         document.getElementById("error-abono").style.display = "none";
-
-        const select = document.getElementById("abono-factura");
-        select.innerHTML = `<option value="">Cargando...</option>`;
+        document.getElementById("abono-saldo").textContent = formatoMoneda(0);
+        document.getElementById("abono-facturas").innerHTML =
+            `<div class="estado-vacio"><p>Cargando...</p></div>`;
         document.getElementById("overlay-abono").classList.add("abierto");
 
         bridge.listarFacturasParaAbono(vendedor.id, (json) => {
-            const todas = JSON.parse(json);
-            // Solo las del ciclo desde el que se abrio, y solo las que deben algo.
-            const facturas = todas.filter(
+            const facturas = JSON.parse(json).filter(
                 (f) => f.asignacion_id === asignacionId && f.pendiente > 0
             );
-            abonoContexto.facturas = facturas;
-
-            if (!facturas.length) {
-                select.innerHTML = `<option value="">No hay facturas pendientes</option>`;
-                document.getElementById("abono-saldo").textContent = formatoMoneda(0);
-                return;
-            }
-
-            select.innerHTML = facturas
-                .map((f) => {
-                    const rotulo = f.numero ? `N.º ${f.numero}` : `Entrega del ${f.fecha}`;
-                    return `<option value="${f.entrega_id}">${rotulo} · ${f.fecha} · pendiente ${formatoMoneda(f.pendiente)}</option>`;
-                })
-                .join("");
-            mostrarPendienteFactura();
+            pintarListaFacturas({
+                contenedor: "abono-facturas",
+                facturas,
+                vacio: "No hay facturas pendientes de este mes.",
+                alElegir: (f) => {
+                    abonoContexto.factura = f;
+                    document.getElementById("abono-saldo").textContent = formatoMoneda(f.pendiente);
+                },
+                verFactura: (f) =>
+                    abrirVisorDocumento(
+                        f.numero_crudo ? porRecibo(f.numero_crudo) : porEntregaLote(f.entrega_id),
+                        "Entrega a vendedor"
+                    ),
+            });
         });
     }
 
     function facturaAbonoElegida() {
-        const id = parseInt(document.getElementById("abono-factura").value, 10);
-        if (!abonoContexto || !id) return null;
-        return abonoContexto.facturas.find((f) => f.entrega_id === id) || null;
+        return abonoContexto ? abonoContexto.factura : null;
     }
-
-    function mostrarPendienteFactura() {
-        const f = facturaAbonoElegida();
-        document.getElementById("abono-saldo").textContent = formatoMoneda(f ? f.pendiente : 0);
-    }
-
-    document.getElementById("abono-factura").addEventListener("change", mostrarPendienteFactura);
 
     function cerrarModalAbono() {
         document.getElementById("overlay-abono").classList.remove("abierto");
@@ -5398,11 +5431,28 @@
     function abrirModalAbonoCliente(grupo) {
         abonoClienteContexto = { clienteId: panelDeudaActual.id, grupoId: grupo.id };
         document.getElementById("abono-cliente-nombre").textContent = panelDeudaActual.nombre;
-        // Sin numero es una deuda que no nacio de una venta facturada.
-        document.getElementById("abono-cliente-factura").textContent =
-            grupo.numero ? `factura N.º ${grupo.numero}` : "deuda";
-        document.getElementById("abono-cliente-fecha").textContent = grupo.fecha;
         document.getElementById("abono-cliente-saldo").textContent = formatoMoneda(grupo.monto);
+
+        // Todas sus facturas pendientes, con la que venia marcada de primera:
+        // asi se puede cambiar de opinion sin cerrar y volver a entrar.
+        const facturas = panelDeudaGrupos
+            .filter((g) => g.monto > 0)
+            .map((g) => ({ ...g, pendiente: g.monto }))
+            .sort((a, b) => (a.id === grupo.id ? -1 : b.id === grupo.id ? 1 : 0));
+
+        pintarListaFacturas({
+            contenedor: "abono-cliente-facturas",
+            facturas,
+            vacio: "Este cliente no tiene facturas pendientes.",
+            alElegir: (f) => {
+                abonoClienteContexto.grupoId = f.id;
+                document.getElementById("abono-cliente-saldo").textContent = formatoMoneda(f.pendiente);
+            },
+            verFactura: (f) => {
+                if (!f.numero_crudo) return;
+                abrirVisorDocumento(porRecibo(f.numero_crudo), "Venta");
+            },
+        });
         document.getElementById("abono-cliente-monto").value = "";
         document.getElementById("abono-cliente-observaciones").value = "";
         document.getElementById("error-abono-cliente").style.display = "none";
