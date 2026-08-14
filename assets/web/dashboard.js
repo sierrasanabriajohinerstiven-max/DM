@@ -1704,6 +1704,18 @@
         return item ? item.cantidad : 0;
     }
 
+    // El recipiente es lo unico que distingue dos productos que se llaman igual
+    // ("Jabon liquido" en galon y en pimpina), asi que acompana al nombre tanto
+    // al elegir como en la lista ya armada.
+    function celdaProductoAsignacion(nombre, descripcion) {
+        return `
+            <div class="celda-producto-asignacion">
+                <span>${nombre}</span>
+                ${descripcion ? `<span class="desc-producto-fila">${descripcion}</span>` : ""}
+            </div>
+        `;
+    }
+
     function renderizarInventarioAsignacion(cantidadesPendientes) {
         const filtro = document.getElementById("input-buscar-asignacion-inventario").value.trim().toLowerCase();
         const productos = filtro
@@ -1725,7 +1737,7 @@
             const valorPendiente = pendientes[p.id];
             const valorInput = valorPendiente && valorPendiente <= disponible ? valorPendiente : "";
             tr.innerHTML = `
-                <td>${p.nombre}</td>
+                <td>${celdaProductoAsignacion(p.nombre, p.descripcion)}</td>
                 <td>${formatoMoneda(p.precio)}</td>
                 <td class="${sinStock ? "badge-stock-bajo" : ""}">${disponible}</td>
                 <td><input type="number" min="1" max="${disponible}" class="input-cantidad-asignar" data-id="${p.id}" placeholder="0" value="${valorInput}" ${sinStock ? "disabled" : ""} /></td>
@@ -1761,6 +1773,7 @@
                     asignacionBorrador.push({
                         producto_id: id,
                         nombre: producto.nombre,
+                        descripcion: producto.descripcion || "",
                         // `precio` es el del inventario y no se toca: sirve para
                         // saber si el usuario lo cambió y para poder volver a él.
                         precio: producto.precio,
@@ -1806,7 +1819,7 @@
             const cambiado = precio !== item.precio;
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${item.nombre}</td>
+                <td>${celdaProductoAsignacion(item.nombre, item.descripcion)}</td>
                 <td>${item.cantidad}</td>
                 <td>
                     <div class="celda-precio-asignacion">

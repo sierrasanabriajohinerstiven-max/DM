@@ -1593,6 +1593,22 @@ table.tabla-inventario tr:last-child td {
     margin-top: 18px;
 }
 
+/* Nombre y recipiente juntos en la celda del producto. Va como segunda linea y
+   no como columna aparte: la tabla de asignar ya lleva cinco columnas y una mas
+   dejaria el nombre demasiado angosto. */
+.celda-producto-asignacion {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.desc-producto-fila {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--texto-secundario);
+    line-height: 1.3;
+}
+
 /* Precio editable de la lista para asignar. Va estrecho y sin adornos: es un
    campo dentro de una tabla y lo unico que tiene que comunicar es que se puede
    escribir en el. */
