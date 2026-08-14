@@ -264,20 +264,20 @@ class DeudaController:
             # Cobra quien hizo la venta; si no hubo vendedor, la venta fue directa
             # de la empresa y la plata entro a caja sin pasar por nadie.
             empleado_id = lineas[0].empleado_id
-            session.add(
-                AbonoCliente(
-                    cliente_id=cliente_id,
-                    empleado_id=empleado_id,
-                    venta_id=lineas[0].venta_id,
-                    fecha=datetime.now(),
-                    monto=monto,
-                    observaciones=(observaciones or "").strip() or None,
-                )
+            abono = AbonoCliente(
+                cliente_id=cliente_id,
+                empleado_id=empleado_id,
+                venta_id=lineas[0].venta_id,
+                fecha=datetime.now(),
+                monto=monto,
+                observaciones=(observaciones or "").strip() or None,
             )
+            session.add(abono)
 
             nombre_cliente = session.get(Cliente, cliente_id).nombre
             cobrador = lineas[0].empleado.nombre if lineas[0].empleado else EMPRESA["nombre"]
             session.commit()
+            abono_id = abono.id
 
         self.historial.registrar(
             TipoAccionHistorial.ABONO_CLIENTE,
@@ -285,4 +285,5 @@ class DeudaController:
             f"— recibió {cobrador}",
             f"{nombre_cliente}, {cobrador}",
         )
-        return {"ok": True}
+        # El id vuelve para poder ofrecer el recibo apenas se registra.
+        return {"ok": True, "abono_id": abono_id}

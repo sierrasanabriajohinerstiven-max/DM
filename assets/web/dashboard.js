@@ -2685,6 +2685,20 @@
         return html;
     }
 
+    // Bloque de cuentas que llevan los recibos de abono: lo que se debia, lo que
+    // se pago y lo que queda. Una factura normal no lo trae y el hueco queda vacio.
+    function resumenDocumento(datos) {
+        if (!datos.resumen || !datos.resumen.length) return "";
+        return `<div class="factura-resumen">${datos.resumen
+            .map(
+                (r) => `<div>
+                    <span class="etiqueta">${esc(r.etiqueta)}</span>
+                    <span class="valor">${r.texto !== undefined ? esc(r.texto) : "$" + moneda(r.valor)}</span>
+                </div>`
+            )
+            .join("")}</div>`;
+    }
+
     function hojaFactura(datos, itemsHoja, indice, totalHojas) {
         const esUltima = indice === totalHojas - 1;
         const empresa = datos.empresa;
@@ -2705,6 +2719,7 @@
                    </div>
                    <div class="segunda"></div>
                </div>
+               ${resumenDocumento(datos)}
                <div class="factura-firma">
                    <div class="espacio"></div>
                    <div class="linea"></div>
@@ -3411,6 +3426,8 @@
     const porRecibo = (numero) => (cb) => bridge.obtenerDatosRecibo(numero, cb);
     const porEntrega = (asignacionId) => (cb) => bridge.obtenerDatosEntrega(asignacionId, cb);
     const porEntregaLote = (entregaId) => (cb) => bridge.obtenerDatosEntregaLote(entregaId, cb);
+    const porAbonoCliente = (abonoId) => (cb) => bridge.obtenerDatosAbonoCliente(abonoId, cb);
+    const porAbonoVendedor = (abonoId) => (cb) => bridge.obtenerDatosAbonoVendedor(abonoId, cb);
 
     function imprimirFactura(ventaId) {
         imprimirDocumento(porVenta(ventaId));
@@ -3453,6 +3470,18 @@
                 "Puedes imprimir el recibo de esta entrega para que el vendedor lo firme. " +
                 "Lleva solo lo que le entregaste ahora, no lo de las entregas anteriores.",
             rotuloImprimir: "Imprimir entrega",
+        });
+    }
+
+    // Un abono tambien se entrega en papel: es la prueba de que la plata se pago.
+    function mostrarModalAbono(pedir) {
+        mostrarModalDocumento({
+            pedir,
+            titulo: "Abono registrado",
+            texto:
+                "Puedes imprimir el recibo del abono para entregárselo a quien pagó. " +
+                "Lleva lo que debía, lo que abonó y lo que le queda.",
+            rotuloImprimir: "Imprimir recibo",
         });
     }
 
@@ -4701,6 +4730,7 @@
                 cerrarModalAbono();
                 cargarCarteraVendedores();
                 abrirEstadoCuenta(empleadoId);
+                if (res.abono_id) mostrarModalAbono(porAbonoVendedor(res.abono_id));
             }
         );
     });
@@ -5248,6 +5278,7 @@
                     } else {
                         abrirPanelDeuda({ ...deudor, monto: total });
                     }
+                    if (res.abono_id) mostrarModalAbono(porAbonoCliente(res.abono_id));
                 });
             }
         );
