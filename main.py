@@ -1,3 +1,4 @@
+import logging
 import sys
 from pathlib import Path
 
@@ -6,10 +7,13 @@ from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWidgets import QApplication
 
 from database.db import init_db
+from utils import registro
 from utils.recursos import ruta_recurso
 from views.login_window import LoginWindow
 
 ICONO_PATH = ruta_recurso("assets", "icono.ico")
+
+log = logging.getLogger("bluss")
 
 
 def _forzar_icono_barra_tareas():
@@ -21,6 +25,13 @@ def _forzar_icono_barra_tareas():
 
 
 def main():
+    # Lo primero de todo: a partir de aqui cualquier fallo queda escrito. La
+    # aplicacion se empaqueta sin consola, asi que sin esto los errores se
+    # pierden y solo se ve un boton que no hace nada.
+    registro.configurar()
+    registro.instalar_captura_de_errores()
+    log.info("Iniciando Bluss. Registro en %s", registro.RUTA_REGISTRO)
+
     _forzar_icono_barra_tareas()
     init_db()
 
@@ -31,9 +42,9 @@ def main():
         from controllers.usuario_semilla import asegurar_usuario_semilla
 
         if asegurar_usuario_semilla():
-            print("Usuario de acceso creado.")
-    except Exception as e:  # noqa: BLE001
-        print(f"No se pudo asegurar el usuario de acceso: {e}")
+            log.info("Usuario de acceso creado.")
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudo asegurar el usuario de acceso")
 
     # Una copia por dia, apenas se abre el programa. Va aqui y no en un boton
     # para que el respaldo no dependa de que alguien se acuerde de hacerlo.
@@ -43,8 +54,8 @@ def main():
         from controllers.backup_controller import BackupController
 
         BackupController().crear_automatica_del_dia()
-    except Exception as e:  # noqa: BLE001
-        print(f"No se pudo crear la copia de seguridad automática: {e}")
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudo crear la copia de seguridad automática")
 
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(ICONO_PATH)))
