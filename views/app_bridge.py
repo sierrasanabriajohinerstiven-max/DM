@@ -34,6 +34,7 @@ class AppBridge(QObject):
         super().__init__()
         self.usuario = usuario
         self.view = None  # se asigna desde MainWindow una vez creada la vista
+        self._printer = None  # el trabajo de impresion en curso, si lo hay
         self.dashboard_controller = DashboardController()
         self.producto_controller = ProductoController()
         self.cliente_controller = ClienteController()
@@ -54,6 +55,7 @@ class AppBridge(QObject):
 
     def set_view(self, view):
         self.view = view
+        view.printFinished.connect(self._olvidar_printer)
 
     @Slot()
     def solicitarCerrarSesion(self):
@@ -388,6 +390,18 @@ class AppBridge(QObject):
             ruta += ".xlsx"
         return json.dumps(self.asignacion_controller.exportar_excel(empleado_id, ruta))
 
+    def _enviar_a_impresora(self, printer) -> None:
+        """Manda la vista a imprimir y sostiene el QPrinter hasta que termine.
+
+        Imprimir es asincrono: si el QPrinter fuera una variable local, Python lo
+        destruiria al volver de aqui y el trabajo moriria a medias, sin aviso.
+        """
+        self._printer = printer
+        self.view.print(printer)
+
+    def _olvidar_printer(self, _ok: bool) -> None:
+        self._printer = None
+
     @Slot()
     def imprimirVista(self):
         if self.view is None:
@@ -395,7 +409,7 @@ class AppBridge(QObject):
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         dialogo = QPrintDialog(printer, self.view)
         if dialogo.exec() == QPrintDialog.DialogCode.Accepted:
-            self.view.page().print(printer, lambda ok: None)
+            self._enviar_a_impresora(printer)
 
     @Slot(str)
     def exportarVistaPdf(self, nombre_sugerido):
@@ -428,7 +442,7 @@ class AppBridge(QObject):
         printer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter)
         dialogo = QPrintDialog(printer, self.view)
         if dialogo.exec() == QPrintDialog.DialogCode.Accepted:
-            self.view.page().print(printer, lambda ok: None)
+            self._enviar_a_impresora(printer)
 
     @Slot(str)
     def exportarFacturaPdf(self, nombre_sugerido):
