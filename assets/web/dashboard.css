@@ -1957,6 +1957,29 @@ table.tabla-inventario tr:last-child td {
     max-height: min(30vh, 280px);
 }
 
+/* Rol en la lista unificada: es lo unico que distingue de un vistazo a un
+   cliente de un vendedor, asi que va con color propio y no como texto suelto. */
+.badge-rol {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1.2px solid transparent;
+}
+
+.badge-rol.cliente {
+    background: #eaf0ff;
+    color: #1226a8;
+    border-color: #b9c8f5;
+}
+
+.badge-rol.vendedor {
+    background: #e8f7ee;
+    color: #12683a;
+    border-color: #b3e0c6;
+}
+
 .subtitulo-modal {
     font-size: 13px;
     font-weight: 600;

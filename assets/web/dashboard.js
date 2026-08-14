@@ -76,6 +76,12 @@
 
     const ETIQUETAS_TIPO_DOCUMENTO = { CC: "CC", CE: "CE", TI: "TI", PA: "Pasaporte", NIT: "NIT" };
 
+    // Iconos de las acciones de una fila. Estaban repetidos en cada tabla; aqui
+    // los comparten clientes y vendedores, que ahora salen en la misma lista.
+    const ICONO_VER = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    const ICONO_EDITAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>`;
+    const ICONO_ELIMINAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+
     function formatoMoneda(valor) {
         const n = Math.round(Number(valor) || 0);
         // El signo va antes del peso: "$-40.000" se lee como si el símbolo fuera
@@ -91,13 +97,12 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "configuracion"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "personas", "ubicaciones", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "configuracion"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
-        clientes: { titulo: "Clientes", subtitulo: "Administra tus clientes naturales y empresas" },
+        personas: { titulo: "Clientes y vendedores", subtitulo: "Todas las personas con las que trabajas, en una sola lista" },
         ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
-        vendedores: { titulo: "Vendedores", subtitulo: "Administra tu equipo de distribuidores" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "Entrega productos del inventario a tus vendedores" },
         ventas: { titulo: "Ventas", subtitulo: "Registra las ventas de tus vendedores y las de la empresa" },
         facturas: { titulo: "Facturas", subtitulo: "Consulta e imprime los recibos emitidos" },
@@ -122,9 +127,8 @@
         if (SECCIONES_ACTIVAS.has(nombre)) {
             document.getElementById(`seccion-${nombre}`).classList.add("activa");
             if (nombre === "inventario") cargarInventario();
-            if (nombre === "clientes") cargarClientes();
+            if (nombre === "personas") cargarPersonas();
             if (nombre === "ubicaciones") cargarUbicaciones();
-            if (nombre === "vendedores") cargarVendedores();
             if (nombre === "asignacion") cargarTarjetasVendedores();
             if (nombre === "ventas") cargarMercanciasActivas();
             if (nombre === "facturas") cargarFacturas();
@@ -177,7 +181,7 @@
     const contenedorNotificaciones = document.getElementById("notificaciones-contenedor");
     registrarMenuDesplegable(contenedorNotificaciones, document.getElementById("btn-notificaciones"));
 
-    const contenedorNuevoCliente = document.getElementById("nuevo-cliente-contenedor");
+    const contenedorNuevoCliente = document.getElementById("nueva-persona-contenedor");
     registrarMenuDesplegable(contenedorNuevoCliente, document.getElementById("btn-nuevo-cliente"));
 
     function cargarNotificaciones() {
@@ -903,8 +907,7 @@
         bridge.listarUbicaciones((json) => {
             ubicacionesData = JSON.parse(json);
             renderizarUbicaciones();
-            poblarFiltroUbicacion("cliente");
-            poblarFiltroUbicacion("vendedor");
+            poblarFiltroUbicacion("persona");
         });
     }
 
@@ -961,73 +964,130 @@
     let clientesData = [];
     let clienteEditandoId = null;
 
-    function renderizarClientes() {
-        const filtro = document.getElementById("input-buscar-cliente").value.trim().toLowerCase();
-        const filtroUbicacion = leerFiltroUbicacion("cliente");
-        const clientes = clientesData
-            .filter((c) => !filtro || c.nombre.toLowerCase().includes(filtro) || c.identificacion.toLowerCase().includes(filtro))
-            .filter((c) => coincideFiltroUbicacion(c, filtroUbicacion));
+    // Clientes y vendedores viven en la misma tabla y se distinguen por el rol.
+    // Por dentro siguen siendo cosas distintas -el vendedor tiene zona y
+    // mercancia; el cliente, deudas y bloqueo-, asi que cada fila conserva sus
+    // propias acciones y su propia ficha.
+    function personasUnificadas() {
+        return [
+            ...clientesData.map((c) => ({ ...c, rol: "cliente" })),
+            ...vendedoresData.map((v) => ({ ...v, rol: "vendedor" })),
+        ].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    }
 
-        const tbody = document.getElementById("tabla-clientes-body");
-        const vacio = document.getElementById("vacio-clientes");
-        const vacioBusqueda = document.getElementById("vacio-busqueda-clientes");
+    function renderizarPersonas() {
+        const filtro = document.getElementById("input-buscar-persona").value.trim().toLowerCase();
+        const rol = document.getElementById("filtro-persona-rol").value;
+        const filtroUbicacion = leerFiltroUbicacion("persona");
+
+        const todas = personasUnificadas();
+        const personas = todas
+            .filter((p) => !rol || p.rol === rol)
+            .filter(
+                (p) =>
+                    !filtro ||
+                    p.nombre.toLowerCase().includes(filtro) ||
+                    (p.identificacion || "").toLowerCase().includes(filtro)
+            )
+            .filter((p) => coincideFiltroUbicacion(p, filtroUbicacion));
+
+        const tbody = document.getElementById("tabla-personas-body");
+        const vacio = document.getElementById("vacio-personas");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-personas");
         tbody.innerHTML = "";
 
-        if (clientesData.length === 0) {
+        if (todas.length === 0) {
             vacio.style.display = "block";
             vacioBusqueda.style.display = "none";
             return;
         }
         vacio.style.display = "none";
 
-        if (clientes.length === 0) {
+        if (personas.length === 0) {
             vacioBusqueda.style.display = "block";
             return;
         }
         vacioBusqueda.style.display = "none";
 
-        clientes.forEach((c) => {
-            const etiquetaTipo = c.tipo === "empresa" ? "Empresa" : "Natural";
-            const tr = document.createElement("tr");
+        const ojo = ICONO_VER;
+        const lapiz = ICONO_EDITAR;
+        const tacho = ICONO_ELIMINAR;
+
+        personas.forEach((p) => {
+            const esCliente = p.rol === "cliente";
+            const tipo = esCliente
+                ? `<span class="badge-tipo-cliente ${p.tipo}">${p.tipo === "empresa" ? "Empresa" : "Natural"}</span>`
+                : "-";
+            const documento = esCliente
+                ? `${ETIQUETAS_TIPO_DOCUMENTO[p.tipo_documento] || p.tipo_documento} ${p.identificacion}`
+                : p.identificacion;
             // El bloqueo se ve aqui para que no sorprenda al intentar la venta.
-            const marcaBloqueo = c.bloqueado
+            const marcaBloqueo = p.bloqueado
                 ? ` <span class="badge-bloqueado" title="No se le pueden hacer ventas hasta que abone lo vencido">Bloqueado</span>`
                 : "";
+            const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${c.nombre}${marcaBloqueo}</td>
-                <td><span class="badge-tipo-cliente ${c.tipo}">${etiquetaTipo}</span></td>
-                <td>${ETIQUETAS_TIPO_DOCUMENTO[c.tipo_documento] || c.tipo_documento} ${c.identificacion}</td>
-                <td>${c.telefono}</td>
-                <td>${c.municipio}, ${c.departamento}</td>
-                <td>${c.zona}</td>
+                <td>${p.nombre}${marcaBloqueo}</td>
+                <td><span class="badge-rol ${p.rol}">${esCliente ? "Cliente" : "Vendedor"}</span></td>
+                <td>${tipo}</td>
+                <td>${documento}</td>
+                <td>${p.telefono || "-"}</td>
+                <td>${p.municipio}, ${p.departamento}</td>
+                <td>${p.zona}</td>
                 <td>
                     <div class="acciones-fila-tabla">
-                        <button class="btn-icono-editar" data-id="${c.id}" title="Editar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
-                        </button>
-                        <button class="btn-icono-eliminar" data-id="${c.id}" title="Eliminar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
+                        ${esCliente ? "" : `<button class="btn-icono-ver" data-rol="vendedor" data-id="${p.id}" title="Ver informacion">${ojo}</button>`}
+                        <button class="btn-icono-editar" data-rol="${p.rol}" data-id="${p.id}" title="Editar">${lapiz}</button>
+                        <button class="btn-icono-eliminar" data-rol="${p.rol}" data-id="${p.id}" title="Eliminar">${tacho}</button>
                     </div>
                 </td>
             `;
             tbody.appendChild(tr);
         });
 
+        const buscar = (btn) =>
+            (btn.dataset.rol === "cliente" ? clientesData : vendedoresData).find(
+                (x) => x.id === parseInt(btn.dataset.id, 10)
+            );
+
+        tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const v = buscar(btn);
+                if (v) abrirPanelVendedor(v);
+            });
+        });
+
         tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
             btn.addEventListener("click", () => {
-                const cliente = clientesData.find((c) => c.id === parseInt(btn.dataset.id, 10));
-                if (!cliente) return;
-                if (cliente.tipo === "empresa") abrirModalEmpresa(cliente);
-                else abrirModalNatural(cliente);
+                const persona = buscar(btn);
+                if (!persona) return;
+                if (btn.dataset.rol === "vendedor") abrirModalVendedor(persona);
+                else if (persona.tipo === "empresa") abrirModalEmpresa(persona);
+                else abrirModalNatural(persona);
             });
         });
 
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
-                bridge.eliminarCliente(parseInt(btn.dataset.id, 10), () => cargarClientes());
+                const id = parseInt(btn.dataset.id, 10);
+                if (btn.dataset.rol === "vendedor") bridge.eliminarEmpleado(id, () => cargarVendedores());
+                else bridge.eliminarCliente(id, () => cargarClientes());
             });
         });
+    }
+
+    // Los dos cargadores siguen existiendo porque medio codigo los llama despues
+    // de guardar; ahora los dos terminan pintando la misma tabla.
+    const renderizarClientes = renderizarPersonas;
+    const renderizarVendedores = renderizarPersonas;
+
+    function cargarPersonas() {
+        cargarClientes();
+        cargarVendedores();
+        // Los filtros de ubicacion se llenan del catalogo: sin esto quedarian
+        // vacios hasta que alguien pasara por la seccion Ubicaciones.
+        if (ubicacionesData.length === 0) cargarUbicaciones();
+        else poblarFiltroUbicacion("persona");
     }
 
     function cargarClientes() {
@@ -1037,7 +1097,8 @@
         });
     }
 
-    document.getElementById("input-buscar-cliente").addEventListener("input", renderizarClientes);
+    document.getElementById("input-buscar-persona").addEventListener("input", renderizarPersonas);
+    document.getElementById("filtro-persona-rol").addEventListener("change", renderizarPersonas);
 
     document.getElementById("btn-nuevo-cliente-natural").addEventListener("click", () => {
         contenedorNuevoCliente.classList.remove("abierto");
@@ -1207,79 +1268,6 @@
     let vendedoresData = [];
     let vendedorEditandoId = null;
 
-    function renderizarVendedores() {
-        const filtro = document.getElementById("input-buscar-vendedor").value.trim().toLowerCase();
-        const filtroUbicacion = leerFiltroUbicacion("vendedor");
-        const vendedores = vendedoresData
-            .filter((v) => !filtro || v.nombre.toLowerCase().includes(filtro) || v.identificacion.toLowerCase().includes(filtro))
-            .filter((v) => coincideFiltroUbicacion(v, filtroUbicacion));
-
-        const tbody = document.getElementById("tabla-vendedores-body");
-        const vacio = document.getElementById("vacio-vendedores-tabla");
-        const vacioBusqueda = document.getElementById("vacio-busqueda-vendedores");
-        tbody.innerHTML = "";
-
-        if (vendedoresData.length === 0) {
-            vacio.style.display = "block";
-            vacioBusqueda.style.display = "none";
-            return;
-        }
-        vacio.style.display = "none";
-
-        if (vendedores.length === 0) {
-            vacioBusqueda.style.display = "block";
-            return;
-        }
-        vacioBusqueda.style.display = "none";
-
-        vendedores.forEach((v) => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${v.nombre}</td>
-                <td>${v.identificacion}</td>
-                <td>${v.telefono || "-"}</td>
-                <td>${v.correo}</td>
-                <td>${v.tipo_sangre || "-"}</td>
-                <td>${v.municipio}, ${v.departamento}</td>
-                <td>${v.zona}</td>
-                <td>
-                    <div class="acciones-fila-tabla">
-                        <button class="btn-icono-ver" data-id="${v.id}" title="Ver información">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-                        </button>
-                        <button class="btn-icono-editar" data-id="${v.id}" title="Editar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
-                        </button>
-                        <button class="btn-icono-eliminar" data-id="${v.id}" title="Eliminar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-
-        tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const vendedor = vendedoresData.find((v) => v.id === parseInt(btn.dataset.id, 10));
-                if (vendedor) abrirPanelVendedor(vendedor);
-            });
-        });
-
-        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const vendedor = vendedoresData.find((v) => v.id === parseInt(btn.dataset.id, 10));
-                if (vendedor) abrirModalVendedor(vendedor);
-            });
-        });
-
-        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                bridge.eliminarEmpleado(parseInt(btn.dataset.id, 10), () => cargarVendedores());
-            });
-        });
-    }
-
     function cargarVendedores() {
         bridge.listarEmpleados((json) => {
             vendedoresData = JSON.parse(json);
@@ -1287,7 +1275,6 @@
         });
     }
 
-    document.getElementById("input-buscar-vendedor").addEventListener("input", renderizarVendedores);
 
     const overlayVendedor = document.getElementById("overlay-vendedor");
 
@@ -1433,10 +1420,7 @@
         return true;
     }
 
-    [
-        { prefix: "cliente", renderizar: () => renderizarClientes() },
-        { prefix: "vendedor", renderizar: () => renderizarVendedores() },
-    ].forEach(({ prefix, renderizar }) => {
+    [{ prefix: "persona", renderizar: () => renderizarPersonas() }].forEach(({ prefix, renderizar }) => {
         const CAMPOS_UBICACION = ["departamento", "municipio", "centro-poblado", "corregimiento"];
 
         CAMPOS_UBICACION.forEach((campo) => {
