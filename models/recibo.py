@@ -31,7 +31,13 @@ class Recibo(Base):
     descripcion: Mapped[str] = mapped_column(String(300), nullable=False, default="")
 
     venta_id: Mapped[int | None] = mapped_column(ForeignKey("ventas.id"), nullable=True)
+    # Recibos de entrega anteriores a que cada salida tuviera su propio documento:
+    # esos numeran la asignacion entera. Los nuevos apuntan a la entrega.
     asignacion_id: Mapped[int | None] = mapped_column(ForeignKey("asignaciones.id"), nullable=True)
+    entrega_id: Mapped[int | None] = mapped_column(
+        ForeignKey("entregas_mercancia.id"), nullable=True
+    )
 
     venta: Mapped["Venta"] = relationship()
     asignacion: Mapped["Asignacion"] = relationship()
+    entrega: Mapped["EntregaMercancia"] = relationship()

@@ -658,6 +658,10 @@ class AppBridge(QObject):
         return json.dumps(self.recibo_controller.datos_entrega(asignacion_id))
 
     @Slot(int, result=str)
+    def obtenerDatosEntregaLote(self, entrega_id):
+        return json.dumps(self.recibo_controller.datos_entrega_lote(entrega_id))
+
+    @Slot(int, result=str)
     def obtenerDatosRecibo(self, numero):
         return json.dumps(self.recibo_controller.datos_impresion(numero))
 

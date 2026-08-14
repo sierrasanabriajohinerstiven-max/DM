@@ -15,6 +15,11 @@ class AsignacionMovimiento(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     asignacion_id: Mapped[int] = mapped_column(ForeignKey("asignaciones.id"), nullable=False)
     producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), nullable=False)
+    # La entrega de la que forma parte, o sea el recibo en que salio impreso.
+    # Admite nulos por las bases anteriores a que la entrega fuera un documento.
+    entrega_id: Mapped[int | None] = mapped_column(
+        ForeignKey("entregas_mercancia.id"), nullable=True
+    )
     fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
     # Precio exacto de esta entrega concreta. Queda como rastro: el calculo de la
@@ -23,3 +28,4 @@ class AsignacionMovimiento(Base):
 
     asignacion: Mapped["Asignacion"] = relationship()
     producto: Mapped["Producto"] = relationship()
+    entrega: Mapped["EntregaMercancia"] = relationship(back_populates="movimientos")

@@ -35,6 +35,7 @@ def init_db():
     import models.historial  # noqa: F401
     import models.entrega_dinero  # noqa: F401
     import models.asignacion_movimiento  # noqa: F401
+    import models.entrega_mercancia  # noqa: F401
     import models.consecutivo  # noqa: F401
     import models.recibo  # noqa: F401
     import models.movimiento_inventario  # noqa: F401
@@ -129,6 +130,52 @@ def _migrar_columnas_nuevas():
                 )
                 WHERE precio_unitario = 0
                 """
+            )
+            conn.commit()
+
+        # Cada salida de mercancia pasa a ser un documento con su propio numero.
+        # Antes el recibo numeraba la asignacion entera y salia acumulado, lo que
+        # obligaba a entregar un papel que repetia lo de los dias anteriores.
+        if "entrega_id" not in columnas_movimientos:
+            conn.exec_driver_sql(
+                "ALTER TABLE asignacion_movimientos "
+                "ADD COLUMN entrega_id INTEGER REFERENCES entregas_mercancia(id)"
+            )
+            conn.commit()
+
+        # Los movimientos que ya existian se reparten en entregas por fecha: todos
+        # los de una misma llamada se guardaron con el mismo instante, asi que esa
+        # marca reconstruye exactamente lo que salio junto cada vez.
+        conn.exec_driver_sql(
+            """
+            INSERT INTO entregas_mercancia (asignacion_id, fecha)
+            SELECT DISTINCT m.asignacion_id, m.fecha
+            FROM asignacion_movimientos m
+            WHERE m.entrega_id IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM entregas_mercancia e
+                  WHERE e.asignacion_id = m.asignacion_id AND e.fecha = m.fecha
+              )
+            """
+        )
+        conn.exec_driver_sql(
+            """
+            UPDATE asignacion_movimientos SET entrega_id = (
+                SELECT e.id FROM entregas_mercancia e
+                WHERE e.asignacion_id = asignacion_movimientos.asignacion_id
+                  AND e.fecha = asignacion_movimientos.fecha
+            )
+            WHERE entrega_id IS NULL
+            """
+        )
+        conn.commit()
+
+        # Los recibos de entrega anteriores numeraban la asignacion entera; los
+        # nuevos numeran una entrega. Conviven, y por eso la columna admite nulos.
+        columnas_recibos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(recibos)")}
+        if "entrega_id" not in columnas_recibos:
+            conn.exec_driver_sql(
+                "ALTER TABLE recibos ADD COLUMN entrega_id INTEGER REFERENCES entregas_mercancia(id)"
             )
             conn.commit()
 
