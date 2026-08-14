@@ -2527,7 +2527,14 @@
         <h3>Registrar abono</h3>
         <p class="ayuda-modal">
             <strong id="abono-vendedor"></strong> · ciclo <strong id="abono-ciclo"></strong><br />
-            Saldo pendiente de ese ciclo: <strong id="abono-saldo">$0</strong>
+            El abono se aplica a una factura de entrega, no al saldo del mes.
+        </p>
+        <div class="campo-modal">
+            <label>Factura a la que abona</label>
+            <select id="abono-factura"></select>
+        </div>
+        <p class="ayuda-modal">
+            Pendiente de esa factura: <strong id="abono-saldo">$0</strong>
         </p>
         <div class="campo-modal">
             <label>Monto abonado</label>

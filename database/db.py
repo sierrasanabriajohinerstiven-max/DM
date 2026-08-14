@@ -170,6 +170,19 @@ def _migrar_columnas_nuevas():
         )
         conn.commit()
 
+        # El vendedor abona contra la factura de entrega que firmo, no contra el
+        # saldo del mes. Los abonos anteriores se quedan sin factura: se hicieron
+        # contra el ciclo completo y asi deben seguir leyendose.
+        columnas_dinero = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(entregas_dinero)")
+        }
+        if "entrega_id" not in columnas_dinero:
+            conn.exec_driver_sql(
+                "ALTER TABLE entregas_dinero "
+                "ADD COLUMN entrega_id INTEGER REFERENCES entregas_mercancia(id)"
+            )
+            conn.commit()
+
         # Los recibos de entrega anteriores numeraban la asignacion entera; los
         # nuevos numeran una entrega. Conviven, y por eso la columna admite nulos.
         columnas_recibos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(recibos)")}
