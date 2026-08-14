@@ -76,6 +76,12 @@
 
     const ETIQUETAS_TIPO_DOCUMENTO = { CC: "CC", CE: "CE", TI: "TI", PA: "Pasaporte", NIT: "NIT" };
 
+    // Iconos de las acciones de una fila. Estaban repetidos en cada tabla; aqui
+    // los comparten clientes y vendedores, que ahora salen en la misma lista.
+    const ICONO_VER = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    const ICONO_EDITAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>`;
+    const ICONO_ELIMINAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+
     function formatoMoneda(valor) {
         const n = Math.round(Number(valor) || 0);
         // El signo va antes del peso: "$-40.000" se lee como si el símbolo fuera
@@ -91,13 +97,12 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "clientes", "ubicaciones", "vendedores", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "configuracion"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "personas", "ubicaciones", "asignacion", "ventas", "facturas", "cartera", "cierre", "calendario", "historial", "configuracion"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
-        clientes: { titulo: "Clientes", subtitulo: "Administra tus clientes naturales y empresas" },
+        personas: { titulo: "Clientes y vendedores", subtitulo: "Todas las personas con las que trabajas, en una sola lista" },
         ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
-        vendedores: { titulo: "Vendedores", subtitulo: "Administra tu equipo de distribuidores" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "Entrega productos del inventario a tus vendedores" },
         ventas: { titulo: "Ventas", subtitulo: "Registra las ventas de tus vendedores y las de la empresa" },
         facturas: { titulo: "Facturas", subtitulo: "Consulta e imprime los recibos emitidos" },
@@ -122,9 +127,8 @@
         if (SECCIONES_ACTIVAS.has(nombre)) {
             document.getElementById(`seccion-${nombre}`).classList.add("activa");
             if (nombre === "inventario") cargarInventario();
-            if (nombre === "clientes") cargarClientes();
+            if (nombre === "personas") cargarPersonas();
             if (nombre === "ubicaciones") cargarUbicaciones();
-            if (nombre === "vendedores") cargarVendedores();
             if (nombre === "asignacion") cargarTarjetasVendedores();
             if (nombre === "ventas") cargarMercanciasActivas();
             if (nombre === "facturas") cargarFacturas();
@@ -177,7 +181,7 @@
     const contenedorNotificaciones = document.getElementById("notificaciones-contenedor");
     registrarMenuDesplegable(contenedorNotificaciones, document.getElementById("btn-notificaciones"));
 
-    const contenedorNuevoCliente = document.getElementById("nuevo-cliente-contenedor");
+    const contenedorNuevoCliente = document.getElementById("nueva-persona-contenedor");
     registrarMenuDesplegable(contenedorNuevoCliente, document.getElementById("btn-nuevo-cliente"));
 
     function cargarNotificaciones() {
@@ -903,8 +907,7 @@
         bridge.listarUbicaciones((json) => {
             ubicacionesData = JSON.parse(json);
             renderizarUbicaciones();
-            poblarFiltroUbicacion("cliente");
-            poblarFiltroUbicacion("vendedor");
+            poblarFiltroUbicacion("persona");
         });
     }
 
@@ -961,73 +964,130 @@
     let clientesData = [];
     let clienteEditandoId = null;
 
-    function renderizarClientes() {
-        const filtro = document.getElementById("input-buscar-cliente").value.trim().toLowerCase();
-        const filtroUbicacion = leerFiltroUbicacion("cliente");
-        const clientes = clientesData
-            .filter((c) => !filtro || c.nombre.toLowerCase().includes(filtro) || c.identificacion.toLowerCase().includes(filtro))
-            .filter((c) => coincideFiltroUbicacion(c, filtroUbicacion));
+    // Clientes y vendedores viven en la misma tabla y se distinguen por el rol.
+    // Por dentro siguen siendo cosas distintas -el vendedor tiene zona y
+    // mercancia; el cliente, deudas y bloqueo-, asi que cada fila conserva sus
+    // propias acciones y su propia ficha.
+    function personasUnificadas() {
+        return [
+            ...clientesData.map((c) => ({ ...c, rol: "cliente" })),
+            ...vendedoresData.map((v) => ({ ...v, rol: "vendedor" })),
+        ].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    }
 
-        const tbody = document.getElementById("tabla-clientes-body");
-        const vacio = document.getElementById("vacio-clientes");
-        const vacioBusqueda = document.getElementById("vacio-busqueda-clientes");
+    function renderizarPersonas() {
+        const filtro = document.getElementById("input-buscar-persona").value.trim().toLowerCase();
+        const rol = document.getElementById("filtro-persona-rol").value;
+        const filtroUbicacion = leerFiltroUbicacion("persona");
+
+        const todas = personasUnificadas();
+        const personas = todas
+            .filter((p) => !rol || p.rol === rol)
+            .filter(
+                (p) =>
+                    !filtro ||
+                    p.nombre.toLowerCase().includes(filtro) ||
+                    (p.identificacion || "").toLowerCase().includes(filtro)
+            )
+            .filter((p) => coincideFiltroUbicacion(p, filtroUbicacion));
+
+        const tbody = document.getElementById("tabla-personas-body");
+        const vacio = document.getElementById("vacio-personas");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-personas");
         tbody.innerHTML = "";
 
-        if (clientesData.length === 0) {
+        if (todas.length === 0) {
             vacio.style.display = "block";
             vacioBusqueda.style.display = "none";
             return;
         }
         vacio.style.display = "none";
 
-        if (clientes.length === 0) {
+        if (personas.length === 0) {
             vacioBusqueda.style.display = "block";
             return;
         }
         vacioBusqueda.style.display = "none";
 
-        clientes.forEach((c) => {
-            const etiquetaTipo = c.tipo === "empresa" ? "Empresa" : "Natural";
-            const tr = document.createElement("tr");
+        const ojo = ICONO_VER;
+        const lapiz = ICONO_EDITAR;
+        const tacho = ICONO_ELIMINAR;
+
+        personas.forEach((p) => {
+            const esCliente = p.rol === "cliente";
+            const tipo = esCliente
+                ? `<span class="badge-tipo-cliente ${p.tipo}">${p.tipo === "empresa" ? "Empresa" : "Natural"}</span>`
+                : "-";
+            const documento = esCliente
+                ? `${ETIQUETAS_TIPO_DOCUMENTO[p.tipo_documento] || p.tipo_documento} ${p.identificacion}`
+                : p.identificacion;
             // El bloqueo se ve aqui para que no sorprenda al intentar la venta.
-            const marcaBloqueo = c.bloqueado
+            const marcaBloqueo = p.bloqueado
                 ? ` <span class="badge-bloqueado" title="No se le pueden hacer ventas hasta que abone lo vencido">Bloqueado</span>`
                 : "";
+            const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${c.nombre}${marcaBloqueo}</td>
-                <td><span class="badge-tipo-cliente ${c.tipo}">${etiquetaTipo}</span></td>
-                <td>${ETIQUETAS_TIPO_DOCUMENTO[c.tipo_documento] || c.tipo_documento} ${c.identificacion}</td>
-                <td>${c.telefono}</td>
-                <td>${c.municipio}, ${c.departamento}</td>
-                <td>${c.zona}</td>
+                <td>${p.nombre}${marcaBloqueo}</td>
+                <td><span class="badge-rol ${p.rol}">${esCliente ? "Cliente" : "Vendedor"}</span></td>
+                <td>${tipo}</td>
+                <td>${documento}</td>
+                <td>${p.telefono || "-"}</td>
+                <td>${p.municipio}, ${p.departamento}</td>
+                <td>${p.zona}</td>
                 <td>
                     <div class="acciones-fila-tabla">
-                        <button class="btn-icono-editar" data-id="${c.id}" title="Editar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
-                        </button>
-                        <button class="btn-icono-eliminar" data-id="${c.id}" title="Eliminar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
+                        ${esCliente ? "" : `<button class="btn-icono-ver" data-rol="vendedor" data-id="${p.id}" title="Ver informacion">${ojo}</button>`}
+                        <button class="btn-icono-editar" data-rol="${p.rol}" data-id="${p.id}" title="Editar">${lapiz}</button>
+                        <button class="btn-icono-eliminar" data-rol="${p.rol}" data-id="${p.id}" title="Eliminar">${tacho}</button>
                     </div>
                 </td>
             `;
             tbody.appendChild(tr);
         });
 
+        const buscar = (btn) =>
+            (btn.dataset.rol === "cliente" ? clientesData : vendedoresData).find(
+                (x) => x.id === parseInt(btn.dataset.id, 10)
+            );
+
+        tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const v = buscar(btn);
+                if (v) abrirPanelVendedor(v);
+            });
+        });
+
         tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
             btn.addEventListener("click", () => {
-                const cliente = clientesData.find((c) => c.id === parseInt(btn.dataset.id, 10));
-                if (!cliente) return;
-                if (cliente.tipo === "empresa") abrirModalEmpresa(cliente);
-                else abrirModalNatural(cliente);
+                const persona = buscar(btn);
+                if (!persona) return;
+                if (btn.dataset.rol === "vendedor") abrirModalVendedor(persona);
+                else if (persona.tipo === "empresa") abrirModalEmpresa(persona);
+                else abrirModalNatural(persona);
             });
         });
 
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
-                bridge.eliminarCliente(parseInt(btn.dataset.id, 10), () => cargarClientes());
+                const id = parseInt(btn.dataset.id, 10);
+                if (btn.dataset.rol === "vendedor") bridge.eliminarEmpleado(id, () => cargarVendedores());
+                else bridge.eliminarCliente(id, () => cargarClientes());
             });
         });
+    }
+
+    // Los dos cargadores siguen existiendo porque medio codigo los llama despues
+    // de guardar; ahora los dos terminan pintando la misma tabla.
+    const renderizarClientes = renderizarPersonas;
+    const renderizarVendedores = renderizarPersonas;
+
+    function cargarPersonas() {
+        cargarClientes();
+        cargarVendedores();
+        // Los filtros de ubicacion se llenan del catalogo: sin esto quedarian
+        // vacios hasta que alguien pasara por la seccion Ubicaciones.
+        if (ubicacionesData.length === 0) cargarUbicaciones();
+        else poblarFiltroUbicacion("persona");
     }
 
     function cargarClientes() {
@@ -1037,7 +1097,8 @@
         });
     }
 
-    document.getElementById("input-buscar-cliente").addEventListener("input", renderizarClientes);
+    document.getElementById("input-buscar-persona").addEventListener("input", renderizarPersonas);
+    document.getElementById("filtro-persona-rol").addEventListener("change", renderizarPersonas);
 
     document.getElementById("btn-nuevo-cliente-natural").addEventListener("click", () => {
         contenedorNuevoCliente.classList.remove("abierto");
@@ -1207,79 +1268,6 @@
     let vendedoresData = [];
     let vendedorEditandoId = null;
 
-    function renderizarVendedores() {
-        const filtro = document.getElementById("input-buscar-vendedor").value.trim().toLowerCase();
-        const filtroUbicacion = leerFiltroUbicacion("vendedor");
-        const vendedores = vendedoresData
-            .filter((v) => !filtro || v.nombre.toLowerCase().includes(filtro) || v.identificacion.toLowerCase().includes(filtro))
-            .filter((v) => coincideFiltroUbicacion(v, filtroUbicacion));
-
-        const tbody = document.getElementById("tabla-vendedores-body");
-        const vacio = document.getElementById("vacio-vendedores-tabla");
-        const vacioBusqueda = document.getElementById("vacio-busqueda-vendedores");
-        tbody.innerHTML = "";
-
-        if (vendedoresData.length === 0) {
-            vacio.style.display = "block";
-            vacioBusqueda.style.display = "none";
-            return;
-        }
-        vacio.style.display = "none";
-
-        if (vendedores.length === 0) {
-            vacioBusqueda.style.display = "block";
-            return;
-        }
-        vacioBusqueda.style.display = "none";
-
-        vendedores.forEach((v) => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${v.nombre}</td>
-                <td>${v.identificacion}</td>
-                <td>${v.telefono || "-"}</td>
-                <td>${v.correo}</td>
-                <td>${v.tipo_sangre || "-"}</td>
-                <td>${v.municipio}, ${v.departamento}</td>
-                <td>${v.zona}</td>
-                <td>
-                    <div class="acciones-fila-tabla">
-                        <button class="btn-icono-ver" data-id="${v.id}" title="Ver información">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-                        </button>
-                        <button class="btn-icono-editar" data-id="${v.id}" title="Editar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
-                        </button>
-                        <button class="btn-icono-eliminar" data-id="${v.id}" title="Eliminar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-
-        tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const vendedor = vendedoresData.find((v) => v.id === parseInt(btn.dataset.id, 10));
-                if (vendedor) abrirPanelVendedor(vendedor);
-            });
-        });
-
-        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const vendedor = vendedoresData.find((v) => v.id === parseInt(btn.dataset.id, 10));
-                if (vendedor) abrirModalVendedor(vendedor);
-            });
-        });
-
-        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                bridge.eliminarEmpleado(parseInt(btn.dataset.id, 10), () => cargarVendedores());
-            });
-        });
-    }
-
     function cargarVendedores() {
         bridge.listarEmpleados((json) => {
             vendedoresData = JSON.parse(json);
@@ -1287,7 +1275,6 @@
         });
     }
 
-    document.getElementById("input-buscar-vendedor").addEventListener("input", renderizarVendedores);
 
     const overlayVendedor = document.getElementById("overlay-vendedor");
 
@@ -1433,10 +1420,7 @@
         return true;
     }
 
-    [
-        { prefix: "cliente", renderizar: () => renderizarClientes() },
-        { prefix: "vendedor", renderizar: () => renderizarVendedores() },
-    ].forEach(({ prefix, renderizar }) => {
+    [{ prefix: "persona", renderizar: () => renderizarPersonas() }].forEach(({ prefix, renderizar }) => {
         const CAMPOS_UBICACION = ["departamento", "municipio", "centro-poblado", "corregimiento"];
 
         CAMPOS_UBICACION.forEach((campo) => {
@@ -1899,6 +1883,9 @@
                 return;
             }
             cargarTarjetasVendedores();
+            // La entrega acaba de ocurrir y es cuando hay que darle el papel al
+            // vendedor, igual que la factura al cerrar una venta.
+            if (resultado.entrega_id) mostrarModalEntrega(resultado.entrega_id);
         });
     });
 
@@ -2682,6 +2669,20 @@
         return html;
     }
 
+    // Bloque de cuentas que llevan los recibos de abono: lo que se debia, lo que
+    // se pago y lo que queda. Una factura normal no lo trae y el hueco queda vacio.
+    function resumenDocumento(datos) {
+        if (!datos.resumen || !datos.resumen.length) return "";
+        return `<div class="factura-resumen">${datos.resumen
+            .map(
+                (r) => `<div>
+                    <span class="etiqueta">${esc(r.etiqueta)}</span>
+                    <span class="valor">${r.texto !== undefined ? esc(r.texto) : "$" + moneda(r.valor)}</span>
+                </div>`
+            )
+            .join("")}</div>`;
+    }
+
     function hojaFactura(datos, itemsHoja, indice, totalHojas) {
         const esUltima = indice === totalHojas - 1;
         const empresa = datos.empresa;
@@ -2702,6 +2703,7 @@
                    </div>
                    <div class="segunda"></div>
                </div>
+               ${resumenDocumento(datos)}
                <div class="factura-firma">
                    <div class="espacio"></div>
                    <div class="linea"></div>
@@ -3407,6 +3409,9 @@
     const porVenta = (ventaId) => (cb) => bridge.obtenerDatosFactura(ventaId, cb);
     const porRecibo = (numero) => (cb) => bridge.obtenerDatosRecibo(numero, cb);
     const porEntrega = (asignacionId) => (cb) => bridge.obtenerDatosEntrega(asignacionId, cb);
+    const porEntregaLote = (entregaId) => (cb) => bridge.obtenerDatosEntregaLote(entregaId, cb);
+    const porAbonoCliente = (abonoId) => (cb) => bridge.obtenerDatosAbonoCliente(abonoId, cb);
+    const porAbonoVendedor = (abonoId) => (cb) => bridge.obtenerDatosAbonoVendedor(abonoId, cb);
 
     function imprimirFactura(ventaId) {
         imprimirDocumento(porVenta(ventaId));
@@ -3416,20 +3421,143 @@
         exportarDocumentoPdf(porVenta(ventaId));
     }
 
-    // Al guardar una venta se ofrece la factura: es el unico momento en que se
-    // puede imprimir, porque la app no guarda una lista de facturas emitidas.
-    let facturaVentaActual = null;
+    // ---------- Visor de documentos ----------
+    // La hoja ya se dibuja completa para imprimir, pero vivia escondida: solo
+    // existia camino al papel. Aqui se muestra la misma, sin rehacerla, para
+    // poder revisar los productos y los totales antes de gastar tinta.
+    let documentoEnVisor = null;
+
+    function abrirVisorDocumento(pedir, titulo) {
+        pedir((json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) {
+                mostrarAvisoVisor(datos.error || "No se pudo abrir el documento.");
+                return;
+            }
+            documentoEnVisor = pedir;
+            prepararFactura(datos);
+
+            document.getElementById("visor-titulo").textContent = titulo || "Documento";
+            document.getElementById("visor-subtitulo").textContent =
+                `N.º ${datos.consecutivo} · ${datos.cliente.nombre} · ${formatoMoneda(datos.total)}`;
+
+            const contenedor = document.getElementById("visor-hojas");
+            contenedor.innerHTML = "";
+            document.querySelectorAll("#area-imprimible-factura .factura-hoja").forEach((hoja) => {
+                const marco = document.createElement("div");
+                marco.className = "visor-hoja";
+                marco.appendChild(hoja.cloneNode(true));
+                contenedor.appendChild(marco);
+            });
+
+            document.getElementById("overlay-visor-factura").classList.add("abierto");
+            // El ancho disponible solo se conoce con el visor ya abierto.
+            ajustarEscalaVisor();
+        });
+    }
+
+    function ajustarEscalaVisor() {
+        const contenedor = document.getElementById("visor-hojas");
+        const estilo = getComputedStyle(contenedor);
+        const disponible =
+            contenedor.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
+
+        contenedor.querySelectorAll(".visor-hoja").forEach((marco) => {
+            const hoja = marco.firstElementChild;
+            // Se mide sin escalar para no encadenar reducciones al redimensionar.
+            hoja.style.transform = "none";
+            const ancho = hoja.offsetWidth;
+            const alto = hoja.offsetHeight;
+            if (!ancho || !alto) return;
+            // Nunca se agranda: una hoja mas grande que su tamaño real engaña.
+            const escala = Math.min(1, disponible / ancho);
+            hoja.style.transform = `scale(${escala})`;
+            marco.style.width = `${ancho * escala}px`;
+            marco.style.height = `${alto * escala}px`;
+        });
+    }
+
+    window.addEventListener("resize", () => {
+        if (document.getElementById("overlay-visor-factura").classList.contains("abierto")) {
+            ajustarEscalaVisor();
+        }
+    });
+
+    function mostrarAvisoVisor(mensaje) {
+        const contenedor = document.getElementById("visor-hojas");
+        contenedor.innerHTML = `<div class="estado-vacio" style="padding:40px"><p>${esc(mensaje)}</p></div>`;
+        document.getElementById("visor-titulo").textContent = "No se pudo abrir";
+        document.getElementById("visor-subtitulo").textContent = "";
+        document.getElementById("overlay-visor-factura").classList.add("abierto");
+    }
+
+    function cerrarVisor() {
+        document.getElementById("overlay-visor-factura").classList.remove("abierto");
+        documentoEnVisor = null;
+    }
+
+    document.getElementById("btn-cerrar-visor").addEventListener("click", cerrarVisor);
+    document.getElementById("overlay-visor-factura").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-visor-factura") cerrarVisor();
+    });
+    document.getElementById("btn-visor-imprimir").addEventListener("click", () => {
+        if (documentoEnVisor) imprimirDocumento(documentoEnVisor);
+    });
+    document.getElementById("btn-visor-pdf").addEventListener("click", () => {
+        if (documentoEnVisor) exportarDocumentoPdf(documentoEnVisor);
+    });
+
+    // Panel que aparece al guardar algo que se entrega en papel. Lo comparten la
+    // venta y la entrega de mercancia: cambia el texto, no el camino de impresion.
+    let documentoRecienGuardado = null;
+
+    function mostrarModalDocumento({ pedir, titulo, texto, rotuloImprimir }) {
+        documentoRecienGuardado = pedir;
+        document.getElementById("factura-modal-titulo").textContent = titulo;
+        document.getElementById("factura-modal-texto").innerHTML = texto;
+        document.getElementById("btn-imprimir-factura").textContent = rotuloImprimir;
+        document.getElementById("overlay-factura").classList.add("abierto");
+    }
 
     function mostrarModalFactura(ventaId, consecutivo) {
-        facturaVentaActual = ventaId;
-        document.getElementById("factura-consecutivo").textContent =
-            String(consecutivo).padStart(4, "0");
-        document.getElementById("overlay-factura").classList.add("abierto");
+        mostrarModalDocumento({
+            pedir: porVenta(ventaId),
+            titulo: "Venta registrada",
+            texto:
+                `Se guardó como factura N.º <strong>${String(consecutivo).padStart(4, "0")}</strong>. ` +
+                "Puedes imprimirla ahora para entregársela al cliente.",
+            rotuloImprimir: "Imprimir factura",
+        });
+    }
+
+    // El numero no se anuncia aqui porque todavia no existe: se asigna al emitir
+    // el recibo, para no gastar consecutivos en entregas que nadie imprime.
+    function mostrarModalEntrega(entregaId) {
+        mostrarModalDocumento({
+            pedir: porEntregaLote(entregaId),
+            titulo: "Mercancía asignada",
+            texto:
+                "Puedes imprimir el recibo de esta entrega para que el vendedor lo firme. " +
+                "Lleva solo lo que le entregaste ahora, no lo de las entregas anteriores.",
+            rotuloImprimir: "Imprimir entrega",
+        });
+    }
+
+    // Un abono tambien se entrega en papel: es la prueba de que la plata se pago.
+    function mostrarModalAbono(pedir) {
+        mostrarModalDocumento({
+            pedir,
+            titulo: "Abono registrado",
+            texto:
+                "Puedes imprimir el recibo del abono para entregárselo a quien pagó. " +
+                "Lleva lo que debía, lo que abonó y lo que le queda.",
+            rotuloImprimir: "Imprimir recibo",
+        });
     }
 
     function cerrarModalFactura() {
         document.getElementById("overlay-factura").classList.remove("abierto");
-        facturaVentaActual = null;
+        documentoRecienGuardado = null;
     }
 
     document.getElementById("btn-cerrar-factura").addEventListener("click", cerrarModalFactura);
@@ -3439,11 +3567,11 @@
     });
 
     document.getElementById("btn-imprimir-factura").addEventListener("click", () => {
-        if (facturaVentaActual !== null) imprimirFactura(facturaVentaActual);
+        if (documentoRecienGuardado) imprimirDocumento(documentoRecienGuardado);
     });
 
     document.getElementById("btn-exportar-factura-pdf").addEventListener("click", () => {
-        if (facturaVentaActual !== null) exportarFacturaPdf(facturaVentaActual);
+        if (documentoRecienGuardado) exportarDocumentoPdf(documentoRecienGuardado);
     });
 
     // ---------- Cierre de mercancía ----------
@@ -4209,8 +4337,77 @@
             document
                 .querySelectorAll("#seccion-cartera .panel-pestana")
                 .forEach((p) => p.classList.toggle("activo", p.id === `pestana-cartera-${destino}`));
+            if (destino === "pendientes") cargarFacturasPendientes();
         });
     });
+
+    // ----- Pestaña Facturas pendientes: lo que falta por cobrar, documento a
+    // documento. Son dos deudas distintas -el vendedor responde por la mercancia
+    // que recibio; el cliente, por lo que compro fiado-, asi que van separadas.
+    function cargarFacturasPendientes() {
+        bridge.listarFacturasPendientes((json) => renderizarFacturasPendientes(JSON.parse(json)));
+    }
+
+    function renderizarFacturasPendientes(datos) {
+        document.getElementById("pendientes-total-vendedores").textContent =
+            formatoMoneda(datos.total_vendedores);
+        document.getElementById("pendientes-total-clientes").textContent =
+            formatoMoneda(datos.total_clientes);
+
+        pintarPendientes({
+            filas: datos.vendedores,
+            tbody: "tabla-pendientes-vendedores-body",
+            vacio: "vacio-pendientes-vendedores",
+            columnaExtra: (f) => esc(f.periodo || ""),
+            titulo: "Entrega a vendedor",
+        });
+        pintarPendientes({
+            filas: datos.clientes,
+            tbody: "tabla-pendientes-clientes-body",
+            vacio: "vacio-pendientes-clientes",
+            columnaExtra: (f) => esc(f.vendedor || ""),
+            titulo: "Venta",
+        });
+    }
+
+    function pintarPendientes({ filas, tbody: idTbody, vacio: idVacio, columnaExtra, titulo }) {
+        const tbody = document.getElementById(idTbody);
+        const vacio = document.getElementById(idVacio);
+        tbody.innerHTML = "";
+        vacio.style.display = filas.length === 0 ? "block" : "none";
+
+        filas.forEach((f) => {
+            // Sin numero es una factura que nadie ha impreso todavia: existe la
+            // deuda, pero aun no hay papel al que ponerle un consecutivo.
+            const numero = f.numero || "<span class=\"sin-numero\">Sin imprimir</span>";
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${numero}</td>
+                <td>${f.fecha}</td>
+                <td>${esc(f.persona)}</td>
+                <td>${columnaExtra(f)}</td>
+                <td>${formatoMoneda(f.valor)}</td>
+                <td>${formatoMoneda(f.abonado)}</td>
+                <td class="${claseSaldo(f.pendiente)}">${formatoMoneda(f.pendiente)}</td>
+                <td>
+                    <div class="acciones-fila-tabla">
+                        ${
+                            f.numero_crudo
+                                ? `<button class="btn-icono-ver btn-pendiente-ver" data-numero="${f.numero_crudo}" title="Ver la factura">${ICONO_VER}</button>`
+                                : ""
+                        }
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll(".btn-pendiente-ver").forEach((btn) => {
+            btn.addEventListener("click", () =>
+                abrirVisorDocumento(porRecibo(parseInt(btn.dataset.numero, 10)), titulo)
+            );
+        });
+    }
 
     function claseSaldo(saldo) {
         return saldo > 0.5 ? "saldo-pendiente" : "saldo-cero";
@@ -4511,8 +4708,7 @@
                     abrirModalAbono(
                         datos.vendedor,
                         parseInt(btn.dataset.ciclo, 10),
-                        btn.dataset.periodo,
-                        parseFloat(btn.dataset.saldo)
+                        btn.dataset.periodo
                     )
                 );
             });
@@ -4578,16 +4774,56 @@
 
     // ----- Abonos -----
 
-    function abrirModalAbono(vendedor, asignacionId, periodo, saldo) {
-        abonoContexto = { empleadoId: vendedor.id, asignacionId, saldo };
+    // El vendedor abona contra la factura que firmo el dia de la entrega, asi que
+    // primero hay que saber cuales tiene abiertas y cuanto le queda de cada una.
+    function abrirModalAbono(vendedor, asignacionId, periodo) {
+        abonoContexto = { empleadoId: vendedor.id, facturas: [] };
         document.getElementById("abono-vendedor").textContent = vendedor.nombre;
         document.getElementById("abono-ciclo").textContent = periodo;
-        document.getElementById("abono-saldo").textContent = formatoMoneda(saldo);
         document.getElementById("abono-monto").value = "";
         document.getElementById("abono-observaciones").value = "";
         document.getElementById("error-abono").style.display = "none";
+
+        const select = document.getElementById("abono-factura");
+        select.innerHTML = `<option value="">Cargando...</option>`;
         document.getElementById("overlay-abono").classList.add("abierto");
+
+        bridge.listarFacturasParaAbono(vendedor.id, (json) => {
+            const todas = JSON.parse(json);
+            // Solo las del ciclo desde el que se abrio, y solo las que deben algo.
+            const facturas = todas.filter(
+                (f) => f.asignacion_id === asignacionId && f.pendiente > 0
+            );
+            abonoContexto.facturas = facturas;
+
+            if (!facturas.length) {
+                select.innerHTML = `<option value="">No hay facturas pendientes</option>`;
+                document.getElementById("abono-saldo").textContent = formatoMoneda(0);
+                return;
+            }
+
+            select.innerHTML = facturas
+                .map((f) => {
+                    const rotulo = f.numero ? `N.º ${f.numero}` : `Entrega del ${f.fecha}`;
+                    return `<option value="${f.entrega_id}">${rotulo} · ${f.fecha} · pendiente ${formatoMoneda(f.pendiente)}</option>`;
+                })
+                .join("");
+            mostrarPendienteFactura();
+        });
     }
+
+    function facturaAbonoElegida() {
+        const id = parseInt(document.getElementById("abono-factura").value, 10);
+        if (!abonoContexto || !id) return null;
+        return abonoContexto.facturas.find((f) => f.entrega_id === id) || null;
+    }
+
+    function mostrarPendienteFactura() {
+        const f = facturaAbonoElegida();
+        document.getElementById("abono-saldo").textContent = formatoMoneda(f ? f.pendiente : 0);
+    }
+
+    document.getElementById("abono-factura").addEventListener("change", mostrarPendienteFactura);
 
     function cerrarModalAbono() {
         document.getElementById("overlay-abono").classList.remove("abierto");
@@ -4610,9 +4846,16 @@
             return;
         }
 
+        const factura = facturaAbonoElegida();
+        if (!factura) {
+            error.textContent = "Elige la factura a la que se abona.";
+            error.style.display = "block";
+            return;
+        }
+
         bridge.registrarAbonoCartera(
             abonoContexto.empleadoId,
-            abonoContexto.asignacionId,
+            factura.entrega_id,
             monto,
             document.getElementById("abono-observaciones").value,
             (json) => {
@@ -4626,6 +4869,7 @@
                 cerrarModalAbono();
                 cargarCarteraVendedores();
                 abrirEstadoCuenta(empleadoId);
+                if (res.abono_id) mostrarModalAbono(porAbonoVendedor(res.abono_id));
             }
         );
     });
@@ -4694,6 +4938,7 @@
                 <td>${formatoMoneda(r.total)}</td>
                 <td>
                     <div class="acciones-fila-tabla">
+                        <button class="btn-icono-ver btn-registro-ver" data-numero="${r.numero_crudo}" title="Ver el documento">${ICONO_VER}</button>
                         <button class="btn-icono-editar btn-registro-imprimir" data-numero="${r.numero_crudo}" title="Imprimir recibo">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                         </button>
@@ -4706,6 +4951,13 @@
             tbody.appendChild(tr);
         });
 
+        tbody.querySelectorAll(".btn-registro-ver").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const numero = parseInt(btn.dataset.numero, 10);
+                const fila = registroVentas.find((r) => r.numero_crudo === numero);
+                abrirVisorDocumento(porRecibo(numero), fila ? fila.tipo_etiqueta : "Documento");
+            });
+        });
         tbody.querySelectorAll(".btn-registro-imprimir").forEach((btn) => {
             btn.addEventListener("click", () => imprimirDocumento(porRecibo(parseInt(btn.dataset.numero, 10))));
         });
@@ -5119,6 +5371,9 @@
     function abrirModalAbonoCliente(grupo) {
         abonoClienteContexto = { clienteId: panelDeudaActual.id, grupoId: grupo.id };
         document.getElementById("abono-cliente-nombre").textContent = panelDeudaActual.nombre;
+        // Sin numero es una deuda que no nacio de una venta facturada.
+        document.getElementById("abono-cliente-factura").textContent =
+            grupo.numero ? `factura N.º ${grupo.numero}` : "deuda";
         document.getElementById("abono-cliente-fecha").textContent = grupo.fecha;
         document.getElementById("abono-cliente-saldo").textContent = formatoMoneda(grupo.monto);
         document.getElementById("abono-cliente-monto").value = "";
@@ -5173,6 +5428,7 @@
                     } else {
                         abrirPanelDeuda({ ...deudor, monto: total });
                     }
+                    if (res.abono_id) mostrarModalAbono(porAbonoCliente(res.abono_id));
                 });
             }
         );

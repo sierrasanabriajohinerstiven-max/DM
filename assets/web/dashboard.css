@@ -1957,6 +1957,104 @@ table.tabla-inventario tr:last-child td {
     max-height: min(30vh, 280px);
 }
 
+.subtitulo-pendientes {
+    margin: 22px 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
+
+.subtitulo-pendientes:first-of-type { margin-top: 8px; }
+
+/* ----- Visor de la factura -----
+   Muestra en pantalla la misma hoja que se manda a la impresora. La hoja mide
+   21.59cm de ancho y no se puede tocar sin cambiar lo que sale en papel, asi que
+   se reduce con transform: scale, que no altera la maquetacion, solo la dibuja
+   mas pequeña. El envoltorio le reserva el alto ya escalado, porque scale no
+   encoge el espacio que el elemento ocupa. */
+.overlay-visor { align-items: flex-start; }
+
+.visor-factura {
+    display: flex;
+    flex-direction: column;
+    width: min(96vw, 1000px);
+    max-height: 92vh;
+    margin: 3vh auto;
+    background: var(--bg-card);
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(10, 24, 90, 0.28);
+    overflow: hidden;
+}
+
+.visor-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    border-bottom: 1.5px solid var(--borde);
+    background: var(--bg-card);
+}
+
+.visor-titulos h3 { margin: 0; font-size: 17px; }
+
+.visor-titulos p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--texto-secundario);
+}
+
+.visor-acciones { display: flex; gap: 8px; flex-shrink: 0; }
+
+.visor-hojas {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+    background: #eef1f9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+}
+
+/* Envoltorio de cada hoja: le da el tamaño ya reducido y centra la hoja dentro. */
+.visor-hoja {
+    position: relative;
+    flex-shrink: 0;
+    box-shadow: 0 6px 20px rgba(10, 24, 90, 0.18);
+    background: white;
+}
+
+.visor-hoja > .factura-hoja {
+    transform-origin: top left;
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+/* Rol en la lista unificada: es lo unico que distingue de un vistazo a un
+   cliente de un vendedor, asi que va con color propio y no como texto suelto. */
+.badge-rol {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1.2px solid transparent;
+}
+
+.badge-rol.cliente {
+    background: #eaf0ff;
+    color: #1226a8;
+    border-color: #b9c8f5;
+}
+
+.badge-rol.vendedor {
+    background: #e8f7ee;
+    color: #12683a;
+    border-color: #b3e0c6;
+}
+
 .subtitulo-modal {
     font-size: 13px;
     font-weight: 600;
@@ -3702,6 +3800,29 @@ table.factura-productos td.valor-total .simbolo {
 
 .factura-letras .primera .factura-campo { flex: 1; }
 .factura-letras .segunda { border-bottom: 1px solid #1226a8; height: 1px; }
+
+/* Cuentas del recibo de abono: lo que se debia, lo que se pago y lo que queda.
+   Solo aparece en los abonos; una factura de venta no lleva este bloque. */
+/* Va apretado a proposito: con cuatro renglones el recibo llega justo al borde
+   de la hoja carta, y una impresora de tinta no imprime hasta el filo. */
+.factura-resumen {
+    margin-top: 0.2cm;
+    border: 1.4px solid #1226a8;
+    border-radius: 2px;
+    padding: 0.1cm 0.28cm;
+    font-size: 8pt;
+}
+
+.factura-resumen > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0.03cm 0;
+}
+
+.factura-resumen > div + div { border-top: 1px dotted #9aa8e0; }
+.factura-resumen .etiqueta { font-weight: 700; letter-spacing: 0.02em; }
+.factura-resumen .valor { font-weight: 800; }
 
 /* ----- Firma ----- */
 
