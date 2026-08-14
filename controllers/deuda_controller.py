@@ -74,7 +74,11 @@ class DeudaController:
         with SessionLocal() as session:
             deudas = (
                 session.query(Deuda)
-                .options(joinedload(Deuda.empleado), joinedload(Deuda.producto))
+                .options(
+                    joinedload(Deuda.empleado),
+                    joinedload(Deuda.producto),
+                    joinedload(Deuda.venta),
+                )
                 .filter(Deuda.cliente_id == cliente_id, Deuda.estado == EstadoDeuda.PENDIENTE)
                 .order_by(Deuda.fecha)
                 .all()
@@ -87,6 +91,10 @@ class DeudaController:
                     clave,
                     {
                         "id": clave,
+                        # Numero de la factura que se esta pagando. Sin el, al
+                        # abonar no se sabe a cual de varias compras va la plata.
+                        "numero": f"{d.venta.consecutivo:04d}" if d.venta and d.venta.consecutivo else "",
+                        "numero_crudo": d.venta.consecutivo if d.venta else None,
                         "fecha": d.fecha.strftime("%d/%m/%Y"),
                         "vendedor": d.empleado.nombre if d.empleado else EMPRESA["nombre"],
                         "monto": 0.0,
@@ -264,20 +272,20 @@ class DeudaController:
             # Cobra quien hizo la venta; si no hubo vendedor, la venta fue directa
             # de la empresa y la plata entro a caja sin pasar por nadie.
             empleado_id = lineas[0].empleado_id
-            session.add(
-                AbonoCliente(
-                    cliente_id=cliente_id,
-                    empleado_id=empleado_id,
-                    venta_id=lineas[0].venta_id,
-                    fecha=datetime.now(),
-                    monto=monto,
-                    observaciones=(observaciones or "").strip() or None,
-                )
+            abono = AbonoCliente(
+                cliente_id=cliente_id,
+                empleado_id=empleado_id,
+                venta_id=lineas[0].venta_id,
+                fecha=datetime.now(),
+                monto=monto,
+                observaciones=(observaciones or "").strip() or None,
             )
+            session.add(abono)
 
             nombre_cliente = session.get(Cliente, cliente_id).nombre
             cobrador = lineas[0].empleado.nombre if lineas[0].empleado else EMPRESA["nombre"]
             session.commit()
+            abono_id = abono.id
 
         self.historial.registrar(
             TipoAccionHistorial.ABONO_CLIENTE,
@@ -285,4 +293,5 @@ class DeudaController:
             f"— recibió {cobrador}",
             f"{nombre_cliente}, {cobrador}",
         )
-        return {"ok": True}
+        # El id vuelve para poder ofrecer el recibo apenas se registra.
+        return {"ok": True, "abono_id": abono_id}

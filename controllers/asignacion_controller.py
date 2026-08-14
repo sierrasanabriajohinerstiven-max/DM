@@ -9,6 +9,7 @@ from models.asignacion_detalle import AsignacionDetalle
 from models.asignacion_movimiento import AsignacionMovimiento
 from models.empleado import Empleado
 from models.entrega_dinero import EntregaDinero
+from models.entrega_mercancia import EntregaMercancia
 from models.producto import Producto
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
@@ -329,6 +330,13 @@ class AsignacionController:
                 return {"ok": False, "error": "El mes de este vendedor ya fue cerrado."}
 
             ahora = datetime.now()
+            # Todo lo que sale en esta llamada es una entrega, y una entrega es un
+            # recibo. El numero no se pide aqui: se asigna al emitirlo, para no
+            # gastar consecutivos en entregas que nadie llego a imprimir.
+            entrega = EntregaMercancia(asignacion_id=asignacion.id, fecha=ahora)
+            session.add(entrega)
+            session.flush()
+
             for producto_id, cantidad in cantidades_por_producto.items():
                 producto = productos[producto_id]
                 detalle = (
@@ -363,6 +371,7 @@ class AsignacionController:
                     AsignacionMovimiento(
                         asignacion_id=asignacion.id,
                         producto_id=producto_id,
+                        entrega_id=entrega.id,
                         fecha=ahora,
                         cantidad=cantidad,
                         precio_unitario=precio,
@@ -377,6 +386,7 @@ class AsignacionController:
             )
 
             session.commit()
+            entrega_id = entrega.id
 
         self.historial.registrar(
             TipoAccionHistorial.ASIGNACION,
@@ -384,7 +394,8 @@ class AsignacionController:
             f"({len(cantidades_por_producto)} producto(s), {total_unidades} unidades, {_formato_moneda(total_valor)})",
             nombre_empleado,
         )
-        return {"ok": True}
+        # La entrega vuelve para poder imprimir su recibo apenas se guarda.
+        return {"ok": True, "entrega_id": entrega_id}
 
     def registrar_devolucion(self, detalle_id: int, cantidad: int, motivo: str | None = None) -> dict:
         """El vendedor trae mercancia de vuelta sin esperar al cierre del mes.

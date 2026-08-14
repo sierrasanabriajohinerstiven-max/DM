@@ -24,6 +24,9 @@ class AbonoCliente(Base):
     empleado_id: Mapped[int | None] = mapped_column(ForeignKey("empleados.id"), nullable=True)
     venta_id: Mapped[int | None] = mapped_column(ForeignKey("ventas.id"), nullable=True)
 
+    # Numero del recibo de abono. Se asigna al emitirlo y queda fijo.
+    consecutivo: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True)
+
     fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     monto: Mapped[float] = mapped_column(Float, nullable=False)
     observaciones: Mapped[str | None] = mapped_column(String(300), nullable=True)
