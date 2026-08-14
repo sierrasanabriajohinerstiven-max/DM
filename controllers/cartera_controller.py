@@ -469,6 +469,7 @@ class CarteraController:
                         "asignacion_id": e.asignacion_id,
                         # Vacio significa que nadie la ha impreso todavia.
                         "numero": f"{e.consecutivo:04d}" if e.consecutivo else "",
+                        "numero_crudo": e.consecutivo,
                         "fecha": e.fecha.strftime("%d/%m/%Y"),
                         "periodo": _nombre_periodo(e.asignacion.periodo),
                         "valor": valor,

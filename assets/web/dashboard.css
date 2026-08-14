@@ -1966,30 +1966,87 @@ table.tabla-inventario tr:last-child td {
 
 .subtitulo-pendientes:first-of-type { margin-top: 8px; }
 
+/* Lista de facturas pendientes dentro del modal de abono. Se elige una, no se
+   escribe un monto a ciegas: cada linea dice su numero, su fecha y lo que debe,
+   y trae el ojo para mirar el papel antes de aplicar la plata. */
+.lista-facturas {
+    max-height: 190px;
+    overflow-y: auto;
+    border: 1.5px solid var(--borde);
+    border-radius: 9px;
+    background: white;
+}
+
+.factura-opcion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--borde);
+}
+
+.factura-opcion:last-child { border-bottom: none; }
+.factura-opcion:hover { background: #f4f7ff; }
+
+.factura-opcion.elegida {
+    background: #eaf0ff;
+    box-shadow: inset 3px 0 0 var(--azul-medio);
+}
+
+.factura-opcion-datos { flex: 1; min-width: 0; }
+
+.factura-opcion-numero {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
+
+.factura-opcion-fecha {
+    font-size: 11px;
+    color: var(--texto-secundario);
+}
+
+.factura-opcion-monto {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--azul-oscuro, #1226a8);
+    white-space: nowrap;
+}
+
+.lista-facturas .estado-vacio { padding: 18px; font-size: 12.5px; }
+
 /* ----- Visor de la factura -----
    Muestra en pantalla la misma hoja que se manda a la impresora. La hoja mide
    21.59cm de ancho y no se puede tocar sin cambiar lo que sale en papel, asi que
    se reduce con transform: scale, que no altera la maquetacion, solo la dibuja
    mas pequeña. El envoltorio le reserva el alto ya escalado, porque scale no
    encoge el espacio que el elemento ocupa. */
-.overlay-visor { align-items: flex-start; }
+/* Ocupa la pantalla entera y es opaco: mirar una factura es ir a verla, no
+   asomarse por encima de lo que habia. Detras no queda nada difuminado. */
+.visor-pantalla {
+    position: fixed;
+    inset: 0;
+    display: none;
+    background: var(--bg-app, #eef1f9);
+    z-index: 200;
+}
+
+.visor-pantalla.abierto { display: block; }
 
 .visor-factura {
     display: flex;
     flex-direction: column;
-    width: min(96vw, 1000px);
-    max-height: 92vh;
-    margin: 3vh auto;
+    width: 100%;
+    height: 100%;
     background: var(--bg-card);
-    border-radius: 14px;
-    box-shadow: 0 24px 60px rgba(10, 24, 90, 0.28);
-    overflow: hidden;
 }
+
+.btn-volver-visor { flex-shrink: 0; }
 
 .visor-barra {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 16px;
     padding: 16px 20px;
     border-bottom: 1.5px solid var(--borde);
@@ -2003,6 +2060,8 @@ table.tabla-inventario tr:last-child td {
     font-size: 12.5px;
     color: var(--texto-secundario);
 }
+
+.visor-titulos { flex: 1; min-width: 0; }
 
 .visor-acciones { display: flex; gap: 8px; flex-shrink: 0; }
 
