@@ -4540,8 +4540,7 @@
                     abrirModalAbono(
                         datos.vendedor,
                         parseInt(btn.dataset.ciclo, 10),
-                        btn.dataset.periodo,
-                        parseFloat(btn.dataset.saldo)
+                        btn.dataset.periodo
                     )
                 );
             });
@@ -4607,16 +4606,56 @@
 
     // ----- Abonos -----
 
-    function abrirModalAbono(vendedor, asignacionId, periodo, saldo) {
-        abonoContexto = { empleadoId: vendedor.id, asignacionId, saldo };
+    // El vendedor abona contra la factura que firmo el dia de la entrega, asi que
+    // primero hay que saber cuales tiene abiertas y cuanto le queda de cada una.
+    function abrirModalAbono(vendedor, asignacionId, periodo) {
+        abonoContexto = { empleadoId: vendedor.id, facturas: [] };
         document.getElementById("abono-vendedor").textContent = vendedor.nombre;
         document.getElementById("abono-ciclo").textContent = periodo;
-        document.getElementById("abono-saldo").textContent = formatoMoneda(saldo);
         document.getElementById("abono-monto").value = "";
         document.getElementById("abono-observaciones").value = "";
         document.getElementById("error-abono").style.display = "none";
+
+        const select = document.getElementById("abono-factura");
+        select.innerHTML = `<option value="">Cargando...</option>`;
         document.getElementById("overlay-abono").classList.add("abierto");
+
+        bridge.listarFacturasParaAbono(vendedor.id, (json) => {
+            const todas = JSON.parse(json);
+            // Solo las del ciclo desde el que se abrio, y solo las que deben algo.
+            const facturas = todas.filter(
+                (f) => f.asignacion_id === asignacionId && f.pendiente > 0
+            );
+            abonoContexto.facturas = facturas;
+
+            if (!facturas.length) {
+                select.innerHTML = `<option value="">No hay facturas pendientes</option>`;
+                document.getElementById("abono-saldo").textContent = formatoMoneda(0);
+                return;
+            }
+
+            select.innerHTML = facturas
+                .map((f) => {
+                    const rotulo = f.numero ? `N.º ${f.numero}` : `Entrega del ${f.fecha}`;
+                    return `<option value="${f.entrega_id}">${rotulo} · ${f.fecha} · pendiente ${formatoMoneda(f.pendiente)}</option>`;
+                })
+                .join("");
+            mostrarPendienteFactura();
+        });
     }
+
+    function facturaAbonoElegida() {
+        const id = parseInt(document.getElementById("abono-factura").value, 10);
+        if (!abonoContexto || !id) return null;
+        return abonoContexto.facturas.find((f) => f.entrega_id === id) || null;
+    }
+
+    function mostrarPendienteFactura() {
+        const f = facturaAbonoElegida();
+        document.getElementById("abono-saldo").textContent = formatoMoneda(f ? f.pendiente : 0);
+    }
+
+    document.getElementById("abono-factura").addEventListener("change", mostrarPendienteFactura);
 
     function cerrarModalAbono() {
         document.getElementById("overlay-abono").classList.remove("abierto");
@@ -4639,9 +4678,16 @@
             return;
         }
 
+        const factura = facturaAbonoElegida();
+        if (!factura) {
+            error.textContent = "Elige la factura a la que se abona.";
+            error.style.display = "block";
+            return;
+        }
+
         bridge.registrarAbonoCartera(
             abonoContexto.empleadoId,
-            abonoContexto.asignacionId,
+            factura.entrega_id,
             monto,
             document.getElementById("abono-observaciones").value,
             (json) => {

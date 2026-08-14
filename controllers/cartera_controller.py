@@ -21,6 +21,7 @@ from models.asignacion_detalle import AsignacionDetalle
 from models.deuda import Deuda, EstadoDeuda
 from models.empleado import Empleado
 from models.entrega_dinero import EntregaDinero
+from models.entrega_mercancia import EntregaMercancia
 from models.venta import Venta
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
@@ -306,6 +307,9 @@ class CarteraController:
                                 "fecha": e.fecha.strftime("%d/%m/%Y %H:%M"),
                                 "monto": e.monto,
                                 "observaciones": e.observaciones or "",
+                                # A que factura fue. Los abonos viejos no apuntan a
+                                # ninguna: se hicieron contra el ciclo completo.
+                                "factura": self._rotulo_factura(e),
                             }
                             for e in sorted(a.entregas, key=lambda e: e.fecha, reverse=True)
                         ],
@@ -326,49 +330,146 @@ class CarteraController:
                 },
             }
 
+    @staticmethod
+    def _rotulo_factura(entrega_dinero: EntregaDinero) -> str:
+        entrega = entrega_dinero.entrega
+        if entrega is None:
+            return "Al mes completo"
+        if entrega.consecutivo:
+            return f"Factura N.º {entrega.consecutivo:04d}"
+        return f"Entrega del {entrega.fecha.strftime('%d/%m/%Y')}"
+
+    def facturas_para_abono(self, empleado_id: int) -> list[dict]:
+        """Facturas de entrega del vendedor con lo que queda por pagar de cada una.
+
+        Es lo que se le ofrece al elegir a que abonar: el vendedor paga contra el
+        papel que firmo, no contra el saldo del mes.
+        """
+        with SessionLocal() as session:
+            entregas = (
+                session.query(EntregaMercancia)
+                .options(
+                    joinedload(EntregaMercancia.movimientos),
+                    joinedload(EntregaMercancia.asignacion),
+                )
+                .join(Asignacion, EntregaMercancia.asignacion_id == Asignacion.id)
+                .filter(Asignacion.empleado_id == empleado_id)
+                .order_by(EntregaMercancia.fecha.desc(), EntregaMercancia.id.desc())
+                .all()
+            )
+            if not entregas:
+                return []
+
+            abonado = self._abonado_por_entrega(session, [e.id for e in entregas])
+
+            facturas = []
+            for e in entregas:
+                valor = round(sum(m.cantidad * m.precio_unitario for m in e.movimientos), 2)
+                if valor <= 0:
+                    continue
+                pagado = abonado.get(e.id, 0.0)
+                facturas.append(
+                    {
+                        "entrega_id": e.id,
+                        "asignacion_id": e.asignacion_id,
+                        # Vacio significa que nadie la ha impreso todavia.
+                        "numero": f"{e.consecutivo:04d}" if e.consecutivo else "",
+                        "fecha": e.fecha.strftime("%d/%m/%Y"),
+                        "periodo": _nombre_periodo(e.asignacion.periodo),
+                        "valor": valor,
+                        "abonado": round(pagado, 2),
+                        "pendiente": round(valor - pagado, 2),
+                    }
+                )
+            return facturas
+
+    @staticmethod
+    def _abonado_por_entrega(session, entrega_ids: list[int]) -> dict[int, float]:
+        if not entrega_ids:
+            return {}
+        filas = (
+            session.query(EntregaDinero.entrega_id, func.sum(EntregaDinero.monto))
+            .filter(EntregaDinero.entrega_id.in_(entrega_ids))
+            .group_by(EntregaDinero.entrega_id)
+            .all()
+        )
+        return {entrega_id: float(total or 0) for entrega_id, total in filas}
+
     def registrar_abono(
-        self, empleado_id: int, asignacion_id: int, monto: float, observaciones: str | None
+        self, empleado_id: int, entrega_id: int, monto: float, observaciones: str | None
     ) -> dict:
-        """Abono del vendedor contra un ciclo de mercancia concreto."""
+        """Abono del vendedor contra una factura de entrega concreta."""
         monto = float(monto)
         if monto <= 0:
             return {"ok": False, "error": "El monto debe ser mayor a cero."}
 
         with SessionLocal() as session:
+            entrega = (
+                session.query(EntregaMercancia)
+                .options(joinedload(EntregaMercancia.movimientos))
+                .filter(EntregaMercancia.id == entrega_id)
+                .first()
+            )
+            if entrega is None:
+                return {"ok": False, "error": "No se encontró esa factura."}
+
             asignacion = (
                 session.query(Asignacion)
                 .options(joinedload(Asignacion.detalles), joinedload(Asignacion.entregas))
-                .filter(Asignacion.id == asignacion_id, Asignacion.empleado_id == empleado_id)
+                .filter(
+                    Asignacion.id == entrega.asignacion_id,
+                    Asignacion.empleado_id == empleado_id,
+                )
                 .first()
             )
             if asignacion is None:
-                return {"ok": False, "error": "Ese ciclo de mercancía no es de este vendedor."}
+                return {"ok": False, "error": "Esa factura no es de este vendedor."}
 
-            cuentas = cuentas_asignacion(asignacion)
-            if monto > cuentas["saldo"] + 0.01:
+            valor = round(sum(m.cantidad * m.precio_unitario for m in entrega.movimientos), 2)
+            pagado = self._abonado_por_entrega(session, [entrega.id]).get(entrega.id, 0.0)
+            pendiente = round(valor - pagado, 2)
+            rotulo = (
+                f"N.º {entrega.consecutivo:04d}" if entrega.consecutivo
+                else f"del {entrega.fecha.strftime('%d/%m/%Y')}"
+            )
+            if monto > pendiente + 0.01:
                 return {
                     "ok": False,
                     "error": (
-                        f"El abono supera el saldo de ese ciclo "
-                        f"({_formato_moneda(cuentas['saldo'])}). Aplícalo a otro mes o corrige el monto."
+                        f"El abono supera lo pendiente de la factura {rotulo} "
+                        f"({_formato_moneda(pendiente)})."
+                    ),
+                }
+
+            # La mercancia devuelta descuenta del ciclo, no de una factura: cuando
+            # un producto vuelve no dice de que entrega salio. Sin este segundo
+            # tope, pagar cada factura entera despues de devolver dejaria al
+            # vendedor pagando mas de lo que en realidad debe.
+            saldo_ciclo = cuentas_asignacion(asignacion)["saldo"]
+            if monto > saldo_ciclo + 0.01:
+                return {
+                    "ok": False,
+                    "error": (
+                        f"El abono supera el saldo del vendedor en ese mes "
+                        f"({_formato_moneda(saldo_ciclo)}), que ya bajó por mercancía devuelta."
                     ),
                 }
 
             session.add(
                 EntregaDinero(
                     asignacion_id=asignacion.id,
+                    entrega_id=entrega.id,
                     fecha=datetime.now(),
                     monto=monto,
                     observaciones=(observaciones or "").strip() or None,
                 )
             )
             nombre_empleado = session.get(Empleado, empleado_id).nombre
-            periodo = _nombre_periodo(asignacion.periodo)
             session.commit()
 
         self.historial.registrar(
             TipoAccionHistorial.ENTREGA_DINERO,
-            f"{nombre_empleado} abonó {_formato_moneda(monto)} a la mercancía de {periodo}",
+            f"{nombre_empleado} abonó {_formato_moneda(monto)} a la factura {rotulo}",
             nombre_empleado,
         )
         return {"ok": True}
