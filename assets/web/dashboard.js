@@ -103,7 +103,7 @@
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
         personas: { titulo: "Clientes y vendedores", subtitulo: "Todas las personas con las que trabajas, en una sola lista" },
-        ubicaciones: { titulo: "Ubicaciones", subtitulo: "Catálogo de ubicaciones para tus clientes" },
+        ubicaciones: { titulo: "Zonas", subtitulo: "El territorio repartido en zonas, con los lugares que cubre cada una" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "Entrega productos del inventario a tus vendedores" },
         ventas: { titulo: "Ventas", subtitulo: "Registra las ventas de tus vendedores y las de la empresa" },
         facturas: { titulo: "Facturas", subtitulo: "Consulta e imprime los recibos emitidos" },
@@ -840,64 +840,211 @@
         });
     });
 
-    function renderizarUbicaciones() {
+    // El catalogo se lee por zona y no como una lista plana de barrios: asi
+    // reparte la empresa el territorio, y es por zona que se le asigna a un
+    // vendedor. Lo que no se ha repartido se muestra aparte, no escondido.
+    let zonasData = { zonas: [], sin_zona: [] };
+    let zonaAbierta = null;
+
+    function coincideBusquedaUbicacion(u, filtro) {
+        return [u.departamento, u.municipio, u.centro_poblado, u.corregimiento, u.barrio]
+            .filter(Boolean)
+            .some((v) => v.toLowerCase().includes(filtro));
+    }
+
+    function renderizarZonas() {
         const filtro = document.getElementById("input-buscar-ubicacion").value.trim().toLowerCase();
-        const ubicaciones = filtro
-            ? ubicacionesData.filter((u) =>
-                  [u.departamento, u.municipio, u.centro_poblado, u.corregimiento, u.barrio]
-                      .filter(Boolean)
-                      .some((v) => v.toLowerCase().includes(filtro))
-              )
-            : ubicacionesData;
 
-        const tbody = document.getElementById("tabla-ubicaciones-body");
-        const vacio = document.getElementById("vacio-ubicaciones");
-        const vacioBusqueda = document.getElementById("vacio-busqueda-ubicaciones");
-        tbody.innerHTML = "";
+        // Buscar dentro de una zona no la esconde: si el nombre de la zona
+        // coincide se muestra completa, y si coincide un barrio se muestra la
+        // zona con ese barrio, para no perder de vista a que zona pertenece.
+        const zonas = zonasData.zonas
+            .map((z) => {
+                if (!filtro) return z;
+                if (z.nombre.toLowerCase().includes(filtro)) return z;
+                const ubicaciones = z.ubicaciones.filter((u) => coincideBusquedaUbicacion(u, filtro));
+                return ubicaciones.length ? { ...z, ubicaciones } : null;
+            })
+            .filter(Boolean);
 
-        if (ubicacionesData.length === 0) {
-            vacio.style.display = "block";
-            vacioBusqueda.style.display = "none";
-            return;
+        const sinZona = filtro
+            ? zonasData.sin_zona.filter((u) => coincideBusquedaUbicacion(u, filtro))
+            : zonasData.sin_zona;
+
+        const contenedor = document.getElementById("lista-zonas");
+        const vacio = document.getElementById("vacio-zonas");
+        const vacioBusqueda = document.getElementById("vacio-busqueda-zonas");
+
+        const nadaEnAbsoluto = zonasData.zonas.length === 0 && zonasData.sin_zona.length === 0;
+        vacio.style.display = nadaEnAbsoluto ? "block" : "none";
+        vacioBusqueda.style.display = !nadaEnAbsoluto && !zonas.length && !sinZona.length ? "block" : "none";
+        contenedor.innerHTML = "";
+        if (nadaEnAbsoluto) return;
+
+        contenedor.innerHTML =
+            zonas.map(bloqueZona).join("") +
+            (sinZona.length ? bloqueSinZona(sinZona) : "");
+
+        activarAccionesZonas();
+    }
+
+    function bloqueZona(z) {
+        const abierta = zonaAbierta === z.id || !!document.getElementById("input-buscar-ubicacion").value.trim();
+        const gente = [];
+        if (z.clientes) gente.push(`${z.clientes} cliente${z.clientes === 1 ? "" : "s"}`);
+        if (z.vendedores) gente.push(`${z.vendedores} vendedor${z.vendedores === 1 ? "" : "es"}`);
+
+        return `
+        <div class="tarjeta zona-tarjeta${z.sin_nombre ? " zona-sin-nombre" : ""}">
+            <div class="zona-encabezado" data-zona="${z.id}">
+                <svg class="zona-chevron${abierta ? " abierto" : ""}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <div class="zona-titulos">
+                    <div class="zona-nombre">${esc(z.nombre)}</div>
+                    <div class="zona-resumen">
+                        ${z.ubicaciones.length} ubicaci${z.ubicaciones.length === 1 ? "ón" : "ones"}${
+            gente.length ? " · " + gente.join(" · ") : ""
         }
-        vacio.style.display = "none";
-
-        if (ubicaciones.length === 0) {
-            vacioBusqueda.style.display = "block";
-            return;
-        }
-        vacioBusqueda.style.display = "none";
-
-        ubicaciones.forEach((u) => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${u.departamento}</td>
-                <td>${u.municipio}</td>
-                <td>${u.centro_poblado || "-"}</td>
-                <td>${u.corregimiento || "-"}</td>
-                <td>${u.barrio || "-"}</td>
-                <td>
-                    <div class="acciones-fila-tabla">
-                        <button class="btn-icono-editar" data-id="${u.id}" title="Editar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
-                        </button>
-                        <button class="btn-icono-eliminar" data-id="${u.id}" title="Eliminar">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
                     </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
+                </div>
+                <div class="zona-acciones">
+                    <button class="boton-secundario btn-agregar-ubicacion-zona" data-zona="${z.id}">Añadir ubicación</button>
+                    <button class="btn-icono-editar btn-renombrar-zona" data-zona="${z.id}" title="Renombrar zona">${ICONO_EDITAR}</button>
+                    <button class="btn-icono-eliminar btn-eliminar-zona" data-zona="${z.id}" title="Eliminar zona">${ICONO_ELIMINAR}</button>
+                </div>
+            </div>
+            <div class="zona-cuerpo" ${abierta ? "" : 'style="display:none"'}>
+                ${
+                    z.ubicaciones.length
+                        ? tablaUbicaciones(z.ubicaciones)
+                        : `<p class="zona-vacia">Esta zona todavía no cubre ninguna ubicación.</p>`
+                }
+            </div>
+        </div>`;
+    }
 
-        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const ubicacion = ubicacionesData.find((u) => u.id === parseInt(btn.dataset.id, 10));
-                if (ubicacion) abrirModalUbicacion(ubicacion);
+    // Lo que quedo sin repartir. Va al final y con otro tono: no es una zona, es
+    // trabajo pendiente.
+    function bloqueSinZona(ubicaciones) {
+        return `
+        <div class="tarjeta zona-tarjeta zona-huerfanas">
+            <div class="zona-encabezado" data-zona="sin">
+                <svg class="zona-chevron abierto" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <div class="zona-titulos">
+                    <div class="zona-nombre">Sin zona asignada</div>
+                    <div class="zona-resumen">${ubicaciones.length} ubicaci${
+            ubicaciones.length === 1 ? "ón" : "ones"
+        } que todavía no pertenecen a ninguna zona</div>
+                </div>
+            </div>
+            <div class="zona-cuerpo">${tablaUbicaciones(ubicaciones)}</div>
+        </div>`;
+    }
+
+    function tablaUbicaciones(ubicaciones) {
+        const opciones = zonasData.zonas
+            .map((z) => `<option value="${z.id}">${esc(z.nombre)}</option>`)
+            .join("");
+        return `
+        <div class="tabla-inventario-contenedor">
+            <table class="tabla-inventario">
+                <thead><tr>
+                    <th>Departamento</th><th>Municipio</th><th>Centro poblado</th>
+                    <th>Corregimiento</th><th>Barrio</th><th>Zona</th><th></th>
+                </tr></thead>
+                <tbody>
+                    ${ubicaciones
+                        .map(
+                            (u) => `
+                    <tr>
+                        <td>${esc(u.departamento)}</td>
+                        <td>${esc(u.municipio)}</td>
+                        <td>${esc(u.centro_poblado) || "-"}</td>
+                        <td>${esc(u.corregimiento) || "-"}</td>
+                        <td>${esc(u.barrio) || "-"}</td>
+                        <td>
+                            <select class="select-zona-ubicacion" data-id="${u.id}">
+                                <option value="">Sin zona</option>
+                                ${opciones}
+                            </select>
+                        </td>
+                        <td>
+                            <div class="acciones-fila-tabla">
+                                <button class="btn-icono-editar btn-editar-ubicacion" data-id="${u.id}" title="Editar">${ICONO_EDITAR}</button>
+                                <button class="btn-icono-eliminar btn-borrar-ubicacion" data-id="${u.id}" title="Eliminar">${ICONO_ELIMINAR}</button>
+                            </div>
+                        </td>
+                    </tr>`
+                        )
+                        .join("")}
+                </tbody>
+            </table>
+        </div>`;
+    }
+
+    function todasLasUbicaciones() {
+        return [...zonasData.zonas.flatMap((z) => z.ubicaciones), ...zonasData.sin_zona];
+    }
+
+    function activarAccionesZonas() {
+        const contenedor = document.getElementById("lista-zonas");
+
+        contenedor.querySelectorAll(".zona-encabezado").forEach((cab) => {
+            cab.addEventListener("click", (e) => {
+                if (e.target.closest("button") || e.target.closest("select")) return;
+                const id = cab.dataset.zona;
+                if (id === "sin") return;
+                const zona = parseInt(id, 10);
+                zonaAbierta = zonaAbierta === zona ? null : zona;
+                renderizarZonas();
             });
         });
 
-        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
+        contenedor.querySelectorAll(".btn-agregar-ubicacion-zona").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const zona = zonasData.zonas.find((z) => z.id === parseInt(btn.dataset.zona, 10));
+                abrirModalUbicacion(null, zona);
+            });
+        });
+
+        contenedor.querySelectorAll(".btn-renombrar-zona").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const zona = zonasData.zonas.find((z) => z.id === parseInt(btn.dataset.zona, 10));
+                if (zona) abrirModalZona(zona);
+            });
+        });
+
+        contenedor.querySelectorAll(".btn-eliminar-zona").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.eliminarZona(parseInt(btn.dataset.zona, 10), (json) => {
+                    const res = JSON.parse(json);
+                    if (!res.ok) {
+                        alert(res.error);
+                        return;
+                    }
+                    cargarUbicaciones();
+                });
+            });
+        });
+
+        // Mover una ubicacion de zona sin abrir nada: es lo que mas se va a hacer
+        // al repartir un catalogo que ya existia.
+        contenedor.querySelectorAll(".select-zona-ubicacion").forEach((select) => {
+            const id = parseInt(select.dataset.id, 10);
+            const actual = todasLasUbicaciones().find((u) => u.id === id);
+            select.value = actual && actual.zona_id ? String(actual.zona_id) : "";
+            select.addEventListener("change", () => {
+                bridge.asignarZonaUbicacion(id, parseInt(select.value, 10) || 0, () => cargarUbicaciones());
+            });
+        });
+
+        contenedor.querySelectorAll(".btn-editar-ubicacion").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const u = todasLasUbicaciones().find((x) => x.id === parseInt(btn.dataset.id, 10));
+                if (u) abrirModalUbicacion(u, zonasData.zonas.find((z) => z.id === u.zona_id));
+            });
+        });
+
+        contenedor.querySelectorAll(".btn-borrar-ubicacion").forEach((btn) => {
             btn.addEventListener("click", () => {
                 bridge.eliminarUbicacion(parseInt(btn.dataset.id, 10), () => cargarUbicaciones());
             });
@@ -905,51 +1052,128 @@
     }
 
     function cargarUbicaciones() {
+        bridge.listarZonasConUbicaciones((json) => {
+            zonasData = JSON.parse(json);
+            renderizarZonas();
+        });
+        // Los filtros de las fichas siguen leyendo el catalogo plano.
         bridge.listarUbicaciones((json) => {
             ubicacionesData = JSON.parse(json);
-            renderizarUbicaciones();
             poblarFiltroUbicacion("persona");
         });
     }
 
-    document.getElementById("input-buscar-ubicacion").addEventListener("input", renderizarUbicaciones);
+    document.getElementById("input-buscar-ubicacion").addEventListener("input", renderizarZonas);
 
+    // ----- Modal de zona -----
+    const overlayZona = document.getElementById("overlay-zona");
+    let zonaEditandoId = null;
+
+    function abrirModalZona(zona) {
+        zonaEditandoId = zona ? zona.id : null;
+        document.getElementById("titulo-modal-zona").textContent = zona ? "Renombrar zona" : "Crear zona";
+        document.getElementById("zona-nombre").value = zona ? (zona.sin_nombre ? "" : zona.nombre) : "";
+        // Al renombrar no se piden los campos del lugar: la zona ya tiene los suyos.
+        document.getElementById("zona-campos-ubicacion").style.display = zona ? "none" : "block";
+        document.getElementById("ayuda-modal-zona").style.display = zona ? "none" : "block";
+        ["departamento", "municipio", "centro-poblado", "corregimiento", "barrio"].forEach((c) => {
+            document.getElementById(`zona-${c}`).value = "";
+        });
+        document.getElementById("error-zona").style.display = "none";
+        overlayZona.classList.add("abierto");
+    }
+
+    const cerrarModalZona = () => overlayZona.classList.remove("abierto");
+
+    document.getElementById("btn-nueva-zona").addEventListener("click", () => abrirModalZona(null));
+    document.getElementById("btn-cancelar-zona").addEventListener("click", cerrarModalZona);
+    overlayZona.addEventListener("click", (e) => { if (e.target === overlayZona) cerrarModalZona(); });
+
+    document.getElementById("btn-guardar-zona").addEventListener("click", () => {
+        const error = document.getElementById("error-zona");
+        const nombre = document.getElementById("zona-nombre").value.trim();
+        if (!nombre) {
+            error.textContent = "Ponle un nombre a la zona.";
+            error.style.display = "block";
+            return;
+        }
+
+        const alTerminar = (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
+            cerrarModalZona();
+            if (res.zona_id) zonaAbierta = res.zona_id;
+            cargarUbicaciones();
+        };
+
+        if (zonaEditandoId !== null) {
+            bridge.renombrarZona(zonaEditandoId, nombre, alTerminar);
+            return;
+        }
+
+        const ubicacion = {
+            departamento: document.getElementById("zona-departamento").value.trim(),
+            municipio: document.getElementById("zona-municipio").value.trim(),
+            centro_poblado: document.getElementById("zona-centro-poblado").value.trim(),
+            corregimiento: document.getElementById("zona-corregimiento").value.trim(),
+            barrio: document.getElementById("zona-barrio").value.trim(),
+        };
+        // Se puede crear una zona vacia y repartirle ubicaciones despues.
+        if (ubicacion.departamento && !ubicacion.municipio) {
+            error.textContent = "Si pones departamento, falta el municipio.";
+            error.style.display = "block";
+            return;
+        }
+        bridge.crearZona(nombre, JSON.stringify(ubicacion), alTerminar);
+    });
+
+    // ----- Modal de ubicacion -----
     const overlayUbicacion = document.getElementById("overlay-ubicacion");
+    let zonaDestinoUbicacion = null;
 
-    function abrirModalUbicacion(ubicacion) {
+    function abrirModalUbicacion(ubicacion, zona) {
         ubicacionEditandoId = ubicacion ? ubicacion.id : null;
+        zonaDestinoUbicacion = zona || null;
         document.getElementById("titulo-modal-ubicacion").textContent = ubicacion ? "Editar ubicación" : "Nueva ubicación";
         document.getElementById("btn-guardar-ubicacion").textContent = ubicacion ? "Guardar cambios" : "Guardar";
+        document.getElementById("ubicacion-zona-nombre").textContent = zona ? zona.nombre : "ninguna zona";
 
         document.getElementById("ubicacion-departamento").value = ubicacion ? ubicacion.departamento : "";
         document.getElementById("ubicacion-municipio").value = ubicacion ? ubicacion.municipio : "";
         document.getElementById("ubicacion-centro-poblado").value = ubicacion ? ubicacion.centro_poblado || "" : "";
         document.getElementById("ubicacion-corregimiento").value = ubicacion ? ubicacion.corregimiento || "" : "";
         document.getElementById("ubicacion-barrio").value = ubicacion ? ubicacion.barrio || "" : "";
+        document.getElementById("error-ubicacion").style.display = "none";
 
         overlayUbicacion.classList.add("abierto");
     }
     const cerrarModalUbicacion = () => overlayUbicacion.classList.remove("abierto");
 
-    document.getElementById("btn-nueva-ubicacion").addEventListener("click", () => abrirModalUbicacion(null));
     document.getElementById("btn-cancelar-ubicacion").addEventListener("click", cerrarModalUbicacion);
     overlayUbicacion.addEventListener("click", (e) => { if (e.target === overlayUbicacion) cerrarModalUbicacion(); });
 
     document.getElementById("btn-guardar-ubicacion").addEventListener("click", () => {
-        const departamento = document.getElementById("ubicacion-departamento").value.trim();
-        const municipio = document.getElementById("ubicacion-municipio").value.trim();
-
-        if (!departamento || !municipio) return;
-
+        const error = document.getElementById("error-ubicacion");
         const datos = {
-            departamento,
-            municipio,
+            departamento: document.getElementById("ubicacion-departamento").value.trim(),
+            municipio: document.getElementById("ubicacion-municipio").value.trim(),
             centro_poblado: document.getElementById("ubicacion-centro-poblado").value.trim(),
             corregimiento: document.getElementById("ubicacion-corregimiento").value.trim(),
             barrio: document.getElementById("ubicacion-barrio").value.trim(),
+            zona_id: zonaDestinoUbicacion ? zonaDestinoUbicacion.id : 0,
         };
 
-        const alTerminar = () => {
+        const alTerminar = (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) {
+                error.textContent = res.error;
+                error.style.display = "block";
+                return;
+            }
             cerrarModalUbicacion();
             cargarUbicaciones();
         };
