@@ -1066,17 +1066,15 @@
         ].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     }
 
-    function renderizarPersonas() {
+    // El filtro se aplica aparte de pintar, para que imprimir use exactamente el
+    // mismo criterio que la pantalla y no dos copias que se puedan desincronizar.
+    function personasEnPantalla() {
         // Sin tildes: nadie va a escribir «Martínez» con acento para buscarlo, y
         // hasta ahora sin el acento no aparecia.
         const filtro = normalizarBusqueda(document.getElementById("input-buscar-persona").value.trim());
         const zona = document.getElementById("filtro-persona-zona").value;
         const filtroUbicacion = leerFiltroUbicacion("persona");
-
-        poblarFiltroZonaPersonas();
-
-        const todas = personasUnificadas();
-        const personas = todas
+        return personasUnificadas()
             .filter((p) => !zona || (p.zona || "") === zona)
             .filter(
                 (p) =>
@@ -1085,6 +1083,13 @@
                     normalizarBusqueda(p.identificacion).includes(filtro)
             )
             .filter((p) => coincideFiltroUbicacion(p, filtroUbicacion));
+    }
+
+    function renderizarPersonas() {
+        poblarFiltroZonaPersonas();
+
+        const todas = personasUnificadas();
+        const personas = personasEnPantalla();
 
         const tbody = document.getElementById("tabla-personas-body");
         const vacio = document.getElementById("vacio-personas");
@@ -3720,6 +3725,151 @@
             btn.addEventListener("click", () => abonar(facturas[parseInt(btn.dataset.indice, 10)]));
         });
     }
+
+    // ---------- Listado de clientes ----------
+    // Sale lo que hay en pantalla: si se filtro por zona o se busco un nombre, el
+    // papel trae eso mismo. Imprimir un listado completo cuando en pantalla se
+    // estaba mirando una zona seria darle a alguien una hoja que no pidio.
+    const CLIENTES_FILAS_POR_HOJA = 20;
+
+    function filasListadoClientes(clientes, desde) {
+        let html = "";
+        for (let i = 0; i < CLIENTES_FILAS_POR_HOJA; i += 1) {
+            const c = clientes[i];
+            const numero = String(desde + i + 1).padStart(2, "0");
+            html += c
+                ? `<tr>
+                       <td class="num">${numero}</td>
+                       <td class="izq">${esc(c.nombre)}</td>
+                       <td>${c.tipo === "empresa" ? "Jurídica" : "Natural"}</td>
+                       <td>${esc(c.telefono)}</td>
+                       <td>${esc(c.zona)}</td>
+                       <td>${esc(c.municipio)}</td>
+                       <td class="izq">${esc(c.direccion)}</td>
+                   </tr>`
+                : `<tr><td class="num">${numero}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+        }
+        return html;
+    }
+
+    function hojaListadoClientes(datos, clientes, indice, totalHojas) {
+        const e = datos.empresa;
+        return `
+        <div class="factura-hoja listado-hoja">
+            <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+            </svg>
+            <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+            </svg>
+
+            <div class="factura-contenido">
+                <div class="factura-enc">
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+
+                    <div class="factura-datos">
+                        <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
+                        <div class="factura-lema">${esc(e.lema)}</div>
+                        <div class="factura-contacto">
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
+                        </div>
+                        <div class="factura-contacto">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <div>${e.telefonos.map(esc).join("<br />")}</div>
+                        </div>
+                        <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
+                    </div>
+
+                    <div>
+                        <div class="factura-caja-numero listado-caja-numero">
+                            <div class="rotulo">${esc(datos.titulo)}</div>
+                            <div class="numero-linea">
+                                <span class="pre">No.</span>
+                                <span class="numero">${esc(datos.consecutivo)}</span>
+                            </div>
+                        </div>
+                        <div class="factura-fecha">
+                            <div class="rotulo">FECHA DE EMISIÓN:</div>
+                            <div class="factura-fecha-campos">
+                                <span class="factura-campo">${esc(datos.fecha.dia)}</span>/
+                                <span class="factura-campo">${esc(datos.fecha.mes)}</span>/
+                                <span class="factura-campo anio">${esc(datos.fecha.anio)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="factura-separador" />
+
+                <div class="listado-titulo">
+                    <span class="adorno"></span>
+                    <h2>${esc(datos.titulo)}</h2>
+                    <span class="adorno"></span>
+                </div>
+
+                <table class="factura-productos tabla-clientes">
+                    <colgroup>
+                        <col style="width: 6%" /><col style="width: 27%" /><col style="width: 11%" />
+                        <col style="width: 13%" /><col style="width: 11%" /><col style="width: 13%" />
+                        <col style="width: 19%" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>No.</th><th>Nombre / Razón social</th>
+                            <th>Tipo<span class="sub">(Natural / Jurídica)</span></th>
+                            <th>Teléfono</th><th>Zona</th><th>Municipio</th><th>Dirección</th>
+                        </tr>
+                    </thead>
+                    <tbody>${filasListadoClientes(clientes, indice * CLIENTES_FILAS_POR_HOJA)}</tbody>
+                </table>
+
+                <div class="listado-observaciones">
+                    <label>OBSERVACIONES:</label>
+                </div>
+
+                <div class="listado-firmas">
+                    <div><div class="linea"></div><div class="rotulo">Elaborado por</div></div>
+                    <div><div class="linea"></div><div class="rotulo">Aprobado por</div></div>
+                </div>
+                ${totalHojas > 1 ? `<div class="factura-paginacion">Página ${indice + 1} de ${totalHojas}</div>` : ""}
+            </div>
+        </div>`;
+    }
+
+    // Solo clientes: el papel se titula «listado de clientes» y su columna Tipo es
+    // Natural/Jurídica, que a un vendedor no le aplica.
+    function clientesFiltrados() {
+        return personasEnPantalla().filter((p) => p.rol === "cliente");
+    }
+
+    function prepararListadoClientes(datos, clientes) {
+        const total = Math.max(1, Math.ceil(clientes.length / CLIENTES_FILAS_POR_HOJA));
+        const hojas = [];
+        for (let i = 0; i < total; i += 1) {
+            hojas.push(clientes.slice(i * CLIENTES_FILAS_POR_HOJA, (i + 1) * CLIENTES_FILAS_POR_HOJA));
+        }
+        document.getElementById("area-imprimible-clientes").innerHTML = hojas
+            .map((f, i) => hojaListadoClientes(datos, f, i, total))
+            .join("");
+        activarAreaImprimible("area-imprimible-clientes");
+    }
+
+    document.getElementById("btn-imprimir-clientes").addEventListener("click", () => {
+        const clientes = clientesFiltrados();
+        if (!clientes.length) {
+            alert("No hay clientes que coincidan con el filtro.");
+            return;
+        }
+        bridge.obtenerCabeceraListadoClientes((json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) return;
+            prepararListadoClientes(datos, clientes);
+            bridge.imprimirFactura();
+        });
+    });
 
     // ---------- Visor de documentos ----------
     // La hoja ya se dibuja completa para imprimir, pero vivia escondida: solo

@@ -2996,6 +2996,7 @@ table.tabla-inventario tr:last-child td {
     #area-imprimible-factura,
     #area-imprimible-deudores,
     #area-imprimible-ingreso,
+    #area-imprimible-clientes,
     #area-imprimible-cierre {
         padding: 0;
     }
@@ -3979,6 +3980,104 @@ table.factura-productos td.valor-total .simbolo {
 
 .factura-letras .primera .factura-campo { flex: 1; }
 .factura-letras .segunda { border-bottom: 1px solid #1226a8; height: 1px; }
+
+/* ----- Listado de clientes -----
+   Veinte renglones numerados, con hueco para llenar a mano los que sobren: la
+   hoja se usa tambien como planilla en la calle. */
+.tabla-clientes { --factura-alto-fila: 0.62cm; }
+
+.tabla-clientes th .sub {
+    display: block;
+    font-size: 5.5pt;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.tabla-clientes td.num { font-weight: 700; font-size: 7.5pt; }
+.tabla-clientes td.izq { text-align: left; }
+
+/* El titulo del listado, con sus dos puntos a los lados. */
+.listado-titulo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5cm;
+    margin: 0.22cm 0 0.26cm;
+}
+
+.listado-titulo h2 {
+    margin: 0;
+    font-size: 13pt;
+    font-weight: 800;
+    color: #1226a8;
+    letter-spacing: 0.02em;
+}
+
+.listado-titulo .adorno {
+    position: relative;
+    width: 2.6cm;
+    height: 1px;
+    background: #1226a8;
+}
+
+.listado-titulo .adorno::after {
+    content: "";
+    position: absolute;
+    top: -2.5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #1226a8;
+}
+
+.listado-titulo .adorno:first-child::after { right: 0; }
+.listado-titulo .adorno:last-child::after { left: 0; }
+
+/* La caja del numero de este listado lleva el «No.» en la misma linea. */
+.listado-caja-numero .numero-linea {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.14cm;
+}
+
+.listado-caja-numero .pre {
+    font-size: 8pt;
+    font-weight: 800;
+    color: #1226a8;
+}
+
+.listado-observaciones {
+    margin-top: 0.3cm;
+    border: 1.4px solid #1226a8;
+    border-radius: 2px;
+    padding: 0.16cm 0.24cm 0.5cm;
+}
+
+.listado-observaciones label {
+    font-size: 8pt;
+    font-weight: 800;
+    color: #1226a8;
+    letter-spacing: 0.02em;
+}
+
+.listado-firmas {
+    display: flex;
+    justify-content: space-around;
+    gap: 1.2cm;
+    margin-top: 0.85cm;
+}
+
+.listado-firmas > div { flex: 1; max-width: 6cm; text-align: center; }
+.listado-firmas .linea { border-top: 1px solid #101010; }
+
+.listado-firmas .rotulo {
+    margin-top: 0.1cm;
+    font-size: 8pt;
+    font-weight: 700;
+    color: #1226a8;
+}
 
 /* ----- Tabla del recibo de abono -----
    Dos grupos de columnas: la factura que se esta pagando y el detalle del pago.
