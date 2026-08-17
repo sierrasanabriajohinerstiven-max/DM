@@ -615,14 +615,6 @@ class AppBridge(QObject):
     def obtenerEstadoCuentaVendedor(self, empleado_id):
         return json.dumps(self.cartera_controller.estado_cuenta(empleado_id))
 
-    @Slot(result=str)
-    def listarFacturasPendientes(self):
-        return json.dumps(self.cartera_controller.facturas_pendientes())
-
-    @Slot(int, result=str)
-    def listarFacturasParaAbono(self, empleado_id):
-        return json.dumps(self.cartera_controller.facturas_para_abono(empleado_id))
-
     @Slot(int, int, float, str, result=str)
     def registrarAbonoCartera(self, empleado_id, entrega_id, monto, observaciones):
         return json.dumps(

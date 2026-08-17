@@ -80,6 +80,7 @@
     // los comparten clientes y vendedores, que ahora salen en la misma lista.
     const ICONO_VER = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
     const ICONO_EDITAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>`;
+    const ICONO_ABONAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><line x1="6" y1="12" x2="6.01" y2="12"/><line x1="18" y1="12" x2="18.01" y2="12"/></svg>`;
     const ICONO_ELIMINAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
 
     function formatoMoneda(valor) {
@@ -3421,46 +3422,46 @@
         exportarDocumentoPdf(porVenta(ventaId));
     }
 
-    // Lista de facturas pendientes de un modal de abono. La comparten el vendedor
-    // y el cliente: en los dos casos la pregunta es la misma, a que papel va la
-    // plata, y en los dos hace falta poder mirarlo antes de aplicarla.
-    function pintarListaFacturas({ contenedor, facturas, alElegir, verFactura, vacio }) {
-        const caja = document.getElementById(contenedor);
+    // Lista de facturas de una persona, dentro de su ficha de cartera. Un vendedor
+    // puede acumular una por dia del mes, asi que va con scroll propio: treinta
+    // filas no pueden empujar el resto de la ficha fuera de la pantalla.
+    function listaFacturasHTML(facturas, vacio) {
         if (!facturas.length) {
-            caja.innerHTML = `<div class="estado-vacio"><p>${vacio}</p></div>`;
-            return;
+            return `<div class="lista-facturas en-ficha"><div class="estado-vacio"><p>${vacio}</p></div></div>`;
         }
-
-        caja.innerHTML = facturas
+        return `<div class="lista-facturas en-ficha">${facturas
             .map((f, i) => {
                 const rotulo = f.numero ? `Factura N.º ${f.numero}` : "Sin imprimir";
+                const saldada = f.pendiente <= 0.01;
                 return `
-                <div class="factura-opcion${i === 0 ? " elegida" : ""}" data-indice="${i}">
+                <div class="factura-opcion${saldada ? " factura-opcion-saldada" : ""}" data-indice="${i}">
                     <div class="factura-opcion-datos">
                         <div class="factura-opcion-numero">${rotulo}</div>
-                        <div class="factura-opcion-fecha">${f.fecha}</div>
+                        <div class="factura-opcion-fecha">${f.fecha} · valor ${formatoMoneda(f.valor)}${
+                    f.abonado > 0 ? ` · abonado ${formatoMoneda(f.abonado)}` : ""
+                }</div>
                     </div>
-                    <div class="factura-opcion-monto">${formatoMoneda(f.pendiente)}</div>
-                    <button class="btn-icono-ver btn-ver-esta-factura" data-indice="${i}"
-                            title="Ver la factura">${ICONO_VER}</button>
+                    <div class="factura-opcion-monto">${saldada ? "Pagada" : formatoMoneda(f.pendiente)}</div>
+                    <div class="factura-opcion-acciones">
+                        <button class="btn-icono-ver btn-factura-ver" data-indice="${i}" title="Ver la factura">${ICONO_VER}</button>
+                        ${
+                            saldada
+                                ? ""
+                                : `<button class="btn-icono-editar btn-factura-abonar" data-indice="${i}" title="Registrar abono">${ICONO_ABONAR}</button>`
+                        }
+                    </div>
                 </div>`;
             })
-            .join("");
+            .join("")}</div>`;
+    }
 
-        caja.querySelectorAll(".factura-opcion").forEach((fila) => {
-            fila.addEventListener("click", (e) => {
-                if (e.target.closest(".btn-ver-esta-factura")) return;
-                caja.querySelectorAll(".factura-opcion").forEach((o) => o.classList.remove("elegida"));
-                fila.classList.add("elegida");
-                alElegir(facturas[parseInt(fila.dataset.indice, 10)]);
-            });
+    function activarListaFacturas(raiz, facturas, { ver, abonar }) {
+        raiz.querySelectorAll(".btn-factura-ver").forEach((btn) => {
+            btn.addEventListener("click", () => ver(facturas[parseInt(btn.dataset.indice, 10)]));
         });
-
-        caja.querySelectorAll(".btn-ver-esta-factura").forEach((btn) => {
-            btn.addEventListener("click", () => verFactura(facturas[parseInt(btn.dataset.indice, 10)]));
+        raiz.querySelectorAll(".btn-factura-abonar").forEach((btn) => {
+            btn.addEventListener("click", () => abonar(facturas[parseInt(btn.dataset.indice, 10)]));
         });
-
-        alElegir(facturas[0]);
     }
 
     // ---------- Visor de documentos ----------
@@ -4383,82 +4384,8 @@
             document
                 .querySelectorAll("#seccion-cartera .panel-pestana")
                 .forEach((p) => p.classList.toggle("activo", p.id === `pestana-cartera-${destino}`));
-            if (destino === "pendientes") cargarFacturasPendientes();
         });
     });
-
-    // ----- Pestaña Facturas pendientes: lo que falta por cobrar, documento a
-    // documento. Son dos deudas distintas -el vendedor responde por la mercancia
-    // que recibio; el cliente, por lo que compro fiado-, asi que van separadas.
-    function cargarFacturasPendientes() {
-        bridge.listarFacturasPendientes((json) => renderizarFacturasPendientes(JSON.parse(json)));
-    }
-
-    function renderizarFacturasPendientes(datos) {
-        document.getElementById("pendientes-total-vendedores").textContent =
-            formatoMoneda(datos.total_vendedores);
-        document.getElementById("pendientes-total-clientes").textContent =
-            formatoMoneda(datos.total_clientes);
-
-        pintarPendientes({
-            filas: datos.vendedores,
-            tbody: "tabla-pendientes-vendedores-body",
-            vacio: "vacio-pendientes-vendedores",
-            columnaExtra: (f) => esc(f.periodo || ""),
-            titulo: "Entrega a vendedor",
-        });
-        pintarPendientes({
-            filas: datos.clientes,
-            tbody: "tabla-pendientes-clientes-body",
-            vacio: "vacio-pendientes-clientes",
-            columnaExtra: (f) => esc(f.vendedor || ""),
-            titulo: "Venta",
-        });
-    }
-
-    function pintarPendientes({ filas, tbody: idTbody, vacio: idVacio, columnaExtra, titulo }) {
-        const tbody = document.getElementById(idTbody);
-        const vacio = document.getElementById(idVacio);
-        tbody.innerHTML = "";
-        vacio.style.display = filas.length === 0 ? "block" : "none";
-
-        filas.forEach((f) => {
-            // Sin numero es una factura que nadie ha impreso todavia: existe la
-            // deuda, pero aun no hay papel al que ponerle un consecutivo.
-            const numero = f.numero || "<span class=\"sin-numero\">Sin imprimir</span>";
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${numero}</td>
-                <td>${f.fecha}</td>
-                <td>${esc(f.persona)}</td>
-                <td>${columnaExtra(f)}</td>
-                <td>${formatoMoneda(f.valor)}</td>
-                <td>${formatoMoneda(f.abonado)}</td>
-                <td class="${claseSaldo(f.pendiente)}">${formatoMoneda(f.pendiente)}</td>
-                <td>
-                    <div class="acciones-fila-tabla">
-                        <button class="btn-icono-ver btn-pendiente-ver"
-                                data-numero="${f.numero_crudo || ""}"
-                                data-entrega="${f.entrega_id || ""}"
-                                title="Ver la factura">${ICONO_VER}</button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-
-        tbody.querySelectorAll(".btn-pendiente-ver").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const numero = parseInt(btn.dataset.numero, 10);
-                // Si todavia no tiene numero se pide por la entrega: el documento
-                // se emite en ese momento y ahi toma el suyo.
-                const pedir = numero
-                    ? porRecibo(numero)
-                    : porEntregaLote(parseInt(btn.dataset.entrega, 10));
-                abrirVisorDocumento(pedir, titulo, () => cargarFacturasPendientes());
-            });
-        });
-    }
 
     function claseSaldo(saldo) {
         return saldo > 0.5 ? "saldo-pendiente" : "saldo-cero";
@@ -4748,26 +4675,25 @@
                 ? datos.ciclos.map((c) => bloqueCiclo(datos.vendedor, c)).join("")
                 : `<div class="estado-vacio" style="padding:30px"><p>Este vendedor no tiene ciclos de mercancía.</p></div>`;
 
-            contenedor.querySelectorAll(".btn-ver-ciclo").forEach((btn) => {
-                btn.addEventListener("click", () =>
-                    abrirVisorDocumento(porEntrega(parseInt(btn.dataset.ciclo, 10)), "Entrega a vendedor")
-                );
-            });
-
             contenedor.querySelectorAll(".btn-recibo-ciclo").forEach((btn) => {
                 btn.addEventListener("click", () =>
                     imprimirDocumento(porEntrega(parseInt(btn.dataset.ciclo, 10)))
                 );
             });
 
-            contenedor.querySelectorAll(".btn-abonar-ciclo").forEach((btn) => {
-                btn.addEventListener("click", () =>
-                    abrirModalAbono(
-                        datos.vendedor,
-                        parseInt(btn.dataset.ciclo, 10),
-                        btn.dataset.periodo
-                    )
-                );
+            // Cada ciclo trae su propia lista, asi que se recorren en paralelo
+            // para saber a que factura pertenece cada boton.
+            contenedor.querySelectorAll(".ciclo-cartera").forEach((bloque, i) => {
+                const ciclo = datos.ciclos[i];
+                if (!ciclo) return;
+                activarListaFacturas(bloque, ciclo.facturas || [], {
+                    ver: (f) =>
+                        abrirVisorDocumento(
+                            f.numero_crudo ? porRecibo(f.numero_crudo) : porEntregaLote(f.entrega_id),
+                            "Entrega a vendedor"
+                        ),
+                    abonar: (f) => abrirModalAbono(datos.vendedor, ciclo.periodo, f),
+                });
             });
 
             document.getElementById("overlay-estado-cuenta").classList.add("abierto");
@@ -4792,18 +4718,13 @@
             .join("");
 
         // Se puede abonar a un ciclo cerrado: el vendedor puede seguir debiendo de meses viejos.
-        const botonAbonar =
-            c.saldo > 0.5
-                ? `<button class="boton-primario btn-abonar-ciclo" data-ciclo="${c.asignacion_id}"
-                       data-periodo="${esc(c.periodo)}" data-saldo="${c.saldo}">Registrar abono</button>`
-                : "";
+        // Ya no se abona "al ciclo": se abona a una de sus facturas, mas abajo.
+        const botonAbonar = "";
 
-        // Ver antes que imprimir: casi siempre lo que se quiere es comprobar el
-        // monto, no gastar papel.
-        const botonRecibo = `<button class="boton-secundario btn-ver-ciclo"
-                data-ciclo="${c.asignacion_id}">Ver recibo</button>
-            <button class="boton-secundario btn-recibo-ciclo"
-                data-ciclo="${c.asignacion_id}">Imprimir</button>`;
+        // El recibo acumulado del ciclo sigue disponible, pero ya no es la via
+        // normal: cada entrega tiene su propia factura mas abajo.
+        const botonRecibo = `<button class="boton-secundario btn-recibo-ciclo"
+                data-ciclo="${c.asignacion_id}">Recibo del mes</button>`;
 
         return `
         <div class="ciclo-cartera">
@@ -4822,6 +4743,8 @@
                 <span>Mercancía devuelta <strong>${formatoMoneda(c.devuelto)}</strong></span>
                 <span>Saldo <strong class="${claseSaldo(c.saldo)}">${formatoMoneda(c.saldo)}</strong></span>
             </div>
+            <div class="titulo-facturas-ciclo">Facturas de este mes</div>
+            ${listaFacturasHTML(c.facturas || [], "Este mes no tiene facturas de entrega.")}
             <div class="ciclo-cartera-lista">${productos}${abonos}</div>
         </div>`;
     }
@@ -4835,39 +4758,20 @@
 
     // ----- Abonos -----
 
-    // El vendedor abona contra la factura que firmo el dia de la entrega, asi que
-    // primero hay que saber cuales tiene abiertas y cuanto le queda de cada una.
-    function abrirModalAbono(vendedor, asignacionId, periodo) {
-        abonoContexto = { empleadoId: vendedor.id, factura: null };
+    // La factura llega elegida desde la ficha: aqui solo se pone el monto. Antes
+    // este modal era tambien el selector, y obligaba a elegir dos veces.
+    function abrirModalAbono(vendedor, periodo, factura) {
+        abonoContexto = { empleadoId: vendedor.id, factura };
         document.getElementById("abono-vendedor").textContent = vendedor.nombre;
         document.getElementById("abono-ciclo").textContent = periodo;
+        document.getElementById("abono-factura-rotulo").textContent = factura.numero
+            ? `factura N.º ${factura.numero}`
+            : `entrega del ${factura.fecha}`;
+        document.getElementById("abono-saldo").textContent = formatoMoneda(factura.pendiente);
         document.getElementById("abono-monto").value = "";
         document.getElementById("abono-observaciones").value = "";
         document.getElementById("error-abono").style.display = "none";
-        document.getElementById("abono-saldo").textContent = formatoMoneda(0);
-        document.getElementById("abono-facturas").innerHTML =
-            `<div class="estado-vacio"><p>Cargando...</p></div>`;
         document.getElementById("overlay-abono").classList.add("abierto");
-
-        bridge.listarFacturasParaAbono(vendedor.id, (json) => {
-            const facturas = JSON.parse(json).filter(
-                (f) => f.asignacion_id === asignacionId && f.pendiente > 0
-            );
-            pintarListaFacturas({
-                contenedor: "abono-facturas",
-                facturas,
-                vacio: "No hay facturas pendientes de este mes.",
-                alElegir: (f) => {
-                    abonoContexto.factura = f;
-                    document.getElementById("abono-saldo").textContent = formatoMoneda(f.pendiente);
-                },
-                verFactura: (f) =>
-                    abrirVisorDocumento(
-                        f.numero_crudo ? porRecibo(f.numero_crudo) : porEntregaLote(f.entrega_id),
-                        "Entrega a vendedor"
-                    ),
-            });
-        });
     }
 
     function facturaAbonoElegida() {
@@ -5370,7 +5274,8 @@
             "vacio-panel-deuda-grupos",
             panelDeudaGrupos,
             (g) => `
-                <td>${g.numero ? "N.º " + g.numero : g.fecha}</td><td>${g.vendedor}</td><td>${formatoMoneda(g.monto)}</td>
+                <td>${g.numero ? "N.º " + g.numero : "<span class=\"sin-numero\">sin número</span>"}</td>
+                <td>${g.fecha}</td><td>${g.vendedor}</td><td>${formatoMoneda(g.monto)}</td>
                 <td>
                     <div class="acciones-fila-tabla">
                         ${
@@ -5431,28 +5336,11 @@
     function abrirModalAbonoCliente(grupo) {
         abonoClienteContexto = { clienteId: panelDeudaActual.id, grupoId: grupo.id };
         document.getElementById("abono-cliente-nombre").textContent = panelDeudaActual.nombre;
+        // Sin numero es una deuda que no nacio de una venta facturada.
+        document.getElementById("abono-cliente-factura").textContent = grupo.numero
+            ? `factura N.º ${grupo.numero}`
+            : `deuda del ${grupo.fecha}`;
         document.getElementById("abono-cliente-saldo").textContent = formatoMoneda(grupo.monto);
-
-        // Todas sus facturas pendientes, con la que venia marcada de primera:
-        // asi se puede cambiar de opinion sin cerrar y volver a entrar.
-        const facturas = panelDeudaGrupos
-            .filter((g) => g.monto > 0)
-            .map((g) => ({ ...g, pendiente: g.monto }))
-            .sort((a, b) => (a.id === grupo.id ? -1 : b.id === grupo.id ? 1 : 0));
-
-        pintarListaFacturas({
-            contenedor: "abono-cliente-facturas",
-            facturas,
-            vacio: "Este cliente no tiene facturas pendientes.",
-            alElegir: (f) => {
-                abonoClienteContexto.grupoId = f.id;
-                document.getElementById("abono-cliente-saldo").textContent = formatoMoneda(f.pendiente);
-            },
-            verFactura: (f) => {
-                if (!f.numero_crudo) return;
-                abrirVisorDocumento(porRecibo(f.numero_crudo), "Venta");
-            },
-        });
         document.getElementById("abono-cliente-monto").value = "";
         document.getElementById("abono-cliente-observaciones").value = "";
         document.getElementById("error-abono-cliente").style.display = "none";
