@@ -214,6 +214,18 @@ def _migrar_columnas_nuevas():
             )
         conn.commit()
 
+        # La ubicacion pasa a pertenecer a una zona: es asi como la empresa
+        # reparte el territorio entre sus vendedores. Las que ya estaban quedan
+        # sin zona; repartirlas a ojo seria inventar cobertura que nadie definio.
+        columnas_ubicaciones = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ubicaciones)")
+        }
+        if "zona_id" not in columnas_ubicaciones:
+            conn.exec_driver_sql(
+                "ALTER TABLE ubicaciones ADD COLUMN zona_id INTEGER REFERENCES zonas(id)"
+            )
+            conn.commit()
+
         columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
         # De que mercancia salio cada venta. Las que ya existen se rellenan por
         # vendedor y periodo, que es la unica pista que quedo: alcanza porque hasta
