@@ -247,6 +247,10 @@ class AppBridge(QObject):
     # ---------- Zonas: el territorio repartido, con lo que cubre cada una ----------
 
     @Slot(result=str)
+    def obtenerCabeceraListadoClientes(self):
+        return json.dumps(self.cliente_controller.datos_listado())
+
+    @Slot(result=str)
     def listarUbicacionesConZona(self):
         return json.dumps(self.ubicacion_controller.listar_con_zona())
 
