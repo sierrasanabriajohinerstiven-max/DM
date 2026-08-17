@@ -3980,28 +3980,65 @@ table.factura-productos td.valor-total .simbolo {
 .factura-letras .primera .factura-campo { flex: 1; }
 .factura-letras .segunda { border-bottom: 1px solid #1226a8; height: 1px; }
 
-/* Cuentas del recibo de abono: lo que se debia, lo que se pago y lo que queda.
-   Solo aparece en los abonos; una factura de venta no lleva este bloque. */
-/* Va apretado a proposito: con cuatro renglones el recibo llega justo al borde
-   de la hoja carta, y una impresora de tinta no imprime hasta el filo. */
-.factura-resumen {
-    margin-top: 0.2cm;
-    border: 1.4px solid #1226a8;
-    border-radius: 2px;
-    padding: 0.1cm 0.28cm;
+/* ----- Tabla del recibo de abono -----
+   Dos grupos de columnas: la factura que se esta pagando y el detalle del pago.
+   El alto de fila es fijo aqui y no una variable como en la factura, porque el
+   numero de renglones no cambia: un abono es siempre uno. */
+.tabla-abono { --factura-alto-fila: 0.52cm; }
+
+.tabla-abono thead tr.grupos th {
     font-size: 8pt;
+    letter-spacing: 0.03em;
+    border-bottom: 1.4px solid white;
 }
 
-.factura-resumen > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 0.03cm 0;
+.tabla-abono td.concepto { text-align: left; padding-left: 0.16cm; }
+.tabla-abono td.valor { text-align: center; font-weight: 700; }
+
+.tabla-abono .fila-totales .valor-total {
+    font-size: 10pt;
+    font-weight: 800;
 }
 
-.factura-resumen > div + div { border-top: 1px dotted #9aa8e0; }
-.factura-resumen .etiqueta { font-weight: 700; letter-spacing: 0.02em; }
-.factura-resumen .valor { font-weight: 800; }
+/* La fila de totales parte la columna del concepto en dos: el rotulo y su
+   cifra. Es lo que hace el papel, y sin esto el rotulo de la deuda se caia
+   fuera de la tabla. */
+.tabla-abono .par-total {
+    padding: 0;
+}
+
+.tabla-abono .par-total > span {
+    display: inline-block;
+    vertical-align: middle;
+    box-sizing: border-box;
+}
+
+.tabla-abono .par-total .rotulo-total {
+    width: 62%;
+    padding-right: 0.14cm;
+}
+
+.tabla-abono .par-total .valor-total {
+    width: 38%;
+    border-left: 1.2px solid #1226a8;
+}
+
+/* «DEUDA PENDIENTE ACTUAL» no cabe en una linea dentro de su columna: se deja
+   partir en dos en vez de recortarla, que es lo que hacia el nowrap heredado. */
+.tabla-abono .fila-totales .rotulo-total {
+    font-size: 7.5pt;
+    text-align: right;
+}
+
+.tabla-abono .fila-totales td {
+    white-space: normal;
+    line-height: 1.15;
+}
+
+.tabla-abono .par-total .rotulo-total,
+.tabla-abono .par-total .valor-total {
+    white-space: nowrap;
+}
 
 /* ----- Firma ----- */
 

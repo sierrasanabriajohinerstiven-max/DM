@@ -42,7 +42,19 @@ ROTULO_FIRMA_ENTREGA = "FIRMA DE QUIEN RECIBE"
 TITULO_ABONO = "RECIBO DE ABONO No."
 # En un abono la plata va en sentido contrario: la firma la pone quien recibe
 # el dinero, o sea la empresa, y el papel se lo lleva quien pago.
-ROTULO_FIRMA_ABONO = "FIRMA DE QUIEN RECIBE EL PAGO"
+ROTULO_FIRMA_ABONO = "FIRMA DEL CLIENTE"
+
+# Un abono no acredita una compra ni sirve como factura: acredita un pago hecho
+# a cuenta de una que ya existe, y el papel tiene que decirlo.
+LEGAL_ABONO = [
+    "Este recibo de abono se emite como constancia del pago recibido a cuenta de la "
+    "factura relacionada.",
+    "Este documento no tiene efectos tributarios y no reemplaza la factura de venta.",
+    "Conserve este documento, es la prueba de su abono y puede ser requerido para "
+    "cualquier verificación.",
+    "Responsable de IVA - Actividad económica principal: Fabricación y comercialización "
+    "de jabones y detergentes.",
+]
 
 
 class ReciboController:
@@ -379,20 +391,31 @@ class ReciboController:
     # ---------------------------------------------------------------- abonos
 
     def _documento_abono(
-        self, *, consecutivo, fecha, quien: dict, concepto: str, monto: float, resumen: list[dict]
+        self,
+        *,
+        consecutivo,
+        fecha,
+        quien: dict,
+        concepto: str,
+        monto: float,
+        factura_numero: str,
+        factura_fecha,
+        pendiente: float,
+        recibio: str,
+        forma_pago: str = "Efectivo / Transferencia",
     ) -> dict:
-        """Cascara comun de los dos recibos de abono.
+        """El recibo de abono, con la factura que se esta pagando al lado.
 
-        Usa la misma plantilla de la factura, con una sola linea: un abono es un
-        movimiento de plata, no una lista de productos. El detalle de la cuenta
-        (lo que debia, lo que abono y lo que queda) va en el resumen del pie.
+        Es un documento aparte y no una factura con un renglon: lo que hay que
+        leer de un abono es a que factura fue, cuanto entro y cuanto queda.
         """
         return {
             "ok": True,
-            "empresa": EMPRESA,
+            "tipo_documento": "abono",
+            "empresa": {**EMPRESA, "legal": LEGAL_ABONO},
             "titulo_numero": TITULO_ABONO,
-            "rotulo_vendedor": "RECIBIDO POR:",
-            "rotulo_firma": ROTULO_FIRMA_ABONO,
+            "rotulo_vendedor": "VENDEDOR / COROCITO:",
+            "rotulo_firma": "FIRMA DEL CLIENTE",
             "consecutivo": f"{consecutivo:04d}",
             "fecha": {
                 "dia": f"{fecha.day:02d}",
@@ -400,22 +423,30 @@ class ReciboController:
                 "anio": str(fecha.year),
             },
             "cliente": quien,
-            "vendedor": EMPRESA["nombre"],
-            "forma_pago": "Abono",
-            "items": [
+            "vendedor": recibio,
+            "forma_pago": forma_pago,
+            # La linea del abono: la factura antecedente y el detalle del pago.
+            "abonos": [
                 {
-                    "codigo": "",
-                    "nombre": concepto,
-                    "descripcion": "",
-                    "cantidad": 1,
-                    "precio_unitario": monto,
-                    "total": round(monto, 2),
+                    "factura_numero": factura_numero,
+                    "factura_fecha": self._fecha_partida(factura_fecha),
+                    "concepto": concepto,
+                    "valor": round(monto, 2),
+                    "pendiente": round(pendiente, 2),
                 }
             ],
-            "resumen": resumen,
+            "total_abonado": round(monto, 2),
+            "deuda_pendiente": round(pendiente, 2),
             "total": round(monto, 2),
             "total_letras": pesos_en_letras(monto),
         }
+
+    @staticmethod
+    def _fecha_partida(fecha) -> str:
+        """dd / mm / aaaa, que es como se lee en el papel."""
+        if fecha is None:
+            return ""
+        return f"{fecha.day:02d} / {fecha.month:02d} / {fecha.year}"
 
     def datos_abono_cliente(self, abono_id: int) -> dict:
         """Recibo del pago que un cliente hizo sobre una factura suya."""
@@ -431,7 +462,12 @@ class ReciboController:
 
             cliente = abono.cliente
             factura = self._numero_de_venta(session, abono.venta_id)
-            concepto = f"Abono a la factura {factura}" if factura else "Abono a deuda pendiente"
+            venta = session.get(Venta, abono.venta_id) if abono.venta_id else None
+            concepto = (
+                f"Abono a cuenta de factura No. {factura}"
+                if factura
+                else "Abono a cuenta de deuda pendiente"
+            )
 
             if abono.consecutivo is None:
                 abono.consecutivo = siguiente_numero(session)
@@ -463,12 +499,10 @@ class ReciboController:
                 },
                 concepto=concepto,
                 monto=abono.monto,
-                resumen=[
-                    {"etiqueta": "DEUDA ANTES DEL ABONO", "valor": antes},
-                    {"etiqueta": "ABONO RECIBIDO", "valor": abono.monto},
-                    {"etiqueta": "SALDO PENDIENTE", "valor": despues},
-                    {"etiqueta": "RECIBIÓ", "texto": cobrador},
-                ],
+                factura_numero=factura,
+                factura_fecha=venta.fecha if venta else None,
+                pendiente=despues,
+                recibio=cobrador,
             )
 
     def datos_abono_vendedor(self, entrega_dinero_id: int) -> dict:
@@ -489,11 +523,14 @@ class ReciboController:
             vendedor = abono.asignacion.empleado
             entrega = abono.entrega
             if entrega is None:
-                concepto = "Abono a la mercancía del mes"
+                concepto = "Abono a cuenta de la mercancía del mes"
+                factura_numero = ""
             elif entrega.consecutivo:
-                concepto = f"Abono a la factura N.º {entrega.consecutivo:04d}"
+                factura_numero = f"{entrega.consecutivo:04d}"
+                concepto = f"Abono a cuenta de factura No. {factura_numero}"
             else:
-                concepto = f"Abono a la entrega del {entrega.fecha.strftime('%d/%m/%Y')}"
+                factura_numero = ""
+                concepto = f"Abono a cuenta de la entrega del {entrega.fecha.strftime('%d/%m/%Y')}"
 
             if abono.consecutivo is None:
                 abono.consecutivo = siguiente_numero(session)
@@ -511,14 +548,6 @@ class ReciboController:
             antes, despues = self._factura_alrededor_del_abono(session, abono)
             ciudad = f"{vendedor.municipio} ({vendedor.departamento})" if vendedor.municipio else ""
 
-            resumen = [{"etiqueta": "ABONO RECIBIDO", "valor": abono.monto}]
-            if entrega is not None:
-                resumen = [
-                    {"etiqueta": "PENDIENTE DE LA FACTURA", "valor": antes},
-                    {"etiqueta": "ABONO RECIBIDO", "valor": abono.monto},
-                    {"etiqueta": "QUEDA DE ESA FACTURA", "valor": despues},
-                ]
-
             return self._documento_abono(
                 consecutivo=abono.consecutivo,
                 fecha=abono.fecha,
@@ -532,15 +561,21 @@ class ReciboController:
                 },
                 concepto=concepto,
                 monto=abono.monto,
-                resumen=resumen,
+                factura_numero=factura_numero,
+                factura_fecha=entrega.fecha if entrega is not None else None,
+                pendiente=despues,
+                # Del lado del vendedor la plata la recibe la empresa.
+                recibio=EMPRESA["nombre"],
             )
 
     @staticmethod
     def _numero_de_venta(session, venta_id) -> str:
+        """Solo los digitos: la columna del recibo ya se titula «numero de factura»,
+        y el concepto pone el «No.» por su cuenta."""
         if not venta_id:
             return ""
         venta = session.get(Venta, venta_id)
-        return f"N.º {venta.consecutivo:04d}" if venta and venta.consecutivo else ""
+        return f"{venta.consecutivo:04d}" if venta and venta.consecutivo else ""
 
     @staticmethod
     def _deuda_alrededor_del_abono(session, abono: AbonoCliente) -> tuple[float, float]:
