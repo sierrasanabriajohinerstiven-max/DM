@@ -396,7 +396,6 @@
                     <button class="pestana activa" data-pestana="vendedores">Vendedores</button>
                     <button class="pestana" data-pestana="clientes">Clientes</button>
                     <button class="pestana" data-pestana="mercancias">Mercancías</button>
-                    <button class="pestana" data-pestana="pendientes">Facturas pendientes</button>
                 </div>
 
                 <!-- ----- Pestaña: cómo le fue a cada remesa ----- -->
@@ -414,52 +413,6 @@
                         </table>
                         <div class="estado-vacio" id="vacio-mercancias" style="display:none; padding:40px;">
                             <p>Todavía no se ha entregado mercancía a ningún vendedor.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ----- Pestaña: lo que falta por cobrar, factura por factura ----- -->
-                <div class="panel-pestana" id="pestana-cartera-pendientes">
-                    <div class="fila-stats-cartera">
-                        <div class="tarjeta stat-cartera">
-                            <div class="stat-label">Deben los vendedores</div>
-                            <div class="stat-valor" id="pendientes-total-vendedores">$0</div>
-                        </div>
-                        <div class="tarjeta stat-cartera">
-                            <div class="stat-label">Deben los clientes</div>
-                            <div class="stat-valor" id="pendientes-total-clientes">$0</div>
-                        </div>
-                    </div>
-
-                    <h3 class="subtitulo-pendientes">Facturas de entrega a vendedores</h3>
-                    <div class="tabla-inventario-contenedor">
-                        <table class="tabla-inventario">
-                            <thead>
-                                <tr>
-                                    <th>Factura</th><th>Fecha</th><th>Vendedor</th><th>Mercancía</th>
-                                    <th>Valor</th><th>Abonado</th><th>Pendiente</th><th></th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabla-pendientes-vendedores-body"></tbody>
-                        </table>
-                        <div class="estado-vacio" id="vacio-pendientes-vendedores" style="display:none; padding:30px;">
-                            <p>Ningún vendedor tiene facturas pendientes.</p>
-                        </div>
-                    </div>
-
-                    <h3 class="subtitulo-pendientes">Facturas de venta a clientes</h3>
-                    <div class="tabla-inventario-contenedor">
-                        <table class="tabla-inventario">
-                            <thead>
-                                <tr>
-                                    <th>Factura</th><th>Fecha</th><th>Cliente</th><th>Vendió</th>
-                                    <th>Valor</th><th>Abonado</th><th>Pendiente</th><th></th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabla-pendientes-clientes-body"></tbody>
-                        </table>
-                        <div class="estado-vacio" id="vacio-pendientes-clientes" style="display:none; padding:30px;">
-                            <p>Ningún cliente tiene facturas pendientes.</p>
                         </div>
                     </div>
                 </div>
@@ -2327,14 +2280,14 @@
                     </div>
                 </div>
 
-                <p class="modal-subtitulo">Deudas pendientes</p>
+                <p class="modal-subtitulo">Facturas pendientes</p>
                 <div class="tabla-scroll-modal">
                     <table class="tabla-inventario" id="panel-deuda-tabla-grupos">
-                        <thead><tr><th>Fecha</th><th>Vendedor</th><th>Monto</th><th></th></tr></thead>
+                        <thead><tr><th>Factura</th><th>Fecha</th><th>Vendió</th><th>Pendiente</th><th></th></tr></thead>
                         <tbody></tbody>
                     </table>
                     <div class="estado-vacio" id="vacio-panel-deuda-grupos" style="padding:16px; display:none;">
-                        <p>Sin deudas pendientes.</p>
+                        <p>Sin facturas pendientes.</p>
                     </div>
                 </div>
             </div>
@@ -2532,12 +2485,9 @@
             <strong id="abono-vendedor"></strong> · ciclo <strong id="abono-ciclo"></strong><br />
             El abono se aplica a una factura de entrega, no al saldo del mes.
         </p>
-        <div class="campo-modal">
-            <label>Factura a la que abona</label>
-            <div class="lista-facturas" id="abono-facturas"></div>
-        </div>
         <p class="ayuda-modal">
-            Pendiente de esa factura: <strong id="abono-saldo">$0</strong>
+            Abona a la <strong id="abono-factura-rotulo"></strong> ·
+            pendiente <strong id="abono-saldo">$0</strong>
         </p>
         <div class="campo-modal">
             <label>Monto abonado</label>
@@ -2560,14 +2510,8 @@
     <div class="modal">
         <h3>Registrar abono</h3>
         <p class="ayuda-modal">
-            <strong id="abono-cliente-nombre"></strong><br />
-            Elige la factura a la que se abona.
-        </p>
-        <div class="campo-modal">
-            <label>Facturas pendientes</label>
-            <div class="lista-facturas" id="abono-cliente-facturas"></div>
-        </div>
-        <p class="ayuda-modal">
+            <strong id="abono-cliente-nombre"></strong> ·
+            <strong id="abono-cliente-factura"></strong><br />
             Pendiente de esa factura: <strong id="abono-cliente-saldo">$0</strong>
         </p>
         <div class="campo-modal">
