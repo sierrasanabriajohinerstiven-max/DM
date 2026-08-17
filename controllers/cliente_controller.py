@@ -1,6 +1,10 @@
 from sqlalchemy.orm import joinedload
 
+from datetime import date
+
+from config import EMPRESA
 from database.db import SessionLocal
+from models.consecutivo import siguiente_numero_listado
 from models.cliente import Cliente, TipoCliente, TipoDocumento
 from models.zona import Zona
 
@@ -91,3 +95,28 @@ class ClienteController:
             if cliente is not None:
                 session.delete(cliente)
                 session.commit()
+
+    def datos_listado(self) -> dict:
+        """Cabecera del listado de clientes: numero, membrete y fecha.
+
+        Las filas las pone la pantalla, que es la que sabe con que filtro se esta
+        mirando. El numero sale de la serie de listados y no de la de facturas:
+        un listado es un reporte que se puede volver a emitir, y quemar un numero
+        de factura cada vez que se imprime seria dejar huecos en la serie buena.
+        """
+        with SessionLocal() as session:
+            numero = siguiente_numero_listado(session)
+            session.commit()
+
+        hoy = date.today()
+        return {
+            "ok": True,
+            "empresa": EMPRESA,
+            "titulo": "LISTADO DE CLIENTES",
+            "consecutivo": f"{numero:04d}",
+            "fecha": {
+                "dia": f"{hoy.day:02d}",
+                "mes": f"{hoy.month:02d}",
+                "anio": str(hoy.year),
+            },
+        }
