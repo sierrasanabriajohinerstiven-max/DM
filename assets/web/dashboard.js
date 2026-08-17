@@ -2783,18 +2783,156 @@
         return html;
     }
 
-    // Bloque de cuentas que llevan los recibos de abono: lo que se debia, lo que
-    // se pago y lo que queda. Una factura normal no lo trae y el hueco queda vacio.
-    function resumenDocumento(datos) {
-        if (!datos.resumen || !datos.resumen.length) return "";
-        return `<div class="factura-resumen">${datos.resumen
-            .map(
-                (r) => `<div>
-                    <span class="etiqueta">${esc(r.etiqueta)}</span>
-                    <span class="valor">${r.texto !== undefined ? esc(r.texto) : "$" + moneda(r.valor)}</span>
-                </div>`
-            )
-            .join("")}</div>`;
+    // Recibo de abono. Comparte con la factura el membrete, los datos de quien
+    // paga y los adornos; lo propio es la tabla: a la izquierda la factura que se
+    // esta abonando, a la derecha el detalle del pago.
+    const ABONO_FILAS = 9;
+
+    function filasAbono(abonos) {
+        let html = "";
+        for (let i = 0; i < ABONO_FILAS; i += 1) {
+            const a = abonos[i];
+            html += a
+                ? `<tr>
+                       <td>${esc(a.factura_numero)}</td>
+                       <td>${esc(a.factura_fecha)}</td>
+                       <td class="concepto">${esc(a.concepto)}</td>
+                       <td class="valor"><span class="simbolo">$</span>${moneda(a.valor)}</td>
+                       <td class="valor"><span class="simbolo">$</span>${moneda(a.pendiente)}</td>
+                   </tr>`
+                : `<tr><td></td><td></td><td></td><td></td><td></td></tr>`;
+        }
+        return html;
+    }
+
+    function hojaAbono(datos) {
+        const empresa = datos.empresa;
+        return `
+        <div class="factura-hoja factura-hoja-abono">
+            <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+            </svg>
+            <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+            </svg>
+
+            <div class="factura-contenido">
+                <div class="factura-enc">
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+
+                    <div class="factura-datos">
+                        <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
+                        <div class="factura-lema">${esc(empresa.lema)}</div>
+                        <div class="factura-contacto">
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <div>${esc(empresa.ciudad)}<br />${esc(empresa.direccion)}</div>
+                        </div>
+                        <div class="factura-contacto">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <div>${empresa.telefonos.map(esc).join("<br />")}</div>
+                        </div>
+                        <div class="factura-nit">NIT: <span class="factura-campo">${esc(empresa.nit)}</span></div>
+                    </div>
+
+                    <div>
+                        <div class="factura-caja-numero">
+                            <div class="rotulo">${esc(datos.titulo_numero)}</div>
+                            <div class="numero">${esc(datos.consecutivo)}</div>
+                        </div>
+                        <div class="factura-fecha">
+                            <div class="rotulo">FECHA DE EMISIÓN:</div>
+                            <div class="factura-fecha-campos">
+                                <span class="factura-campo">${esc(datos.fecha.dia)}</span>/
+                                <span class="factura-campo">${esc(datos.fecha.mes)}</span>/
+                                <span class="factura-campo anio">${esc(datos.fecha.anio)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="factura-separador" />
+                <hr class="factura-separador" />
+
+                <div class="factura-cliente">
+                    <div class="factura-fila">
+                        <label>Nombre y Apellido:</label>
+                        <span class="factura-campo">${esc(datos.cliente.nombre)}</span>
+                        <label>Documento de Identidad:</label>
+                        <span class="factura-campo corto">${esc(datos.cliente.documento)}</span>
+                    </div>
+                    <div class="factura-fila">
+                        <label>Número de Teléfono:</label>
+                        <span class="factura-campo">${esc(datos.cliente.telefono)}</span>
+                        <label>Ciudad:</label>
+                        <span class="factura-campo">${esc(datos.cliente.ciudad)}</span>
+                        <label>Barrio:</label>
+                        <span class="factura-campo">${esc(datos.cliente.barrio)}</span>
+                    </div>
+                    <div class="factura-fila">
+                        <label>Dirección:</label>
+                        <span class="factura-campo">${esc(datos.cliente.direccion)}</span>
+                    </div>
+                </div>
+
+                <div class="factura-caja-vendedor">
+                    <div>
+                        <label>${esc(datos.rotulo_vendedor)}</label>
+                        <span class="factura-campo">${esc(datos.vendedor)}</span>
+                    </div>
+                    <div>
+                        <label>FORMA DE PAGO:</label>
+                        <span class="factura-campo">${esc(datos.forma_pago)}</span>
+                    </div>
+                </div>
+
+                <table class="factura-productos tabla-abono">
+                    <colgroup>
+                        <col style="width: 18%" /><col style="width: 18%" />
+                        <col style="width: 28%" /><col style="width: 18%" /><col style="width: 18%" />
+                    </colgroup>
+                    <thead>
+                        <tr class="grupos">
+                            <th colspan="2">FACTURA (ANTECEDENTE)</th>
+                            <th colspan="3">DETALLE DEL ABONO</th>
+                        </tr>
+                        <tr>
+                            <th>Número de factura</th><th>Fecha de factura</th>
+                            <th>Concepto</th><th>Valor del abono</th><th>Deuda pendiente</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filasAbono(datos.abonos)}
+                        <tr class="fila-totales">
+                            <td colspan="2" class="sin-borde"></td>
+                            <td class="par-total">
+                                <span class="rotulo-total">TOTAL ABONADO</span>
+                                <span class="valor-total"><span class="simbolo">$</span>${moneda(datos.total_abonado)}</span>
+                            </td>
+                            <td class="rotulo-total">DEUDA PENDIENTE ACTUAL</td>
+                            <td class="valor-total"><span class="simbolo">$</span>${moneda(datos.deuda_pendiente)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="factura-letras">
+                    <div class="primera">
+                        <label>TOTAL EN LETRAS:</label>
+                        <span class="factura-campo">${esc(datos.total_letras)}</span>
+                    </div>
+                    <div class="segunda"></div>
+                </div>
+                <div class="factura-firma">
+                    <div class="espacio"></div>
+                    <div class="linea"></div>
+                    <div class="rotulo">${esc(datos.rotulo_firma)}</div>
+                </div>
+                <div class="factura-legal">
+                    ${empresa.legal.map((x) => `<div>${esc(x)}</div>`).join("")}
+                </div>
+            </div>
+        </div>`;
     }
 
     function hojaFactura(datos, itemsHoja, indice, totalHojas) {
@@ -2817,7 +2955,6 @@
                    </div>
                    <div class="segunda"></div>
                </div>
-               ${resumenDocumento(datos)}
                <div class="factura-firma">
                    <div class="espacio"></div>
                    <div class="linea"></div>
@@ -2941,6 +3078,13 @@
     }
 
     function prepararFactura(datos) {
+        // Un abono no es una factura con un renglon: es otro documento, con la
+        // factura que se esta pagando al lado y sus dos cifras en el pie.
+        if (datos.tipo_documento === "abono") {
+            document.getElementById("area-imprimible-factura").innerHTML = hojaAbono(datos);
+            activarAreaImprimible("area-imprimible-factura");
+            return;
+        }
         const hojas = repartirEnHojas(datos.items);
         document.getElementById("area-imprimible-factura").innerHTML = hojas
             .map((items, i) => hojaFactura(datos, items, i, hojas.length))
