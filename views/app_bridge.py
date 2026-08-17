@@ -233,6 +233,7 @@ class AppBridge(QObject):
             [
                 {
                     "id": u.id,
+                    "zona_id": u.zona_id,
                     "departamento": u.departamento,
                     "municipio": u.municipio,
                     "centro_poblado": u.centro_poblado,
@@ -243,13 +244,37 @@ class AppBridge(QObject):
             ]
         )
 
-    @Slot(str)
-    def crearUbicacion(self, datos_json):
-        self.ubicacion_controller.crear(json.loads(datos_json))
+    # ---------- Zonas: el territorio repartido, con lo que cubre cada una ----------
 
-    @Slot(int, str)
+    @Slot(result=str)
+    def listarZonasConUbicaciones(self):
+        return json.dumps(self.ubicacion_controller.listar_zonas())
+
+    @Slot(str, str, result=str)
+    def crearZona(self, nombre, ubicacion_json):
+        ubicacion = json.loads(ubicacion_json) if ubicacion_json else None
+        return json.dumps(self.ubicacion_controller.crear_zona(nombre, ubicacion))
+
+    @Slot(int, str, result=str)
+    def renombrarZona(self, zona_id, nombre):
+        return json.dumps(self.ubicacion_controller.renombrar_zona(zona_id, nombre))
+
+    @Slot(int, result=str)
+    def eliminarZona(self, zona_id):
+        return json.dumps(self.ubicacion_controller.eliminar_zona(zona_id))
+
+    # zona_id en 0 significa sacarla de su zona: QWebChannel no transporta None.
+    @Slot(int, int, result=str)
+    def asignarZonaUbicacion(self, ubicacion_id, zona_id):
+        return json.dumps(self.ubicacion_controller.asignar_zona(ubicacion_id, zona_id or None))
+
+    @Slot(str, result=str)
+    def crearUbicacion(self, datos_json):
+        return json.dumps(self.ubicacion_controller.crear(json.loads(datos_json)))
+
+    @Slot(int, str, result=str)
     def editarUbicacion(self, ubicacion_id, datos_json):
-        self.ubicacion_controller.editar(ubicacion_id, json.loads(datos_json))
+        return json.dumps(self.ubicacion_controller.editar(ubicacion_id, json.loads(datos_json)))
 
     @Slot(int)
     def eliminarUbicacion(self, ubicacion_id):
