@@ -2701,6 +2701,14 @@ table.tabla-inventario tr:last-child td {
     max-height: 94vh;
 }
 
+/* La tarjeta de "como le fue a una remesa" (Cartera > Mercancias) tenia el
+   mismo problema que las fichas de cliente y vendedor: a 640px sus columnas de
+   productos se apretaban. Va al mismo ancho que esas dos. */
+#overlay-detalle-mercancia .modal.modal-ancho {
+    width: min(1000px, 96vw);
+    max-height: 94vh;
+}
+
 @keyframes panel-entrada {
     from { transform: scale(0.96); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
