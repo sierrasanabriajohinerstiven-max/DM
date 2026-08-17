@@ -76,6 +76,32 @@
 
     const ETIQUETAS_TIPO_DOCUMENTO = { CC: "CC", CE: "CE", TI: "TI", PA: "Pasaporte", NIT: "NIT" };
 
+    // Zonas disponibles para las fichas. Se eligen de la lista y no se escriben:
+    // teclear una zona nueva era lo que creaba zonas fantasma, y asi aparecio una
+    // sin nombre con clientes dentro.
+    let zonasParaFichas = [];
+
+    function cargarZonasParaFichas() {
+        bridge.listarZonasSimples((json) => {
+            zonasParaFichas = JSON.parse(json);
+        });
+    }
+
+    function llenarSelectZona(id, seleccionada) {
+        const select = document.getElementById(id);
+        const nombres = zonasParaFichas.map((z) => z.nombre);
+        // Si la ficha trae una zona que ya no esta en el catalogo se ofrece igual:
+        // perderla al guardar seria cambiarle la zona a alguien sin avisar.
+        if (seleccionada && !nombres.includes(seleccionada)) nombres.push(seleccionada);
+        select.innerHTML =
+            `<option value="">Sin zona</option>` +
+            nombres
+                .sort((a, b) => a.localeCompare(b, "es"))
+                .map((n) => `<option value="${esc(n)}">${esc(n)}</option>`)
+                .join("");
+        select.value = seleccionada || "";
+    }
+
     // Iconos de las acciones de una fila. Estaban repetidos en cada tabla; aqui
     // los comparten clientes y vendedores, que ahora salen en la misma lista.
     const ICONO_VER = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
@@ -1041,18 +1067,22 @@
     }
 
     function renderizarPersonas() {
-        const filtro = document.getElementById("input-buscar-persona").value.trim().toLowerCase();
-        const rol = document.getElementById("filtro-persona-rol").value;
+        // Sin tildes: nadie va a escribir «Martínez» con acento para buscarlo, y
+        // hasta ahora sin el acento no aparecia.
+        const filtro = normalizarBusqueda(document.getElementById("input-buscar-persona").value.trim());
+        const zona = document.getElementById("filtro-persona-zona").value;
         const filtroUbicacion = leerFiltroUbicacion("persona");
+
+        poblarFiltroZonaPersonas();
 
         const todas = personasUnificadas();
         const personas = todas
-            .filter((p) => !rol || p.rol === rol)
+            .filter((p) => !zona || (p.zona || "") === zona)
             .filter(
                 (p) =>
                     !filtro ||
-                    p.nombre.toLowerCase().includes(filtro) ||
-                    (p.identificacion || "").toLowerCase().includes(filtro)
+                    normalizarBusqueda(p.nombre).includes(filtro) ||
+                    normalizarBusqueda(p.identificacion).includes(filtro)
             )
             .filter((p) => coincideFiltroUbicacion(p, filtroUbicacion));
 
@@ -1098,7 +1128,11 @@
                 <td>${documento}</td>
                 <td>${p.telefono || "-"}</td>
                 <td>${p.municipio}, ${p.departamento}</td>
-                <td>${p.zona}</td>
+                <td>${
+                    p.zona
+                        ? `<span class="badge-zona">${esc(p.zona)}</span>`
+                        : `<span class="sin-numero">Sin zona</span>`
+                }</td>
                 <td>
                     <div class="acciones-fila-tabla">
                         ${esCliente ? "" : `<button class="btn-icono-ver" data-rol="vendedor" data-id="${p.id}" title="Ver informacion">${ojo}</button>`}
@@ -1147,6 +1181,7 @@
     const renderizarVendedores = renderizarPersonas;
 
     function cargarPersonas() {
+        cargarZonasParaFichas();
         cargarClientes();
         cargarVendedores();
         // Los filtros de ubicacion se llenan del catalogo: sin esto quedarian
@@ -1163,7 +1198,21 @@
     }
 
     document.getElementById("input-buscar-persona").addEventListener("input", renderizarPersonas);
-    document.getElementById("filtro-persona-rol").addEventListener("change", renderizarPersonas);
+    document.getElementById("filtro-persona-zona").addEventListener("change", renderizarPersonas);
+
+    // Las zonas del filtro salen de la gente que hay, no de un listado aparte:
+    // asi el filtro nunca ofrece una zona en la que no hay nadie.
+    function poblarFiltroZonaPersonas() {
+        const select = document.getElementById("filtro-persona-zona");
+        const actual = select.value;
+        const zonas = [...new Set(personasUnificadas().map((p) => p.zona).filter(Boolean))].sort(
+            (a, b) => a.localeCompare(b, "es")
+        );
+        select.innerHTML =
+            `<option value="">Todas</option>` +
+            zonas.map((z) => `<option value="${esc(z)}">${esc(z)}</option>`).join("");
+        select.value = zonas.includes(actual) ? actual : "";
+    }
 
     document.getElementById("btn-nuevo-cliente-natural").addEventListener("click", () => {
         contenedorNuevoCliente.classList.remove("abierto");
@@ -1204,7 +1253,7 @@
                   }
                 : null
         );
-        document.getElementById("natural-zona").value = cliente ? cliente.zona : "";
+        llenarSelectZona("natural-zona", cliente ? cliente.zona : "");
         document.getElementById("natural-direccion").value = cliente ? cliente.direccion : "";
         document.getElementById("natural-referencia").value = cliente ? cliente.referencia || "" : "";
 
@@ -1277,7 +1326,7 @@
                   }
                 : null
         );
-        document.getElementById("empresa-zona").value = cliente ? cliente.zona : "";
+        llenarSelectZona("empresa-zona", cliente ? cliente.zona : "");
         document.getElementById("empresa-direccion").value = cliente ? cliente.direccion : "";
         document.getElementById("empresa-referencia").value = cliente ? cliente.referencia || "" : "";
 
@@ -1368,7 +1417,7 @@
                   }
                 : null
         );
-        document.getElementById("vendedor-zona").value = vendedor ? vendedor.zona : "";
+        llenarSelectZona("vendedor-zona", vendedor ? vendedor.zona : "");
         document.getElementById("vendedor-direccion").value = vendedor ? vendedor.direccion : "";
         document.getElementById("vendedor-referencia").value = vendedor ? vendedor.referencia || "" : "";
         document.getElementById("error-vendedor").style.display = "none";
