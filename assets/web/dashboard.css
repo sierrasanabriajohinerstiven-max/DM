@@ -1957,20 +1957,11 @@ table.tabla-inventario tr:last-child td {
     max-height: min(30vh, 280px);
 }
 
-.subtitulo-pendientes {
-    margin: 22px 0 10px;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--texto-principal);
-}
-
-.subtitulo-pendientes:first-of-type { margin-top: 8px; }
-
 /* Lista de facturas pendientes dentro del modal de abono. Se elige una, no se
    escribe un monto a ciegas: cada linea dice su numero, su fecha y lo que debe,
    y trae el ojo para mirar el papel antes de aplicar la plata. */
 .lista-facturas {
-    max-height: 190px;
+    max-height: 230px;
     overflow-y: auto;
     border: 1.5px solid var(--borde);
     border-radius: 9px;
@@ -2012,6 +2003,23 @@ table.tabla-inventario tr:last-child td {
     font-weight: 800;
     color: var(--azul-oscuro, #1226a8);
     white-space: nowrap;
+}
+
+/* En la ficha la fila no se "elige": se actua sobre ella. */
+.lista-facturas.en-ficha .factura-opcion { cursor: default; }
+.lista-facturas.en-ficha .factura-opcion:hover { background: #f8faff; }
+
+.factura-opcion-acciones { display: flex; gap: 6px; flex-shrink: 0; }
+
+.factura-opcion-saldada .factura-opcion-monto { color: var(--verde, #12683a); }
+
+.titulo-facturas-ciclo {
+    margin: 14px 0 7px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--texto-secundario);
 }
 
 .lista-facturas .estado-vacio { padding: 18px; font-size: 12.5px; }
