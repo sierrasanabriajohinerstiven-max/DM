@@ -247,6 +247,14 @@ class AppBridge(QObject):
     # ---------- Zonas: el territorio repartido, con lo que cubre cada una ----------
 
     @Slot(result=str)
+    def listarUbicacionesConZona(self):
+        return json.dumps(self.ubicacion_controller.listar_con_zona())
+
+    @Slot(result=str)
+    def listarZonasSimples(self):
+        return json.dumps(self.ubicacion_controller.zonas_simples())
+
+    @Slot(result=str)
     def listarZonasConUbicaciones(self):
         return json.dumps(self.ubicacion_controller.listar_zonas())
 

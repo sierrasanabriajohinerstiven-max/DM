@@ -34,6 +34,32 @@ class UbicacionController:
                 .all()
             )
 
+    def listar_con_zona(self) -> list[dict]:
+        """El catalogo tal cual, con una columna que dice a que zona pertenece."""
+        with SessionLocal() as session:
+            ubicaciones = (
+                session.query(Ubicacion)
+                .options(joinedload(Ubicacion.zona))
+                .order_by(Ubicacion.departamento, Ubicacion.municipio)
+                .all()
+            )
+            return [
+                {
+                    **_fila_ubicacion(u),
+                    "zona": (u.zona.nombre if u.zona and u.zona.nombre else ""),
+                }
+                for u in ubicaciones
+            ]
+
+    def zonas_simples(self) -> list[dict]:
+        """Solo id y nombre: es lo que hace falta para elegir zona al crear."""
+        with SessionLocal() as session:
+            return [
+                {"id": z.id, "nombre": z.nombre}
+                for z in session.query(Zona).order_by(Zona.nombre).all()
+                if (z.nombre or "").strip()
+            ]
+
     # ------------------------------------------------------------------ zonas
 
     def listar_zonas(self) -> dict:
@@ -146,20 +172,23 @@ class UbicacionController:
 
     # ------------------------------------------------------------ ubicaciones
 
-    @staticmethod
-    def _falta_en_ubicacion(datos: dict) -> str:
-        if not (datos.get("departamento") or "").strip():
-            return "Falta el departamento."
-        if not (datos.get("municipio") or "").strip():
-            return "Falta el municipio."
-        return ""
+    CAMPOS = ("departamento", "municipio", "centro_poblado", "corregimiento", "barrio")
+
+    @classmethod
+    def _falta_en_ubicacion(cls, datos: dict) -> str:
+        """Basta con uno. No se exige el juego completo porque muchas veces no
+        existe: un municipio puede no tener corregimiento, y de un barrio puede
+        interesar solo el nombre. Vacia del todo si es un error."""
+        if any((datos.get(c) or "").strip() for c in cls.CAMPOS):
+            return ""
+        return "Llena al menos uno de los campos."
 
     @staticmethod
     def _nueva_ubicacion(datos: dict, zona_id: int | None) -> Ubicacion:
         return Ubicacion(
             zona_id=zona_id,
-            departamento=datos["departamento"].strip(),
-            municipio=datos["municipio"].strip(),
+            departamento=(datos.get("departamento") or "").strip(),
+            municipio=(datos.get("municipio") or "").strip(),
             centro_poblado=(datos.get("centro_poblado") or "").strip() or None,
             corregimiento=(datos.get("corregimiento") or "").strip() or None,
             barrio=(datos.get("barrio") or "").strip() or None,
@@ -185,8 +214,8 @@ class UbicacionController:
             ubicacion = session.get(Ubicacion, ubicacion_id)
             if ubicacion is None:
                 return {"ok": False, "error": "No se encontró la ubicación."}
-            ubicacion.departamento = datos["departamento"].strip()
-            ubicacion.municipio = datos["municipio"].strip()
+            ubicacion.departamento = (datos.get("departamento") or "").strip()
+            ubicacion.municipio = (datos.get("municipio") or "").strip()
             ubicacion.centro_poblado = (datos.get("centro_poblado") or "").strip() or None
             ubicacion.corregimiento = (datos.get("corregimiento") or "").strip() or None
             ubicacion.barrio = (datos.get("barrio") or "").strip() or None
