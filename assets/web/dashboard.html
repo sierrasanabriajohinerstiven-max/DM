@@ -1186,6 +1186,7 @@
                     <div class="calendario-leyenda">
                         <span><i class="punto-leyenda punto-asignacion"></i> Asignaciones</span>
                         <span><i class="punto-leyenda punto-cierre"></i> Cierres</span>
+                        <span><i class="punto-leyenda punto-abono"></i> Abonos</span>
                     </div>
 
                     <div class="calendario-chispas-pie">
@@ -1229,6 +1230,16 @@
                                     <span class="opcion-dia-textos">
                                         <span class="opcion-dia-titulo">Cierre de mercancía</span>
                                         <span class="opcion-dia-subtitulo">Cuentas cerradas este día</span>
+                                    </span>
+                                    <svg class="opcion-dia-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                </button>
+                                <button class="opcion-dia-calendario opcion-dia-abono" id="btn-calendario-dia-abonos">
+                                    <span class="opcion-dia-icono">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>
+                                    </span>
+                                    <span class="opcion-dia-textos">
+                                        <span class="opcion-dia-titulo">Abonos</span>
+                                        <span class="opcion-dia-subtitulo">Pagos que hicieron los vendedores</span>
                                     </span>
                                     <svg class="opcion-dia-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                                 </button>
@@ -1292,7 +1303,28 @@
                             </div>
                         </div>
 
-                        <!-- Vista 4: productos que ingresaron ese dia a la mercancia del vendedor -->
+                        <!-- Vista 4: abonos del dia -->
+                        <div id="calendario-dia-vista-abonos" style="display:none;">
+                            <div class="grid-stats grid-stats-calendario">
+                                <div class="tarjeta stat-card stat-card--naranja">
+                                    <div class="stat-label">Dinero abonado</div>
+                                    <div class="stat-valor" id="calendario-dinero-abonado">$0</div>
+                                </div>
+                            </div>
+
+                            <p class="modal-subtitulo">Abonos de los vendedores</p>
+                            <div class="tabla-scroll-modal">
+                                <table class="tabla-inventario" id="tabla-calendario-abonos">
+                                    <thead><tr><th>Hora</th><th>Vendedor</th><th>Factura abonada</th><th>Monto</th></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                                <div class="estado-vacio" id="vacio-calendario-abonos" style="padding:16px; display:none;">
+                                    <p>Sin abonos este día.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vista 5: productos que ingresaron ese dia a la mercancia del vendedor -->
                         <div id="calendario-dia-vista-lista" style="display:none;">
                             <p class="modal-subtitulo-texto">
                                 <strong id="lista-asignacion-dia-vendedor"></strong> — ingreso del <strong id="lista-asignacion-dia-fecha"></strong>
@@ -2368,6 +2400,7 @@
                     <div class="calendario-leyenda">
                         <span><i class="punto-leyenda punto-asignacion"></i> Asignaciones</span>
                         <span><i class="punto-leyenda punto-cierre"></i> Cierres</span>
+                        <span><i class="punto-leyenda punto-abono"></i> Abonos</span>
                     </div>
                 </div>
             </div>
@@ -2379,17 +2412,41 @@
                 <!-- Sub-vista: menu del dia -->
                 <div id="panel-dia-vista-menu">
                     <div class="menu-dia-calendario">
-                        <button class="boton-primario" id="btn-panel-dia-asignacion">Asignación</button>
-                        <button class="boton-primario" id="btn-panel-dia-cierre">Cierre de mercancía</button>
+                        <button class="opcion-dia-calendario opcion-dia-asignacion" id="btn-panel-dia-asignacion">
+                            <span class="opcion-dia-icono">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="14" height="11" rx="1.5"/><path d="M15 10h4l3 3v4h-7z"/><circle cx="6" cy="19" r="1.6"/><circle cx="17.5" cy="19" r="1.6"/></svg>
+                            </span>
+                            <span class="opcion-dia-textos">
+                                <span class="opcion-dia-titulo">Asignación</span>
+                                <span class="opcion-dia-subtitulo">Mercancía entregada este día</span>
+                            </span>
+                            <svg class="opcion-dia-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
+                        <button class="opcion-dia-calendario opcion-dia-cierre" id="btn-panel-dia-cierre">
+                            <span class="opcion-dia-icono">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m8.5 15 2.2 2.2L15.5 13"/></svg>
+                            </span>
+                            <span class="opcion-dia-textos">
+                                <span class="opcion-dia-titulo">Cierre de mercancía</span>
+                                <span class="opcion-dia-subtitulo">Cuentas cerradas este día</span>
+                            </span>
+                            <svg class="opcion-dia-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
+                        <button class="opcion-dia-calendario opcion-dia-abono" id="btn-panel-dia-abonos">
+                            <span class="opcion-dia-icono">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>
+                            </span>
+                            <span class="opcion-dia-textos">
+                                <span class="opcion-dia-titulo">Abonos</span>
+                                <span class="opcion-dia-subtitulo">Pagos que hizo este día</span>
+                            </span>
+                            <svg class="opcion-dia-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
                     </div>
                 </div>
 
                 <!-- Sub-vista: asignacion del dia -->
                 <div id="panel-dia-vista-asignacion" style="display:none;">
-                    <button class="boton-secundario boton-volver-dia" id="btn-panel-dia-volver-asignacion">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                        Volver
-                    </button>
                     <div class="grid-stats grid-stats-calendario">
                         <div class="tarjeta stat-card stat-card--verde">
                             <div class="stat-label">Entregado</div>
@@ -2422,10 +2479,6 @@
 
                 <!-- Sub-vista: cierre del dia -->
                 <div id="panel-dia-vista-cierre" style="display:none;">
-                    <button class="boton-secundario boton-volver-dia" id="btn-panel-dia-volver-cierre">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                        Volver
-                    </button>
                     <div class="grid-stats grid-stats-calendario">
                         <div class="tarjeta stat-card stat-card--azul">
                             <div class="stat-label">Recibido</div>
@@ -2445,6 +2498,27 @@
                         </table>
                         <div class="estado-vacio" id="vacio-panel-dia-cierres" style="padding:16px; display:none;">
                             <p>Sin cierres este día.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-vista: abonos del dia -->
+                <div id="panel-dia-vista-abonos" style="display:none;">
+                    <div class="grid-stats grid-stats-calendario">
+                        <div class="tarjeta stat-card stat-card--naranja">
+                            <div class="stat-label">Abonado</div>
+                            <div class="stat-valor" id="panel-dia-dinero-abonado">$0</div>
+                        </div>
+                    </div>
+
+                    <p class="modal-subtitulo">Abonos del vendedor</p>
+                    <div class="tabla-scroll-modal">
+                        <table class="tabla-inventario" id="panel-dia-tabla-abonos">
+                            <thead><tr><th>Hora</th><th>Factura abonada</th><th>Monto</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                        <div class="estado-vacio" id="vacio-panel-dia-abonos" style="padding:16px; display:none;">
+                            <p>Sin abonos este día.</p>
                         </div>
                     </div>
                 </div>
