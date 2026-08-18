@@ -3905,26 +3905,81 @@ table.factura-productos td {
 table.factura-productos td.nombre,
 table.factura-productos td.desc { text-align: left; }
 
-/* Un nombre que no cabe en una linea se lleva el alto de la fila siguiente y se
-   parte en dos renglones, con la letra de siempre. Encoger la letra era la otra
-   salida, pero a 5.6pt deja de leerse en papel. El reparto en hojas cuenta esta
-   fila como dos: ver pesoItem() en dashboard.js. */
-table.factura-productos tr.fila-doble td {
-    height: calc(var(--factura-alto-fila) * 2);
+/* Nombres y descripciones largos: se encoge la letra en vez de cortar el texto.
+   La altura de fila es fija (el reparto en hojas depende de ella), así que
+   crecer hacia abajo no es opción; achicar sí, y a estos tamaños se sigue
+   leyendo bien en papel. Los cortes van en claseTextoLargo() de dashboard.js. */
+table.factura-productos td.largo {
+    font-size: 6.6pt;
+    letter-spacing: -0.01em;
 }
 
-table.factura-productos tr.fila-doble td.nombre {
+/* Los nombres muy largos no caben ni encogiendo la letra, así que se reparten
+   en dos renglones dentro de la misma fila. El recorte a dos líneas va en el
+   <span> y no en la celda: si la celda creciera, se descuadraría el alto de la
+   hoja y el reparto en páginas. */
+table.factura-productos td.muy-largo {
+    font-size: 5.6pt;
+    letter-spacing: -0.02em;
     white-space: normal;
 }
 
-table.factura-productos tr.fila-doble td.nombre span {
+table.factura-productos td.muy-largo span {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    line-height: 1.2;
+    line-height: 1.05;
     overflow-wrap: anywhere;
 }
+
+table.factura-productos td.sin-borde {
+    border-left: none;
+    border-bottom: none;
+}
+
+table.factura-productos td.rotulo-total {
+    text-align: right;
+    font-weight: 800;
+    color: #1226a8;
+    font-size: 8.5pt;
+    height: 0.62cm;
+}
+
+table.factura-productos td.valor-total {
+    font-weight: 800;
+    color: #101010;
+    font-size: 9.5pt;
+    text-align: left;
+    height: 0.62cm;
+}
+
+table.factura-productos td.valor-total .simbolo {
+    color: #1226a8;
+    font-size: 11pt;
+    margin-right: 0.18cm;
+}
+
+/* ----- Total en letras ----- */
+
+.factura-letras {
+    border: 1.4px solid #1226a8;
+    border-radius: 2px;
+    padding: 0.22cm 0.28cm 0.26cm;
+    margin-top: 0.3cm;
+}
+
+.factura-letras .primera {
+    display: flex;
+    align-items: baseline;
+    gap: 0.18cm;
+    font-size: 8.5pt;
+    font-weight: 800;
+    margin-bottom: 0.3cm;
+}
+
+.factura-letras .primera .factura-campo { flex: 1; }
+.factura-letras .segunda { border-bottom: 1px solid #1226a8; height: 1px; }
 
 /* ----- Listado de clientes -----
    Veinte renglones numerados, con hueco para llenar a mano los que sobren: la
