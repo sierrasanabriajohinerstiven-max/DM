@@ -4642,3 +4642,8 @@ table.cierre-tabla td.valor {
 .lista-facturas .factura-opcion { border-bottom-color: var(--tabla-hueso-borde); }
 .lista-facturas .factura-opcion:hover { background: var(--tabla-hueso-hover); }
 .lista-facturas.en-ficha .factura-opcion:hover { background: var(--tabla-hueso-hover); }
+
+/* Los dos accesos del dashboard del vendedor van con emoji: se distinguen de un
+   vistazo entre los botones grises de la ficha. */
+.boton-emoji { display: inline-flex; align-items: center; gap: 7px; }
+.boton-emoji .emoji { font-size: 15px; line-height: 1; }
