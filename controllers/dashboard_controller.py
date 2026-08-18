@@ -68,6 +68,85 @@ def _recaudado(session, desde: date, hasta: date, empleado_id: int | None = None
     return round(float(consulta_ventas.scalar() or 0) + float(consulta_abonos.scalar() or 0), 2)
 
 
+# Franja del dia en que la empresa trabaja. Fuera de ella la linea seria una
+# fila de ceros que no dice nada y solo aplasta las horas que si tienen venta.
+HORA_INICIO_JORNADA = 6
+HORA_FIN_JORNADA = 20
+
+
+def _ventas_por_hora_hoy(session, empleado_id: int | None = None) -> list[dict]:
+    """Lo vendido hoy, hora por hora. Es la linea de la tarjeta de ventas de hoy."""
+    hoy = date.today()
+    inicio = datetime.combine(hoy, datetime.min.time())
+    fin = inicio + timedelta(days=1)
+
+    consulta = (
+        session.query(
+            Venta.fecha,
+            func.sum(VentaDetalle.cantidad * VentaDetalle.precio_unitario),
+        )
+        .join(VentaDetalle, VentaDetalle.venta_id == Venta.id)
+        .filter(Venta.fecha >= inicio, Venta.fecha < fin)
+        .group_by(Venta.id)
+    )
+    if empleado_id is not None:
+        consulta = consulta.filter(Venta.empleado_id == empleado_id)
+
+    por_hora: dict[int, float] = {}
+    for fecha, total in consulta.all():
+        por_hora[fecha.hour] = por_hora.get(fecha.hour, 0.0) + float(total or 0)
+
+    # Lo vendido antes de abrir o despues de cerrar no se pierde: se recuesta
+    # contra la primera o la ultima hora de la franja, que es donde el ojo lo
+    # va a buscar.
+    for hora, monto in list(por_hora.items()):
+        if hora < HORA_INICIO_JORNADA:
+            por_hora[HORA_INICIO_JORNADA] = por_hora.get(HORA_INICIO_JORNADA, 0.0) + monto
+            del por_hora[hora]
+        elif hora > HORA_FIN_JORNADA:
+            por_hora[HORA_FIN_JORNADA] = por_hora.get(HORA_FIN_JORNADA, 0.0) + monto
+            del por_hora[hora]
+
+    return [
+        {"etiqueta": f"{h}:00", "monto": round(por_hora.get(h, 0.0), 2)}
+        for h in range(HORA_INICIO_JORNADA, HORA_FIN_JORNADA + 1)
+    ]
+
+
+def _ventas_por_dia_mes(session, empleado_id: int | None = None) -> list[dict]:
+    """Lo vendido cada dia del mes hasta hoy. Son las barras de la tarjeta del mes.
+
+    Solo hasta hoy: pintar el resto del mes como barras en cero haria parecer
+    que las ventas se derrumbaron, cuando esos dias todavia no han pasado.
+    """
+    hoy = date.today()
+    inicio_mes, _ = _rango_mes(hoy)
+    inicio = datetime.combine(inicio_mes, datetime.min.time())
+    fin = datetime.combine(hoy + timedelta(days=1), datetime.min.time())
+
+    consulta = (
+        session.query(
+            Venta.fecha,
+            func.sum(VentaDetalle.cantidad * VentaDetalle.precio_unitario),
+        )
+        .join(VentaDetalle, VentaDetalle.venta_id == Venta.id)
+        .filter(Venta.fecha >= inicio, Venta.fecha < fin)
+        .group_by(Venta.id)
+    )
+    if empleado_id is not None:
+        consulta = consulta.filter(Venta.empleado_id == empleado_id)
+
+    por_dia: dict[int, float] = {}
+    for fecha, total in consulta.all():
+        dia = fecha.day if hasattr(fecha, "day") else fecha
+        por_dia[dia] = por_dia.get(dia, 0.0) + float(total or 0)
+
+    return [
+        {"etiqueta": str(d), "monto": round(por_dia.get(d, 0.0), 2)}
+        for d in range(1, hoy.day + 1)
+    ]
+
+
 class DashboardController:
     def resumen(self) -> dict:
         with SessionLocal() as session:
@@ -98,6 +177,9 @@ class DashboardController:
                     "clientes": deudas_clientes,
                 },
                 "inventario_total": inventario_total,
+                # Las minigraficas de las dos tarjetas de ventas.
+                "chispa_hoy": _ventas_por_hora_hoy(session),
+                "chispa_mes": _ventas_por_dia_mes(session),
             }
 
     def productos_bajo_stock(self) -> list[dict]:
@@ -385,6 +467,7 @@ class DashboardController:
             return {
                 "ok": True,
                 "ventas_mes": _facturado(session, inicio_mes, fin_mes, empleado_id),
+                "chispa_mes": _ventas_por_dia_mes(session, empleado_id),
                 "recaudado_mes": _recaudado(session, inicio_mes, fin_mes, empleado_id),
                 "abonado_mes": round(float(abonado_mes or 0), 2),
                 "deudas_pendientes": {

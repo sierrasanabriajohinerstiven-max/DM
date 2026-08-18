@@ -804,7 +804,10 @@ body {
 }
 
 .stat-card {
-    padding: 18px;
+    /* Color por defecto: el rotulo y la chispa lo usan, y una tarjeta a la que
+       se le olvide su modificador de color no puede quedar sin nada. */
+    --acento: var(--azul-claro);
+    padding: 18px 18px 16px;
     position: relative;
     overflow: hidden;
 }
@@ -814,39 +817,65 @@ body {
     transform: translateY(-2px);
 }
 
+/* El icono y el rotulo van juntos en una linea. Antes el icono iba solo
+   arriba y el rotulo debajo, y la tarjeta gastaba dos renglones en decir de
+   que era. */
+.stat-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 11px;
+}
+
 .stat-icono {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     background: var(--acento);
     color: white;
-    margin-bottom: 12px;
+    flex-shrink: 0;
 }
 
 .stat-label {
     font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    color: var(--texto-terciario);
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    /* Del color de su tarjeta: es lo que amarra el rotulo con su icono. */
+    color: var(--acento);
     text-transform: uppercase;
+    line-height: 1.25;
 }
 
 .stat-valor {
-    font-size: 23px;
+    font-size: 26px;
     font-weight: 700;
     color: var(--texto-principal);
-    letter-spacing: -0.2px;
-    margin: 3px 0 3px;
+    letter-spacing: -0.4px;
+    margin: 0 0 3px;
     font-variant-numeric: tabular-nums;
 }
 
 .stat-sub {
     font-size: 11.5px;
     font-weight: 600;
-    color: var(--acento);
+    color: var(--texto-terciario);
+}
+
+/* La minigrafica: el pulso de la cifra de arriba, sin ejes ni numeros. Es para
+   ver la forma de un vistazo, no para leer valores. */
+.stat-chispa {
+    margin-top: 10px;
+    height: 30px;
+}
+
+.stat-chispa svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
 }
 
 .stat-card--azul { --acento: var(--azul-claro); }
@@ -2870,10 +2899,111 @@ table.tabla-inventario tr:last-child td {
     border-color: var(--azul-claro);
 }
 
+/* Los errores eran una linea de letra roja pequeña debajo del formulario: se
+   confundia con el resto del texto y era facil no verla. Ahora cada uno es un
+   panel con su icono, su fondo y su franja al lado. Se hace desde aqui y no
+   cambiando los mensajes uno por uno porque son mas de veinte repartidos por
+   toda la aplicacion y todos se muestran con la misma linea de codigo: asi
+   ninguno se queda atras. */
 .texto-error {
+    position: relative;
+    padding: 11px 13px 11px 40px;
+    margin: 0 0 12px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-left: 3px solid var(--rojo);
+    border-radius: 9px;
+    color: #991b1b;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    text-align: left;
+}
+
+.texto-error::before {
+    content: "";
+    position: absolute;
+    left: 13px;
+    top: 11px;
+    width: 17px;
+    height: 17px;
+    background: var(--rojo);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z'/%3E%3Cline x1='12' y1='9' x2='12' y2='13'/%3E%3Cline x1='12' y1='17' x2='12.01' y2='17'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z'/%3E%3Cline x1='12' y1='9' x2='12' y2='13'/%3E%3Cline x1='12' y1='17' x2='12.01' y2='17'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ----- El aviso que se abre solo, cuando no hay formulario donde ponerlo ----- */
+.modal-aviso {
+    width: min(430px, 92vw);
+    text-align: left;
+}
+
+.aviso-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.aviso-icono {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fef2f2;
     color: var(--rojo);
-    font-size: 12px;
-    margin: 0 0 10px;
+    flex-shrink: 0;
+}
+
+.aviso-cabecera h3 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.3;
+}
+
+.aviso-texto {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--texto-secundario);
+    line-height: 1.5;
+}
+
+/* Lo que exactamente lo esta bloqueando, cada cosa en su renglon: en un parrafo
+   corrido «2 asignaciones, 1 venta y 5 deudas» se lee como una sola frase larga
+   y no como una lista de cosas por resolver. */
+.aviso-lista {
+    margin: 0 0 4px;
+    padding: 0;
+    list-style: none;
+}
+
+.aviso-lista li {
+    position: relative;
+    padding: 8px 12px 8px 30px;
+    margin-bottom: 6px;
+    background: var(--tabla-hueso);
+    border: 1px solid var(--tabla-hueso-borde);
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--texto-principal);
+}
+
+.aviso-lista li::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 13px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--rojo);
+}
+
+.aviso-lista:empty {
+    display: none;
 }
 
 .texto-pendiente-resaltado {
@@ -4578,6 +4708,15 @@ table.cierre-tabla td.valor {
 
 #personas-vista-dashboard .grid-stats .stat-sub {
     font-size: 13px;
+}
+
+#personas-vista-dashboard .grid-stats .stat-icono {
+    width: 48px;
+    height: 48px;
+}
+
+#personas-vista-dashboard .grid-stats .stat-chispa {
+    height: 36px;
 }
 
 /* Con la ventana angosta no caben cuatro sin apretar las cifras. */
