@@ -1157,7 +1157,7 @@
         tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const v = buscar(btn);
-                if (v) abrirPanelVendedor(v);
+                if (v) abrirDashboardVendedor(v);
             });
         });
 
@@ -1186,6 +1186,7 @@
     const renderizarVendedores = renderizarPersonas;
 
     function cargarPersonas() {
+        mostrarVistaPersonas("tabla");
         cargarZonasParaFichas();
         cargarClientes();
         cargarVendedores();
@@ -3913,6 +3914,167 @@
             prepararListadoClientes(datos, clientes);
             bridge.imprimirFactura();
         });
+    });
+
+    // ---------- Dashboard de un vendedor ----------
+    // Se abre desde el ojo de la tabla y reemplaza la vista, en vez de asomarse
+    // en un panel: lo que se viene a mirar aqui es como le fue en un ciclo, y eso
+    // no cabe en una ventanita. La ficha corta va arriba porque nombre, zona y
+    // telefono son lo que se consulta a diario; el resto queda a un boton.
+    let dashVendedor = null;
+    let dashCiclos = [];
+
+    function mostrarVistaPersonas(vista) {
+        document.getElementById("personas-vista-tabla").style.display =
+            vista === "tabla" ? "block" : "none";
+        document.getElementById("personas-vista-dashboard").style.display =
+            vista === "dashboard" ? "block" : "none";
+    }
+
+    function abrirDashboardVendedor(vendedor) {
+        dashVendedor = vendedor;
+        document.getElementById("dash-vendedor-titulo").textContent = `Resumen · ${vendedor.nombre}`;
+        document.getElementById("dash-vendedor-iniciales").textContent = inicialesDeNombre(vendedor.nombre);
+        document.getElementById("dash-vendedor-nombre").textContent = vendedor.nombre;
+        document.getElementById("dash-vendedor-documento").textContent = vendedor.identificacion || "—";
+        document.getElementById("dash-vendedor-zona").textContent = vendedor.zona || "Sin zona";
+        document.getElementById("dash-vendedor-telefono").textContent = vendedor.telefono || "—";
+        mostrarVistaPersonas("dashboard");
+
+        bridge.obtenerEstadoCuentaVendedor(vendedor.id, (json) => {
+            const datos = JSON.parse(json);
+            dashCiclos = datos.ok ? datos.ciclos : [];
+
+            const select = document.getElementById("dash-ciclo");
+            const hay = dashCiclos.length > 0;
+            document.getElementById("dash-contenido").style.display = hay ? "block" : "none";
+            document.getElementById("dash-sin-ciclos").style.display = hay ? "none" : "block";
+            select.disabled = !hay;
+            if (!hay) {
+                select.innerHTML = `<option value="">Sin ciclos</option>`;
+                document.getElementById("dash-estado-ciclo").textContent = "";
+                return;
+            }
+
+            // estado_cuenta ya los devuelve del mas reciente al mas viejo, que es
+            // el orden en que se consultan.
+            select.innerHTML = dashCiclos
+                .map((c) => `<option value="${c.asignacion_id}">${esc(c.periodo)}</option>`)
+                .join("");
+            select.value = String(dashCiclos[0].asignacion_id);
+            mostrarCicloVendedor(dashCiclos[0].asignacion_id);
+        });
+    }
+
+    function mostrarCicloVendedor(asignacionId) {
+        const ciclo = dashCiclos.find((c) => c.asignacion_id === asignacionId);
+        if (!ciclo) return;
+
+        document.getElementById("dash-estado-ciclo").innerHTML =
+            `<span class="etiqueta-estado ${ciclo.cerrada ? "cerrada" : "abierta"}">${
+                ciclo.cerrada ? "cerrado" : "abierto"
+            }</span> · salió el ${ciclo.creada || "—"}`;
+
+        // Las cuentas del ciclo ya vienen con el estado de cuenta; el detalle fino
+        // (productos, ventas, plata) se pide aparte para no traerlo todo siempre.
+        const par = (id, valor) => {
+            document.getElementById(id).textContent = formatoMoneda(valor);
+        };
+        par("dash-recibido", ciclo.recibido);
+        par("dash-abonado", ciclo.abonado);
+        par("dash-devuelto-valor", ciclo.devuelto);
+        par("dash-saldo", ciclo.saldo);
+        document.getElementById("dash-saldo").className = "stat-valor " + claseSaldo(ciclo.saldo);
+
+        pintarFacturasDelCiclo(ciclo);
+
+        bridge.obtenerDetalleMercancia(asignacionId, (json) => {
+            const d = JSON.parse(json);
+            if (!d.ok) return;
+            const conSub = (id, valor, unidades) => {
+                document.getElementById(id).textContent = formatoMoneda(valor);
+                document.getElementById(`${id}-sub`).textContent = `${unidades} unidades`;
+            };
+            conSub("dash-entregada", d.valores.recibida, d.unidades.recibida);
+            conSub("dash-vendida", d.valores.vendida, d.unidades.vendida);
+            conSub("dash-devuelta", d.valores.volvio, d.unidades.volvio);
+            conSub("dash-en-mano", d.valores.en_poder, d.unidades.en_poder);
+
+            document.getElementById("dash-plata").textContent = d.ventas.length
+                ? `Facturó ${formatoMoneda(d.plata.facturado)}, cobró de contado ${formatoMoneda(
+                      d.plata.cobrado_de_contado
+                  )}` +
+                  (d.plata.abonado_despues > 0
+                      ? `, le abonaron después ${formatoMoneda(d.plata.abonado_despues)}`
+                      : "") +
+                  `, y le quedan por cobrar ${formatoMoneda(d.plata.por_cobrar)}.`
+                : "Todavía no se ha registrado ninguna venta de esta mercancía.";
+
+            document.getElementById("dash-tabla-productos").innerHTML = d.productos.length
+                ? d.productos
+                      .map(
+                          (x) => `<tr>
+                            <td>${esc(x.nombre)}</td><td>${x.recibida}</td>
+                            <td>${x.vendida || "—"}</td><td>${x.devuelta || "—"}</td>
+                            <td>${x.sobrante ? `${x.sobrante}${x.sobrante_resuelto ? "" : " (sin resolver)"}` : "—"}</td>
+                            <td>${x.en_poder}</td><td>${formatoMoneda(x.valor)}</td>
+                          </tr>`
+                      )
+                      .join("")
+                : `<tr><td colspan="7">Sin productos en este ciclo.</td></tr>`;
+
+            document.getElementById("dash-tabla-ventas").innerHTML = d.ventas.length
+                ? d.ventas
+                      .map(
+                          (v) => `<tr>
+                            <td>${v.consecutivo}</td><td>${v.fecha}</td><td>${esc(v.cliente)}</td>
+                            <td>${v.unidades}</td><td>${formatoMoneda(v.total)}</td>
+                            <td>${formatoMoneda(v.cobrado)}</td>
+                            <td class="${v.fiado > 0.5 ? "saldo-pendiente" : ""}">${
+                              v.fiado ? formatoMoneda(v.fiado) : "—"
+                          }</td>
+                          </tr>`
+                      )
+                      .join("")
+                : `<tr><td colspan="7">Sin ventas registradas.</td></tr>`;
+        });
+    }
+
+    // Las facturas del ciclo se muestran igual que en el estado de cuenta, con su
+    // ojo y su boton de abonar: es el mismo trabajo desde otra puerta.
+    function pintarFacturasDelCiclo(ciclo) {
+        const caja = document.getElementById("dash-facturas");
+        const facturas = ciclo.facturas || [];
+        caja.innerHTML = listaFacturasHTML(facturas, "Este ciclo no tiene facturas de entrega.");
+        activarListaFacturas(caja, facturas, {
+            ver: (f) =>
+                abrirVisorDocumento(
+                    f.numero_crudo ? porRecibo(f.numero_crudo) : porEntregaLote(f.entrega_id),
+                    "Entrega a vendedor"
+                ),
+            abonar: (f) => abrirModalAbono(dashVendedor, ciclo.periodo, f),
+        });
+    }
+
+    document.getElementById("dash-ciclo").addEventListener("change", (e) => {
+        mostrarCicloVendedor(parseInt(e.target.value, 10));
+    });
+
+    document.getElementById("btn-volver-dashboard-vendedor").addEventListener("click", () => {
+        mostrarVistaPersonas("tabla");
+        dashVendedor = null;
+    });
+
+    // La ficha completa y el calendario siguen viviendo en el panel de siempre:
+    // el dashboard es otra puerta, no un reemplazo de lo que ya funcionaba.
+    document.getElementById("btn-dash-info").addEventListener("click", () => {
+        if (dashVendedor) abrirPanelVendedor(dashVendedor);
+    });
+
+    document.getElementById("btn-dash-calendario").addEventListener("click", () => {
+        if (!dashVendedor) return;
+        abrirPanelVendedor(dashVendedor);
+        document.getElementById("btn-accion-panel-vendedor").click();
     });
 
     // ---------- Visor de documentos ----------
