@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QUrl
+from PySide6.QtCore import QEvent, QPoint, QUrl, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QMainWindow, QMenu, QVBoxLayout, QWidget
 
 from utils.recursos import ruta_recurso
 from utils.tema_ventana import aplicar_barra_titulo_azul, forzar_repintado_webview
@@ -12,6 +12,27 @@ from views.app_bridge import AppBridge
 
 WEB_DIR = ruta_recurso("assets", "web")
 ICONO_PATH = ruta_recurso("assets", "icono.ico")
+
+# Los mismos azules de la aplicacion, escritos aqui porque este menu lo dibuja
+# Qt y no la pagina: no puede leer las variables del CSS.
+ESTILO_MENU = """
+QMenu {
+    background: #ffffff;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 6px;
+    color: #111827;
+    font-size: 13px;
+}
+QMenu::item {
+    padding: 8px 26px 8px 14px;
+    border-radius: 7px;
+}
+QMenu::item:selected {
+    background: #1d4ed8;
+    color: #ffffff;
+}
+"""
 
 
 class MainWindow(QMainWindow):
@@ -29,6 +50,11 @@ class MainWindow(QMainWindow):
         self.channel.registerObject("bridge", self.bridge)
 
         self.view = QWebEngineView()
+        # Qt trae su propio menu de clic derecho, con opciones de navegador:
+        # atras, recargar, guardar pagina y ver codigo fuente. Ninguna tiene
+        # sentido aqui y la ultima abre el HTML interno, asi que se reemplaza.
+        self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.view.customContextMenuRequested.connect(self._menu_contextual)
         self.view.page().setWebChannel(self.channel)
         self.view.load(QUrl.fromLocalFile(str(WEB_DIR / "dashboard.html")))
         self.bridge.set_view(self.view)
@@ -40,6 +66,20 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(contenedor)
 
         self.login_window = None
+
+    def crear_menu_contextual(self) -> QMenu:
+        """Un solo Actualizar: es lo unico que hace falta del clic derecho.
+
+        Va aparte de mostrarlo para poder revisarlo sin abrir el menu, que al
+        desplegarse bloquea hasta que alguien elige.
+        """
+        menu = QMenu(self.view)
+        menu.setStyleSheet(ESTILO_MENU)
+        menu.addAction("Actualizar", self.view.reload)
+        return menu
+
+    def _menu_contextual(self, punto: QPoint):
+        self.crear_menu_contextual().exec(self.view.mapToGlobal(punto))
 
     def _cerrar_sesion(self):
         from views.login_window import LoginWindow
