@@ -4410,3 +4410,65 @@ table.cierre-tabla td.valor {
     font-size: 13px;
     max-width: 340px;
 }
+
+/* ----- Dashboard de un vendedor -----
+   Se abre desde el ojo de la tabla y ocupa la seccion entera. La ficha corta va
+   arriba: nombre, zona y telefono son lo que se consulta a diario, y el resto
+   de los datos queda a un boton para no llenar la pantalla de campos. */
+.dash-ficha {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+}
+
+.dash-ficha-datos { flex: 1; min-width: 0; }
+
+.dash-ficha-nombre {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
+
+.dash-ficha-linea {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: var(--texto-secundario);
+}
+
+.dash-ficha-linea strong { color: var(--texto-principal); font-weight: 600; }
+
+.dash-ficha-acciones { display: flex; gap: 8px; flex-shrink: 0; }
+
+.dash-barra-ciclo {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.dash-barra-ciclo .campo-modal { margin: 0; min-width: 220px; }
+
+.dash-estado-ciclo {
+    padding-bottom: 8px;
+    font-size: 12.5px;
+    color: var(--texto-secundario);
+}
+
+.dash-plata {
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: var(--texto-secundario);
+    line-height: 1.5;
+}
+
+.dash-subtitulo {
+    margin: 24px 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--texto-principal);
+}
