@@ -156,46 +156,44 @@
 
                 <div class="grid-stats">
                     <div class="tarjeta stat-card stat-card--azul">
-                        <div class="stat-icono">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        <div class="stat-cabecera">
+                            <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div>
+                            <div class="stat-label">Ventas hoy</div>
                         </div>
-                        <div class="stat-label">Ventas hoy</div>
                         <div class="stat-valor" id="stat-ventas-hoy">$0</div>
                         <div class="stat-sub" id="stat-ventas-hoy-sub">0 ventas</div>
+                        <div class="stat-chispa" id="chispa-ventas-hoy"></div>
                     </div>
-
                     <div class="tarjeta stat-card stat-card--verde">
-                        <div class="stat-icono">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                        <div class="stat-cabecera">
+                            <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></div>
+                            <div class="stat-label">Ventas este mes</div>
                         </div>
-                        <div class="stat-label">Ventas este mes</div>
                         <div class="stat-valor" id="stat-ventas-mes">$0</div>
                         <div class="stat-sub" id="stat-ventas-mes-sub">0 ventas</div>
+                        <div class="stat-chispa" id="chispa-ventas-mes"></div>
                     </div>
-
                     <div class="tarjeta stat-card stat-card--purpura">
-                        <div class="stat-icono">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                        <div class="stat-cabecera">
+                            <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></div>
+                            <div class="stat-label">Dinero recaudado</div>
                         </div>
-                        <div class="stat-label">Dinero recaudado</div>
                         <div class="stat-valor" id="stat-recaudado">$0</div>
                         <div class="stat-sub">Este mes</div>
                     </div>
-
                     <div class="tarjeta stat-card stat-card--naranja">
-                        <div class="stat-icono">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                        <div class="stat-cabecera">
+                            <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></div>
+                            <div class="stat-label">Deudas pendientes</div>
                         </div>
-                        <div class="stat-label">Deudas pendientes</div>
                         <div class="stat-valor" id="stat-deudas">$0</div>
                         <div class="stat-sub" id="stat-deudas-sub">0 clientes</div>
                     </div>
-
                     <div class="tarjeta stat-card stat-card--navy">
-                        <div class="stat-icono">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+                        <div class="stat-cabecera">
+                            <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></div>
+                            <div class="stat-label">Inventario total</div>
                         </div>
-                        <div class="stat-label">Inventario total</div>
                         <div class="stat-valor" id="stat-inventario">$0</div>
                         <div class="stat-sub">Valor del inventario</div>
                     </div>
@@ -423,23 +421,36 @@
 
                     <!-- Lo del mes: las mismas cifras del dashboard, pero suyas -->
                     <div class="grid-stats">
-                        <div class="tarjeta stat-card">
-                            <div class="stat-label">Ventas este mes</div>
+                        <div class="tarjeta stat-card stat-card--azul">
+                            <div class="stat-cabecera">
+                                <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div>
+                                <div class="stat-label">Ventas este mes</div>
+                            </div>
                             <div class="stat-valor" id="dashv-ventas">$0</div>
                             <div class="stat-sub" id="dashv-ventas-sub">0 ventas</div>
+                            <div class="stat-chispa" id="chispa-dashv-ventas"></div>
                         </div>
                         <div class="tarjeta stat-card stat-card--verde">
-                            <div class="stat-label">Dinero recaudado</div>
+                            <div class="stat-cabecera">
+                                <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></div>
+                                <div class="stat-label">Dinero recaudado</div>
+                            </div>
                             <div class="stat-valor" id="dashv-recaudado">$0</div>
                             <div class="stat-sub">Este mes</div>
                         </div>
-                        <div class="tarjeta stat-card">
-                            <div class="stat-label">Dinero abonado</div>
+                        <div class="tarjeta stat-card stat-card--purpura">
+                            <div class="stat-cabecera">
+                                <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg></div>
+                                <div class="stat-label">Dinero abonado</div>
+                            </div>
                             <div class="stat-valor" id="dashv-abonado">$0</div>
                             <div class="stat-sub">Entregado a la empresa</div>
                         </div>
                         <div class="tarjeta stat-card stat-card--naranja">
-                            <div class="stat-label">Deudas pendientes</div>
+                            <div class="stat-cabecera">
+                                <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></div>
+                                <div class="stat-label">Deudas pendientes</div>
+                            </div>
                             <div class="stat-valor" id="dashv-deudas">$0</div>
                             <div class="stat-sub" id="dashv-deudas-sub">0 clientes</div>
                         </div>
@@ -484,14 +495,38 @@
 
                     <div id="dash-contenido">
                         <div class="grid-stats grid-stats-calendario">
-                            <div class="tarjeta stat-card"><div class="stat-label">Mercancía entregada</div>
-                                <div class="stat-valor" id="dash-entregada">$0</div><div class="stat-sub" id="dash-entregada-sub"></div></div>
-                            <div class="tarjeta stat-card stat-card--verde"><div class="stat-label">Vendida</div>
-                                <div class="stat-valor" id="dash-vendida">$0</div><div class="stat-sub" id="dash-vendida-sub"></div></div>
-                            <div class="tarjeta stat-card stat-card--naranja"><div class="stat-label">Devuelta</div>
-                                <div class="stat-valor" id="dash-devuelta">$0</div><div class="stat-sub" id="dash-devuelta-sub"></div></div>
-                            <div class="tarjeta stat-card"><div class="stat-label">En su poder</div>
-                                <div class="stat-valor" id="dash-en-mano">$0</div><div class="stat-sub" id="dash-en-mano-sub"></div></div>
+                            <div class="tarjeta stat-card stat-card--azul">
+                                <div class="stat-cabecera">
+                                    <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="14" height="11" rx="1.5"/><path d="M15 10h4l3 3v4h-7z"/><circle cx="6" cy="19" r="1.6"/><circle cx="17.5" cy="19" r="1.6"/></svg></div>
+                                    <div class="stat-label">Mercancía entregada</div>
+                                </div>
+                                <div class="stat-valor" id="dash-entregada">$0</div>
+                                <div class="stat-sub" id="dash-entregada-sub"></div>
+                            </div>
+                            <div class="tarjeta stat-card stat-card--verde">
+                                <div class="stat-cabecera">
+                                    <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+                                    <div class="stat-label">Vendida</div>
+                                </div>
+                                <div class="stat-valor" id="dash-vendida">$0</div>
+                                <div class="stat-sub" id="dash-vendida-sub"></div>
+                            </div>
+                            <div class="tarjeta stat-card stat-card--naranja">
+                                <div class="stat-cabecera">
+                                    <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></div>
+                                    <div class="stat-label">Devuelta</div>
+                                </div>
+                                <div class="stat-valor" id="dash-devuelta">$0</div>
+                                <div class="stat-sub" id="dash-devuelta-sub"></div>
+                            </div>
+                            <div class="tarjeta stat-card stat-card--navy">
+                                <div class="stat-cabecera">
+                                    <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 3 14 2-5h7"/></svg></div>
+                                    <div class="stat-label">En su poder</div>
+                                </div>
+                                <div class="stat-valor" id="dash-en-mano">$0</div>
+                                <div class="stat-sub" id="dash-en-mano-sub"></div>
+                            </div>
                         </div>
 
                         <div class="fila-stats-cartera">
@@ -2824,6 +2859,25 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-restaurar">Cancelar</button>
             <button class="boton-primario boton-peligro" id="btn-confirmar-restaurar">Sí, restaurar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ---------- Modal: aviso ---------- -->
+<!-- Un solo panel para todos los avisos que hoy no tienen donde salir. El
+     titulo, el texto y la lista los pone quien lo abre. -->
+<div class="overlay-modal" id="overlay-aviso">
+    <div class="modal modal-aviso">
+        <div class="aviso-cabecera">
+            <div class="aviso-icono">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <h3 id="aviso-titulo">Aviso</h3>
+        </div>
+        <p class="aviso-texto" id="aviso-texto"></p>
+        <ul class="aviso-lista" id="aviso-lista"></ul>
+        <div class="modal-acciones">
+            <button class="boton-primario" id="btn-cerrar-aviso">Entendido</button>
         </div>
     </div>
 </div>

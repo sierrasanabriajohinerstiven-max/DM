@@ -1,3 +1,4 @@
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from datetime import date
@@ -6,7 +7,13 @@ from config import EMPRESA
 from database.db import SessionLocal
 from models.consecutivo import siguiente_numero_listado
 from models.cliente import Cliente, TipoCliente, TipoDocumento
+from models.deuda import Deuda
+from models.venta import Venta
 from models.zona import Zona
+
+
+def _en_plural(cantidad: int, singular: str, plural: str) -> str:
+    return f"{cantidad} {singular if cantidad == 1 else plural}" 
 
 
 class ClienteController:
@@ -89,12 +96,48 @@ class ClienteController:
             _ = cliente.zona.nombre  # fuerza la carga antes de cerrar la sesion
             return cliente
 
-    def eliminar(self, cliente_id: int) -> None:
+    def eliminar(self, cliente_id: int) -> dict:
+        """Borra al cliente, salvo que tenga historial.
+
+        Con deudas encima el borrado fallaba con una excepcion que moria dentro
+        del slot de Qt, asi que en la aplicacion no pasaba nada visible. Con solo
+        ventas era peor: se borraba y las facturas quedaban apuntando a un
+        cliente inexistente.
+        """
         with SessionLocal() as session:
             cliente = session.get(Cliente, cliente_id)
-            if cliente is not None:
-                session.delete(cliente)
-                session.commit()
+            if cliente is None:
+                return {"ok": True}
+
+            deudas = (
+                session.query(func.count(Deuda.id))
+                .filter(Deuda.cliente_id == cliente_id)
+                .scalar()
+            )
+            ventas = (
+                session.query(func.count(Venta.id))
+                .filter(Venta.cliente_id == cliente_id)
+                .scalar()
+            )
+
+            motivos = []
+            if ventas:
+                motivos.append(_en_plural(ventas, "venta registrada", "ventas registradas"))
+            if deudas:
+                motivos.append(_en_plural(deudas, "deuda", "deudas"))
+
+            if motivos:
+                return {
+                    "ok": False,
+                    "titulo": f"No se puede eliminar a {cliente.nombre}",
+                    "error": "Tiene movimientos registrados y borrarlo dejaría "
+                             "sin dueño las facturas que ya se emitieron.",
+                    "detalles": motivos,
+                }
+
+            session.delete(cliente)
+            session.commit()
+            return {"ok": True}
 
     def datos_listado(self) -> dict:
         """Cabecera del listado de clientes: numero, membrete y fecha.

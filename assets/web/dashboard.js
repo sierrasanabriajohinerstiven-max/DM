@@ -268,6 +268,66 @@
     document.getElementById("btn-logout-sidebar").addEventListener("click", cerrarSesion);
 
     // ---------- Carga del dashboard ----------
+    // ---------- Minigraficas de las tarjetas ----------
+    // Se dibujan a mano en SVG y no con la libreria de los paneles grandes:
+    // aqui no hay ejes, ni rejilla, ni tooltip, solo la forma de la serie.
+    const CHISPA_ANCHO = 100;
+    const CHISPA_ALTO = 30;
+
+    function pintarChispaLinea(idContenedor, serie) {
+        const caja = document.getElementById(idContenedor);
+        if (!caja) return;
+        const montos = (serie || []).map((p) => p.monto || 0);
+        // Con un solo punto no hay linea que trazar y una serie en ceros seria
+        // una raya plana que solo ensucia: en esos casos la tarjeta va limpia.
+        const tope = Math.max(...montos, 0);
+        if (montos.length < 2 || tope <= 0) {
+            caja.innerHTML = "";
+            return;
+        }
+
+        const paso = CHISPA_ANCHO / (montos.length - 1);
+        const y = (m) => CHISPA_ALTO - 2 - (m / tope) * (CHISPA_ALTO - 5);
+        const puntos = montos.map((m, i) => `${(i * paso).toFixed(2)},${y(m).toFixed(2)}`);
+        const area = `M0,${CHISPA_ALTO} L${puntos.join(" L")} L${CHISPA_ANCHO},${CHISPA_ALTO} Z`;
+
+        caja.innerHTML = `
+            <svg viewBox="0 0 ${CHISPA_ANCHO} ${CHISPA_ALTO}" preserveAspectRatio="none">
+                <path d="${area}" fill="var(--acento)" opacity="0.13"/>
+                <polyline points="${puntos.join(" ")}" fill="none" stroke="var(--acento)"
+                          stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+                          vector-effect="non-scaling-stroke"/>
+            </svg>`;
+    }
+
+    function pintarChispaBarras(idContenedor, serie) {
+        const caja = document.getElementById(idContenedor);
+        if (!caja) return;
+        const montos = (serie || []).map((p) => p.monto || 0);
+        const tope = Math.max(...montos, 0);
+        if (!montos.length || tope <= 0) {
+            caja.innerHTML = "";
+            return;
+        }
+
+        const paso = CHISPA_ANCHO / montos.length;
+        const ancho = Math.max(paso * 0.6, 0.8);
+        const barras = montos.map((m, i) => {
+            // Los dias sin venta conservan una pizca de barra: asi se distingue
+            // un dia flojo de un dia que todavia no ha llegado.
+            const alto = Math.max((m / tope) * (CHISPA_ALTO - 3), m > 0 ? 1.5 : 0.9);
+            const x = i * paso + (paso - ancho) / 2;
+            return `<rect x="${x.toFixed(2)}" y="${(CHISPA_ALTO - alto).toFixed(2)}"
+                          width="${ancho.toFixed(2)}" height="${alto.toFixed(2)}" rx="0.5"
+                          fill="var(--acento)" opacity="${m > 0 ? 1 : 0.25}"/>`;
+        });
+
+        caja.innerHTML = `
+            <svg viewBox="0 0 ${CHISPA_ANCHO} ${CHISPA_ALTO}" preserveAspectRatio="none">
+                ${barras.join("")}
+            </svg>`;
+    }
+
     function cargarDashboard() {
         bridge.obtenerResumenDashboard((json) => {
             const r = JSON.parse(json);
@@ -279,6 +339,9 @@
             document.getElementById("stat-deudas").textContent = formatoMoneda(r.deudas_pendientes.monto);
             document.getElementById("stat-deudas-sub").textContent = `${r.deudas_pendientes.clientes} clientes`;
             document.getElementById("stat-inventario").textContent = formatoMoneda(r.inventario_total);
+
+            pintarChispaLinea("chispa-ventas-hoy", r.chispa_hoy);
+            pintarChispaBarras("chispa-ventas-mes", r.chispa_mes);
         });
 
         bridge.obtenerProductosBajoStock((json) => {
@@ -394,6 +457,31 @@
             )
             .join("");
     }
+
+    // ---------- Aviso ----------
+    // Para lo que la aplicacion tiene que decir y no cabe debajo de un campo,
+    // porque no hay formulario abierto: por ejemplo, por que no deja borrar.
+    function mostrarAviso(titulo, texto, detalles) {
+        document.getElementById("aviso-titulo").textContent = titulo || "Aviso";
+        document.getElementById("aviso-texto").textContent = texto || "";
+        const lista = document.getElementById("aviso-lista");
+        lista.innerHTML = "";
+        (detalles || []).forEach((d) => {
+            const li = document.createElement("li");
+            li.textContent = d;
+            lista.appendChild(li);
+        });
+        document.getElementById("overlay-aviso").classList.add("abierto");
+    }
+
+    function cerrarAviso() {
+        document.getElementById("overlay-aviso").classList.remove("abierto");
+    }
+
+    document.getElementById("btn-cerrar-aviso").addEventListener("click", cerrarAviso);
+    document.getElementById("overlay-aviso").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-aviso") cerrarAviso();
+    });
 
     function llenarTabla(idTabla, idVacio, items, filaHtml) {
         const tabla = document.getElementById(idTabla);
@@ -1174,8 +1262,20 @@
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const id = parseInt(btn.dataset.id, 10);
-                if (btn.dataset.rol === "vendedor") bridge.eliminarEmpleado(id, () => cargarVendedores());
-                else bridge.eliminarCliente(id, () => cargarClientes());
+                // El borrado puede negarse: una persona con movimientos deja
+                // documentos sin dueño. Antes la negativa era una excepcion que
+                // moria en el puente y el boton parecia no hacer nada.
+                const alTerminar = (json) => {
+                    const r = JSON.parse(json);
+                    if (!r.ok) {
+                        mostrarAviso(r.titulo, r.error, r.detalles);
+                        return;
+                    }
+                    if (btn.dataset.rol === "vendedor") cargarVendedores();
+                    else cargarClientes();
+                };
+                if (btn.dataset.rol === "vendedor") bridge.eliminarEmpleado(id, alTerminar);
+                else bridge.eliminarCliente(id, alTerminar);
             });
         });
     }
@@ -3975,6 +4075,8 @@
             document.getElementById("dashv-deudas").textContent = formatoMoneda(r.deudas_pendientes.monto);
             document.getElementById("dashv-deudas-sub").textContent =
                 `${r.deudas_pendientes.clientes} cliente${r.deudas_pendientes.clientes === 1 ? "" : "s"}`;
+
+            pintarChispaBarras("chispa-dashv-ventas", r.chispa_mes);
 
             renderizarVentas7Dias(r.ventas_7d, { grafico: "dashv-grafico", vacio: "dashv-grafico-vacio" });
             renderizarMasVendidos(r.mas_vendidos, { lista: "dashv-mas-vendidos", vacio: "dashv-mas-vendidos-vacio" });

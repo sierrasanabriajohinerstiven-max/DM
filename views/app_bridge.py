@@ -222,9 +222,9 @@ class AppBridge(QObject):
     def editarCliente(self, cliente_id, datos_json):
         self.cliente_controller.editar(cliente_id, json.loads(datos_json))
 
-    @Slot(int)
+    @Slot(int, result=str)
     def eliminarCliente(self, cliente_id):
-        self.cliente_controller.eliminar(cliente_id)
+        return json.dumps(self.cliente_controller.eliminar(cliente_id))
 
     @Slot(result=str)
     def listarUbicaciones(self):
@@ -328,9 +328,9 @@ class AppBridge(QObject):
             self.empleado_controller.editar(empleado_id, json.loads(datos_json))
         )
 
-    @Slot(int)
+    @Slot(int, result=str)
     def eliminarEmpleado(self, empleado_id):
-        self.empleado_controller.eliminar(empleado_id)
+        return json.dumps(self.empleado_controller.eliminar(empleado_id))
 
     @Slot(result=str)
     def obtenerResumenAsignaciones(self):

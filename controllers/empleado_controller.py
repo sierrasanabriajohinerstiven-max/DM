@@ -1,9 +1,17 @@
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
 from database.db import SessionLocal
+from models.asignacion import Asignacion
+from models.deuda import Deuda
 from models.empleado import Empleado
+from models.venta import Venta
 from models.zona import Zona
+
+
+def _en_plural(cantidad: int, singular: str, plural: str) -> str:
+    return f"{cantidad} {singular if cantidad == 1 else plural}" 
 
 # Los que la tabla exige (NOT NULL). Sin esta comprobacion el fallo llegaba como
 # una excepcion dentro del slot de Qt, que muere ahi: el vendedor no se guardaba
@@ -121,9 +129,56 @@ class EmpleadoController:
                 }
             return {"ok": True}
 
-    def eliminar(self, empleado_id: int) -> None:
+    def eliminar(self, empleado_id: int) -> dict:
+        """Borra al vendedor, salvo que su historial dependa de el.
+
+        Antes esto borraba a secas. Con movimientos encima, SQLAlchemy intentaba
+        dejar huerfanas sus asignaciones poniendoles el empleado_id en nulo, la
+        columna no lo admite y la excepcion se moria dentro del slot de Qt: en la
+        aplicacion empaquetada no pasaba absolutamente nada, ni mensaje ni fila
+        borrada. Y con las ventas era peor, porque esas si se borraban y dejaban
+        facturas apuntando a un vendedor que ya no existe.
+        """
         with SessionLocal() as session:
             empleado = session.get(Empleado, empleado_id)
-            if empleado is not None:
-                session.delete(empleado)
-                session.commit()
+            if empleado is None:
+                return {"ok": True}
+
+            asignaciones = (
+                session.query(func.count(Asignacion.id))
+                .filter(Asignacion.empleado_id == empleado_id)
+                .scalar()
+            )
+            deudas = (
+                session.query(func.count(Deuda.id))
+                .filter(Deuda.empleado_id == empleado_id)
+                .scalar()
+            )
+            ventas = (
+                session.query(func.count(Venta.id))
+                .filter(Venta.empleado_id == empleado_id)
+                .scalar()
+            )
+
+            motivos = []
+            if asignaciones:
+                motivos.append(_en_plural(asignaciones, "asignación de mercancía",
+                                          "asignaciones de mercancía"))
+            if ventas:
+                motivos.append(_en_plural(ventas, "venta", "ventas"))
+            if deudas:
+                motivos.append(_en_plural(deudas, "deuda a su nombre",
+                                          "deudas a su nombre"))
+
+            if motivos:
+                return {
+                    "ok": False,
+                    "titulo": f"No se puede eliminar a {empleado.nombre}",
+                    "error": "Tiene movimientos registrados y borrarlo dejaría "
+                             "sin dueño los documentos que ya se emitieron.",
+                    "detalles": motivos,
+                }
+
+            session.delete(empleado)
+            session.commit()
+            return {"ok": True}
