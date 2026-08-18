@@ -1178,8 +1178,7 @@ table.tabla-dashboard tr:last-child td {
 
 /* Boton "Volver" de esos encabezados: delineado azul alrededor del texto
    para que resalte mas, en vez del gris plano que se perdia visualmente. */
-button[id^="btn-volver"],
-.boton-volver-dia {
+button[id^="btn-volver"] {
     color: var(--azul-medio);
     text-shadow:
         0 0 1px var(--azul-claro),
@@ -2456,9 +2455,11 @@ table.tabla-inventario tr:last-child td {
 
 .punto-asignacion { background: var(--azul-claro); }
 .punto-cierre { background: var(--purpura); }
+.punto-abono { background: var(--naranja); }
 
 .calendario-dia.seleccionado .punto-asignacion,
-.calendario-dia.seleccionado .punto-cierre {
+.calendario-dia.seleccionado .punto-cierre,
+.calendario-dia.seleccionado .punto-abono {
     background: white;
 }
 
@@ -2609,6 +2610,12 @@ table.tabla-inventario tr:last-child td {
     color: var(--verde, #1f9d55);
 }
 
+.opcion-dia-abono:hover { border-color: var(--naranja); }
+.opcion-dia-abono .opcion-dia-icono {
+    background: #fdf1dc;
+    color: #b45309;
+}
+
 .opcion-dia-textos {
     display: flex;
     flex-direction: column;
@@ -2637,10 +2644,6 @@ table.tabla-inventario tr:last-child td {
 .opcion-dia-calendario:hover .opcion-dia-flecha {
     transform: translateX(3px);
     color: var(--texto-principal);
-}
-
-.boton-volver-dia {
-    margin-bottom: 14px;
 }
 
 .punto-leyenda {
