@@ -4780,13 +4780,14 @@
     });
 
     let calendarioDiaVistaActual = "menu";
-    const CALENDARIO_DIA_VISTA_ANTERIOR = { asignacion: "menu", cierre: "menu", lista: "asignacion" };
+    const CALENDARIO_DIA_VISTA_ANTERIOR = { asignacion: "menu", cierre: "menu", abonos: "menu", lista: "asignacion" };
 
     function mostrarVistaCalendarioDia(vista) {
         calendarioDiaVistaActual = vista;
         document.getElementById("calendario-dia-vista-menu").style.display = vista === "menu" ? "block" : "none";
         document.getElementById("calendario-dia-vista-asignacion").style.display = vista === "asignacion" ? "block" : "none";
         document.getElementById("calendario-dia-vista-cierre").style.display = vista === "cierre" ? "block" : "none";
+        document.getElementById("calendario-dia-vista-abonos").style.display = vista === "abonos" ? "block" : "none";
         document.getElementById("calendario-dia-vista-lista").style.display = vista === "lista" ? "block" : "none";
 
         const boton = document.getElementById("btn-accion-panel-calendario-dia");
@@ -4801,6 +4802,9 @@
     });
     document.getElementById("btn-calendario-dia-cierre").addEventListener("click", () => {
         mostrarVistaCalendarioDia("cierre");
+    });
+    document.getElementById("btn-calendario-dia-abonos").addEventListener("click", () => {
+        mostrarVistaCalendarioDia("abonos");
     });
 
     document.getElementById("btn-mes-anterior").addEventListener("click", () => {
@@ -4854,6 +4858,7 @@
                 puntosHtml = `<div class="calendario-dia-puntos">`;
                 if (actividad.asignaciones > 0) puntosHtml += `<span class="punto punto-asignacion"></span>`;
                 if (actividad.cierres > 0) puntosHtml += `<span class="punto punto-cierre"></span>`;
+                if (actividad.abonos > 0) puntosHtml += `<span class="punto punto-abono"></span>`;
                 puntosHtml += `</div>`;
             } else {
                 boton.classList.add("sin-actividad");
@@ -4902,6 +4907,7 @@
         document.getElementById("calendario-dinero-entregado").textContent = formatoMoneda(datos.dinero_entregado);
         document.getElementById("calendario-dinero-recibido").textContent = formatoMoneda(datos.dinero_recibido);
         document.getElementById("calendario-deuda-valor").textContent = formatoMoneda(datos.deuda.valor_total);
+        document.getElementById("calendario-dinero-abonado").textContent = formatoMoneda(datos.dinero_abonado);
 
         llenarTabla(
             "tabla-calendario-asignaciones",
@@ -4940,6 +4946,15 @@
             "vacio-calendario-flotante",
             datos.mercancia_flotante,
             (f) => `<td>${f.empleado}</td><td>${f.unidades}</td><td>${formatoMoneda(f.valor)}</td>`
+        );
+
+        // Los abonos del dia con la factura a la que fueron: el monto solo no
+        // dice nada si no se sabe que papel esta pagando.
+        llenarTabla(
+            "tabla-calendario-abonos",
+            "vacio-calendario-abonos",
+            datos.abonos,
+            (a) => `<td>${a.hora}</td><td>${esc(a.empleado)}</td><td>${esc(a.factura)}</td><td>${formatoMoneda(a.monto)}</td>`
         );
     }
 
@@ -6360,8 +6375,11 @@
     }
 
     document.getElementById("btn-accion-panel-vendedor").addEventListener("click", () => {
-        // Solo queda un caso: volver del detalle del dia a su calendario.
-        if (panelVendedorVista === "dia") mostrarVistaPanelVendedor("calendario");
+        if (panelVendedorVista !== "dia") return;
+        // Dentro del dia se retrocede de a un paso: de la vista al menu del dia,
+        // y del menu al calendario.
+        if (panelDiaVista !== "menu") mostrarVistaDiaPanelVendedor("menu");
+        else mostrarVistaPanelVendedor("calendario");
     });
 
     function abrirCalendarioPanelVendedor() {
@@ -6413,16 +6431,22 @@
         cargarResumenMesPanelVendedor();
     });
 
+    // Igual que en el calendario general: una sola flecha arriba que retrocede
+    // un paso. Antes habia ademas un «Volver» dentro de cada vista, y con dos
+    // botones iguales en pantalla no se sabia cual llevaba a donde.
+    let panelDiaVista = "menu";
+
     function mostrarVistaDiaPanelVendedor(vista) {
+        panelDiaVista = vista;
         document.getElementById("panel-dia-vista-menu").style.display = vista === "menu" ? "block" : "none";
         document.getElementById("panel-dia-vista-asignacion").style.display = vista === "asignacion" ? "block" : "none";
         document.getElementById("panel-dia-vista-cierre").style.display = vista === "cierre" ? "block" : "none";
+        document.getElementById("panel-dia-vista-abonos").style.display = vista === "abonos" ? "block" : "none";
     }
 
     document.getElementById("btn-panel-dia-asignacion").addEventListener("click", () => mostrarVistaDiaPanelVendedor("asignacion"));
     document.getElementById("btn-panel-dia-cierre").addEventListener("click", () => mostrarVistaDiaPanelVendedor("cierre"));
-    document.getElementById("btn-panel-dia-volver-asignacion").addEventListener("click", () => mostrarVistaDiaPanelVendedor("menu"));
-    document.getElementById("btn-panel-dia-volver-cierre").addEventListener("click", () => mostrarVistaDiaPanelVendedor("menu"));
+    document.getElementById("btn-panel-dia-abonos").addEventListener("click", () => mostrarVistaDiaPanelVendedor("abonos"));
 
     function seleccionarDiaPanelVendedor(fechaIso) {
         panelVendedorDiaSeleccionado = fechaIso;
@@ -6448,6 +6472,7 @@
         document.getElementById("panel-dia-dinero-entregado").textContent = formatoMoneda(datos.dinero_entregado);
         document.getElementById("panel-dia-dinero-recibido").textContent = formatoMoneda(datos.dinero_recibido);
         document.getElementById("panel-dia-deuda-valor").textContent = formatoMoneda(datos.deuda.valor_total);
+        document.getElementById("panel-dia-dinero-abonado").textContent = formatoMoneda(datos.dinero_abonado);
 
         llenarTabla(
             "panel-dia-tabla-asignaciones",
@@ -6468,6 +6493,14 @@
             "vacio-panel-dia-flotante",
             datos.mercancia_flotante,
             (f) => `<td>${f.unidades}</td><td>${formatoMoneda(f.valor)}</td>`
+        );
+
+        // Aqui el vendedor ya se sabe, asi que la fila es la factura y el monto.
+        llenarTabla(
+            "panel-dia-tabla-abonos",
+            "vacio-panel-dia-abonos",
+            datos.abonos,
+            (a) => `<td>${a.hora}</td><td>${esc(a.factura)}</td><td>${formatoMoneda(a.monto)}</td>`
         );
     }
 
