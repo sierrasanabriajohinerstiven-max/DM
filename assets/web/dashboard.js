@@ -335,9 +335,9 @@
         bridge.obtenerProductosMasVendidos((json) => renderizarMasVendidos(JSON.parse(json)));
     }
 
-    function renderizarVentas7Dias(dias) {
-        const grafico = document.getElementById("grafico-ventas-7d");
-        const vacio = document.getElementById("vacio-ventas-7d");
+    function renderizarVentas7Dias(dias, ids) {
+        const grafico = document.getElementById((ids && ids.grafico) || "grafico-ventas-7d");
+        const vacio = document.getElementById((ids && ids.vacio) || "vacio-ventas-7d");
         const maximo = Math.max(...dias.map((d) => d.monto), 0);
 
         if (maximo <= 0) {
@@ -367,9 +367,9 @@
             .join("");
     }
 
-    function renderizarMasVendidos(productos) {
-        const lista = document.getElementById("lista-mas-vendidos");
-        const vacio = document.getElementById("vacio-mas-vendidos");
+    function renderizarMasVendidos(productos, ids) {
+        const lista = document.getElementById((ids && ids.lista) || "lista-mas-vendidos");
+        const vacio = document.getElementById((ids && ids.vacio) || "vacio-mas-vendidos");
 
         if (!productos.length) {
             lista.style.display = "none";
@@ -3940,6 +3940,7 @@
         document.getElementById("dash-vendedor-zona").textContent = vendedor.zona || "Sin zona";
         document.getElementById("dash-vendedor-telefono").textContent = vendedor.telefono || "—";
         mostrarVistaPersonas("dashboard");
+        cargarCifrasDelMes(vendedor.id);
 
         bridge.obtenerEstadoCuentaVendedor(vendedor.id, (json) => {
             const datos = JSON.parse(json);
@@ -3963,6 +3964,43 @@
                 .join("");
             select.value = String(dashCiclos[0].asignacion_id);
             mostrarCicloVendedor(dashCiclos[0].asignacion_id);
+        });
+    }
+
+    // Lo del mes no depende del ciclo elegido: son las mismas cifras del
+    // dashboard del administrador, filtradas por este vendedor.
+    function cargarCifrasDelMes(empleadoId) {
+        bridge.obtenerResumenVendedor(empleadoId, (json) => {
+            const r = JSON.parse(json);
+            if (!r.ok) return;
+
+            document.getElementById("dashv-ventas").textContent = formatoMoneda(r.ventas_mes.monto);
+            document.getElementById("dashv-ventas-sub").textContent =
+                `${r.ventas_mes.cantidad} venta${r.ventas_mes.cantidad === 1 ? "" : "s"}`;
+            document.getElementById("dashv-recaudado").textContent = formatoMoneda(r.recaudado_mes);
+            document.getElementById("dashv-abonado").textContent = formatoMoneda(r.abonado_mes);
+            document.getElementById("dashv-deudas").textContent = formatoMoneda(r.deudas_pendientes.monto);
+            document.getElementById("dashv-deudas-sub").textContent =
+                `${r.deudas_pendientes.clientes} cliente${r.deudas_pendientes.clientes === 1 ? "" : "s"}`;
+
+            renderizarVentas7Dias(r.ventas_7d, { grafico: "dashv-grafico", vacio: "dashv-grafico-vacio" });
+            renderizarMasVendidos(r.mas_vendidos, { lista: "dashv-mas-vendidos", vacio: "dashv-mas-vendidos-vacio" });
+
+            const cuerpo = document.querySelector("#dashv-tabla-deudas tbody");
+            const vacioDeudas = document.getElementById("dashv-deudas-vacio");
+            document.getElementById("dashv-tabla-deudas").style.display =
+                r.deudas_por_cobrar.length ? "table" : "none";
+            vacioDeudas.style.display = r.deudas_por_cobrar.length ? "none" : "block";
+            cuerpo.innerHTML = r.deudas_por_cobrar
+                .map(
+                    (d) => `<tr>
+                        <td>${esc(d.cliente)}</td>
+                        <td>${formatoMoneda(d.monto)}</td>
+                        <td>${d.ultimo_abono}</td>
+                        <td>${d.dias}</td>
+                    </tr>`
+                )
+                .join("");
         });
     }
 

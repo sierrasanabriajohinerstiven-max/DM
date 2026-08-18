@@ -416,6 +416,60 @@
                         </div>
                     </div>
 
+
+                    <!-- Lo del mes: las mismas cifras del dashboard, pero suyas -->
+                    <div class="grid-stats">
+                        <div class="tarjeta stat-card">
+                            <div class="stat-label">Ventas este mes</div>
+                            <div class="stat-valor" id="dashv-ventas">$0</div>
+                            <div class="stat-sub" id="dashv-ventas-sub">0 ventas</div>
+                        </div>
+                        <div class="tarjeta stat-card stat-card--verde">
+                            <div class="stat-label">Dinero recaudado</div>
+                            <div class="stat-valor" id="dashv-recaudado">$0</div>
+                            <div class="stat-sub">Este mes</div>
+                        </div>
+                        <div class="tarjeta stat-card">
+                            <div class="stat-label">Dinero abonado</div>
+                            <div class="stat-valor" id="dashv-abonado">$0</div>
+                            <div class="stat-sub">Entregado a la empresa</div>
+                        </div>
+                        <div class="tarjeta stat-card stat-card--naranja">
+                            <div class="stat-label">Deudas pendientes</div>
+                            <div class="stat-valor" id="dashv-deudas">$0</div>
+                            <div class="stat-sub" id="dashv-deudas-sub">0 clientes</div>
+                        </div>
+                    </div>
+
+                    <div class="grid-dashboard-dos">
+                        <div class="tarjeta panel">
+                            <div class="panel-header"><h2>Ventas de los últimos 7 días</h2></div>
+                            <div class="grafico-barras" id="dashv-grafico"></div>
+                            <div class="estado-vacio" id="dashv-grafico-vacio" style="display:none;">
+                                <p>No hizo ventas en los últimos 7 días.</p>
+                            </div>
+                        </div>
+                        <div class="tarjeta panel">
+                            <div class="panel-header"><h2>Lo que más vendió este mes</h2></div>
+                            <ul class="lista-ranking" id="dashv-mas-vendidos"></ul>
+                            <div class="estado-vacio" id="dashv-mas-vendidos-vacio" style="display:none;">
+                                <p>Todavía no ha vendido nada este mes.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tarjeta panel">
+                        <div class="panel-header"><h2>Deudas por cobrar de sus clientes</h2></div>
+                        <table class="tabla-dashboard" id="dashv-tabla-deudas">
+                            <thead><tr><th>Cliente</th><th>Deuda total</th><th>Último abono</th><th>Días</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                        <div class="estado-vacio" id="dashv-deudas-vacio" style="display:none;">
+                            <p>Ninguno de sus clientes tiene deuda pendiente.</p>
+                        </div>
+                    </div>
+
+                    <h3 class="dash-subtitulo dash-separador">Resumen de la mercancía</h3>
                     <div class="dash-barra-ciclo">
                         <div class="campo-modal">
                             <label>Mercancía del ciclo</label>
