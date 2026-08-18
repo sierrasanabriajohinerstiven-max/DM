@@ -310,7 +310,8 @@
 
             <!-- ---------- Seccion Clientes ---------- -->
             <section class="seccion" id="seccion-personas">
-                <div class="encabezado-seccion">
+                <div id="personas-vista-tabla">
+<div class="encabezado-seccion">
                     <h2>Clientes y vendedores</h2>
                 </div>
                 <div class="filtros-ventas">
@@ -382,6 +383,100 @@
                     </div>
                     <div class="estado-vacio" id="vacio-personas" style="display:none; padding:40px;">
                         <p>No hay clientes ni vendedores registrados todavía.</p>
+                    </div>
+                </div>
+            </div>
+
+                <!-- ---------- Vista: dashboard de un vendedor ---------- -->
+                <div id="personas-vista-dashboard" style="display:none;">
+                    <div class="encabezado-seccion">
+                        <div class="acciones-encabezado-seccion">
+                            <button class="boton-secundario" id="btn-volver-dashboard-vendedor">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                                Volver
+                            </button>
+                            <h2 id="dash-vendedor-titulo">Vendedor</h2>
+                        </div>
+                    </div>
+
+                    <!-- Ficha corta: lo que se consulta a diario, sin abrir nada -->
+                    <div class="tarjeta dash-ficha">
+                        <div class="avatar-vendedor avatar-vendedor-grande" id="dash-vendedor-iniciales"></div>
+                        <div class="dash-ficha-datos">
+                            <div class="dash-ficha-nombre" id="dash-vendedor-nombre"></div>
+                            <div class="dash-ficha-linea">
+                                <span>Documento <strong id="dash-vendedor-documento">—</strong></span>
+                                <span>Zona <strong id="dash-vendedor-zona">—</strong></span>
+                                <span>Teléfono <strong id="dash-vendedor-telefono">—</strong></span>
+                            </div>
+                        </div>
+                        <div class="dash-ficha-acciones">
+                            <button class="boton-secundario" id="btn-dash-info">Ver más datos</button>
+                            <button class="boton-secundario" id="btn-dash-calendario">Calendario</button>
+                        </div>
+                    </div>
+
+                    <div class="dash-barra-ciclo">
+                        <div class="campo-modal">
+                            <label>Mercancía del ciclo</label>
+                            <select id="dash-ciclo"></select>
+                        </div>
+                        <div class="dash-estado-ciclo" id="dash-estado-ciclo"></div>
+                    </div>
+
+                    <div id="dash-contenido">
+                        <div class="grid-stats grid-stats-calendario">
+                            <div class="tarjeta stat-card"><div class="stat-label">Mercancía entregada</div>
+                                <div class="stat-valor" id="dash-entregada">$0</div><div class="stat-sub" id="dash-entregada-sub"></div></div>
+                            <div class="tarjeta stat-card stat-card--verde"><div class="stat-label">Vendida</div>
+                                <div class="stat-valor" id="dash-vendida">$0</div><div class="stat-sub" id="dash-vendida-sub"></div></div>
+                            <div class="tarjeta stat-card stat-card--naranja"><div class="stat-label">Devuelta</div>
+                                <div class="stat-valor" id="dash-devuelta">$0</div><div class="stat-sub" id="dash-devuelta-sub"></div></div>
+                            <div class="tarjeta stat-card"><div class="stat-label">En su poder</div>
+                                <div class="stat-valor" id="dash-en-mano">$0</div><div class="stat-sub" id="dash-en-mano-sub"></div></div>
+                        </div>
+
+                        <div class="fila-stats-cartera">
+                            <div class="tarjeta stat-cartera"><div class="stat-label">Responde por</div>
+                                <div class="stat-valor" id="dash-recibido">$0</div></div>
+                            <div class="tarjeta stat-cartera"><div class="stat-label">Ha abonado</div>
+                                <div class="stat-valor" id="dash-abonado">$0</div></div>
+                            <div class="tarjeta stat-cartera"><div class="stat-label">Mercancía devuelta</div>
+                                <div class="stat-valor" id="dash-devuelto-valor">$0</div></div>
+                            <div class="tarjeta stat-cartera"><div class="stat-label">Saldo</div>
+                                <div class="stat-valor" id="dash-saldo">$0</div></div>
+                        </div>
+
+                        <p class="dash-plata" id="dash-plata"></p>
+
+                        <h3 class="dash-subtitulo">Facturas de entrega de este ciclo</h3>
+                        <div id="dash-facturas"></div>
+
+                        <h3 class="dash-subtitulo">Productos</h3>
+                        <div class="tabla-inventario-contenedor">
+                            <table class="tabla-inventario">
+                                <thead><tr>
+                                    <th>Producto</th><th>Recibida</th><th>Vendida</th><th>Devuelta</th>
+                                    <th>Sobrante</th><th>En su poder</th><th>Valor</th>
+                                </tr></thead>
+                                <tbody id="dash-tabla-productos"></tbody>
+                            </table>
+                        </div>
+
+                        <h3 class="dash-subtitulo">Ventas de este ciclo</h3>
+                        <div class="tabla-inventario-contenedor">
+                            <table class="tabla-inventario">
+                                <thead><tr>
+                                    <th>N.º</th><th>Fecha</th><th>Cliente</th><th>Unidades</th>
+                                    <th>Total</th><th>Cobrado</th><th>Fiado</th>
+                                </tr></thead>
+                                <tbody id="dash-tabla-ventas"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="estado-vacio" id="dash-sin-ciclos" style="display:none; padding:40px;">
+                        <p>Este vendedor todavía no tiene mercancía asignada.</p>
                     </div>
                 </div>
             </section>
