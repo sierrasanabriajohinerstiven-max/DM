@@ -4105,7 +4105,7 @@
     document.getElementById("btn-dash-calendario").addEventListener("click", () => {
         if (!dashVendedor) return;
         abrirPanelVendedor(dashVendedor);
-        document.getElementById("btn-accion-panel-vendedor").click();
+        abrirCalendarioPanelVendedor();
     });
 
     // ---------- Visor de documentos ----------
@@ -6338,17 +6338,20 @@
         const textoAccion = document.getElementById("texto-accion-panel-vendedor");
         const titulo = document.getElementById("panel-vendedor-titulo");
 
+        // A la informacion y al calendario se entra desde el dashboard del
+        // vendedor, cada uno por su boton. Que el panel ademas alternara entre
+        // los dos dejaba dos caminos al mismo sitio y confundia: se entraba por
+        // «Calendario» y aparecia un boton para irse a la informacion.
         if (vista === "info") {
-            icono.innerHTML = ICONO_CALENDARIO_PANEL;
-            botonAccion.title = "Ver calendario del vendedor";
-            textoAccion.textContent = "Calendario";
+            botonAccion.style.display = "none";
             titulo.textContent = "Información del vendedor";
         } else if (vista === "calendario") {
-            icono.innerHTML = ICONO_VOLVER_PANEL;
-            botonAccion.title = "Volver a la información";
-            textoAccion.textContent = "Volver";
+            botonAccion.style.display = "none";
             titulo.textContent = "Movimientos de mercancía";
         } else {
+            // El dia si vuelve al calendario: eso es navegar dentro del calendario,
+            // no saltar a otra cosa.
+            botonAccion.style.display = "";
             icono.innerHTML = ICONO_VOLVER_PANEL;
             botonAccion.title = "Volver al calendario";
             textoAccion.textContent = "Volver";
@@ -6357,13 +6360,8 @@
     }
 
     document.getElementById("btn-accion-panel-vendedor").addEventListener("click", () => {
-        if (panelVendedorVista === "info") {
-            abrirCalendarioPanelVendedor();
-        } else if (panelVendedorVista === "calendario") {
-            mostrarVistaPanelVendedor("info");
-        } else {
-            mostrarVistaPanelVendedor("calendario");
-        }
+        // Solo queda un caso: volver del detalle del dia a su calendario.
+        if (panelVendedorVista === "dia") mostrarVistaPanelVendedor("calendario");
     });
 
     function abrirCalendarioPanelVendedor() {
