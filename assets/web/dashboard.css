@@ -4595,3 +4595,50 @@ table.cierre-tabla td.valor {
     width: min(1000px, 96vw);
     max-height: 94vh;
 }
+
+/* ----- Las tablas dentro de paneles -----
+   En un modal o un panel flotante, la tabla compartia el blanco del fondo y no
+   se leia como una tabla sino como texto suelto en columnas. Un hueso apenas
+   mas oscuro, con su borde y su esquina redondeada, la separa del panel sin
+   meter una linea dura. Es un tono calido: el panel tira a azul, asi que la
+   diferencia se nota aunque el salto de claridad sea pequeño. */
+:root {
+    --tabla-hueso: #f2eee3;
+    --tabla-hueso-borde: #e0d9c7;
+    --tabla-hueso-encabezado: #ebe5d6;
+    --tabla-hueso-hover: #e8e1cf;
+}
+
+.tabla-scroll,
+.tabla-scroll-modal {
+    background: var(--tabla-hueso);
+    border: 1px solid var(--tabla-hueso-borde);
+    border-radius: 10px;
+}
+
+.tabla-scroll table.tabla-inventario th,
+.tabla-scroll-modal table.tabla-inventario th {
+    background: var(--tabla-hueso-encabezado);
+}
+
+.tabla-scroll table.tabla-inventario tr:hover td,
+.tabla-scroll-modal table.tabla-inventario tr:hover td {
+    background: var(--tabla-hueso-hover);
+}
+
+/* Las separaciones entre filas necesitan algo mas de cuerpo sobre el hueso: el
+   gris clarito de siempre desaparecia contra el. */
+.tabla-scroll table.tabla-inventario td,
+.tabla-scroll-modal table.tabla-inventario td {
+    border-bottom: 1px solid var(--tabla-hueso-borde);
+}
+
+/* La lista de facturas dentro de una ficha es lo mismo con otra forma. */
+.lista-facturas {
+    background: var(--tabla-hueso);
+    border-color: var(--tabla-hueso-borde);
+}
+
+.lista-facturas .factura-opcion { border-bottom-color: var(--tabla-hueso-borde); }
+.lista-facturas .factura-opcion:hover { background: var(--tabla-hueso-hover); }
+.lista-facturas.en-ficha .factura-opcion:hover { background: var(--tabla-hueso-hover); }
