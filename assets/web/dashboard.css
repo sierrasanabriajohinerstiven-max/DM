@@ -4585,10 +4585,13 @@ table.cierre-tabla td.valor {
 }
 
 /* Los dos modales de venta llevan una tabla de productos con cinco columnas y,
-   debajo, la lista de lo que se va agregando. A 640px esas columnas se pisaban
-   igual que en las fichas de cartera, asi que van al mismo ancho que ellas. */
+   debajo, la lista de lo que se va agregando. La de plata cobrada lleva dos
+   tablas mas: de donde entro cada peso y que ha entregado. A 640px todas esas
+   columnas se pisaban igual que en las fichas de cartera, asi que van al mismo
+   ancho que ellas. */
 #overlay-venta .modal.modal-ancho,
-#overlay-venta-directa .modal.modal-ancho {
+#overlay-venta-directa .modal.modal-ancho,
+#overlay-cuenta-dinero .modal.modal-ancho {
     width: min(1000px, 96vw);
     max-height: 94vh;
 }
