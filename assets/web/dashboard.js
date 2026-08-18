@@ -458,6 +458,31 @@
             .join("");
     }
 
+    // ---------- Aviso ----------
+    // Para lo que la aplicacion tiene que decir y no cabe debajo de un campo,
+    // porque no hay formulario abierto: por ejemplo, por que no deja borrar.
+    function mostrarAviso(titulo, texto, detalles) {
+        document.getElementById("aviso-titulo").textContent = titulo || "Aviso";
+        document.getElementById("aviso-texto").textContent = texto || "";
+        const lista = document.getElementById("aviso-lista");
+        lista.innerHTML = "";
+        (detalles || []).forEach((d) => {
+            const li = document.createElement("li");
+            li.textContent = d;
+            lista.appendChild(li);
+        });
+        document.getElementById("overlay-aviso").classList.add("abierto");
+    }
+
+    function cerrarAviso() {
+        document.getElementById("overlay-aviso").classList.remove("abierto");
+    }
+
+    document.getElementById("btn-cerrar-aviso").addEventListener("click", cerrarAviso);
+    document.getElementById("overlay-aviso").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-aviso") cerrarAviso();
+    });
+
     function llenarTabla(idTabla, idVacio, items, filaHtml) {
         const tabla = document.getElementById(idTabla);
         const vacio = document.getElementById(idVacio);
@@ -1237,8 +1262,20 @@
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const id = parseInt(btn.dataset.id, 10);
-                if (btn.dataset.rol === "vendedor") bridge.eliminarEmpleado(id, () => cargarVendedores());
-                else bridge.eliminarCliente(id, () => cargarClientes());
+                // El borrado puede negarse: una persona con movimientos deja
+                // documentos sin dueño. Antes la negativa era una excepcion que
+                // moria en el puente y el boton parecia no hacer nada.
+                const alTerminar = (json) => {
+                    const r = JSON.parse(json);
+                    if (!r.ok) {
+                        mostrarAviso(r.titulo, r.error, r.detalles);
+                        return;
+                    }
+                    if (btn.dataset.rol === "vendedor") cargarVendedores();
+                    else cargarClientes();
+                };
+                if (btn.dataset.rol === "vendedor") bridge.eliminarEmpleado(id, alTerminar);
+                else bridge.eliminarCliente(id, alTerminar);
             });
         });
     }
