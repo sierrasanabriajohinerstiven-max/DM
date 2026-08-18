@@ -4547,3 +4547,39 @@ table.cierre-tabla td.valor {
 @media (max-width: 1100px) {
     .grid-dashboard-dos { grid-template-columns: 1fr; }
 }
+
+/* Las cuatro tarjetas del dashboard del vendedor. Heredaban la rejilla de cinco
+   columnas del dashboard del administrador, que tiene una tarjeta mas, asi que
+   salian estrechas y con la cifra pequeña para lo que es: el dato que se viene
+   a mirar. Van en sus propias cuatro columnas y con la letra al tamaño que
+   merecen. Se limita a esta seccion para no mover las del administrador. */
+#personas-vista-dashboard .grid-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+}
+
+#personas-vista-dashboard .grid-stats .stat-card {
+    padding: 26px 24px;
+}
+
+#personas-vista-dashboard .grid-stats .stat-label {
+    font-size: 12px;
+    letter-spacing: 0.6px;
+}
+
+#personas-vista-dashboard .grid-stats .stat-valor {
+    font-size: 34px;
+    margin: 8px 0 6px;
+}
+
+#personas-vista-dashboard .grid-stats .stat-sub {
+    font-size: 13px;
+}
+
+/* Con la ventana angosta no caben cuatro sin apretar las cifras. */
+@media (max-width: 1150px) {
+    #personas-vista-dashboard .grid-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
