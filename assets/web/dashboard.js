@@ -2751,39 +2751,82 @@
     }
 
     function repartirEnHojas(items) {
-        if (items.length <= FACTURA_MAX_COMPRIMIDO) return [items];
+        if (pesoTotal(items) <= FACTURA_MAX_COMPRIMIDO) return [items];
         const hojas = [];
-        for (let i = 0; i < items.length; i += FACTURA_FILAS_POR_HOJA) {
-            hojas.push(items.slice(i, i + FACTURA_FILAS_POR_HOJA));
+        let actual = [];
+        let usados = 0;
+        for (const it of items) {
+            const cuesta = pesoItem(it);
+            // Una fila doble no se parte entre dos hojas: se pasa entera.
+            if (usados + cuesta > FACTURA_FILAS_POR_HOJA && actual.length) {
+                hojas.push(actual);
+                actual = [];
+                usados = 0;
+            }
+            actual.push(it);
+            usados += cuesta;
         }
+        if (actual.length) hojas.push(actual);
         return hojas;
     }
 
-    // Un nombre largo se cortaba a media palabra: la celda va en una sola línea
-    // y con la altura de fila fija, así que lo que sobraba desaparecía sin
-    // aviso. La fila no puede crecer sin romper el reparto en hojas, de modo
-    // que lo que se ajusta es la letra: cuanto más largo el texto, más pequeña.
-    function claseTextoLargo(texto) {
-        const largo = (texto || "").length;
-        if (largo > 46) return " muy-largo";
-        if (largo > 34) return " largo";
-        return "";
+    // Un nombre largo se cortaba a media palabra: la celda va en una linea y el
+    // alto de fila es fijo. Antes se encogia la letra, pero a 5.6pt ya no se lee
+    // en papel. Ahora la fila se lleva el alto de la siguiente y el nombre se
+    // parte en dos renglones, con la letra de siempre.
+    //
+    // Se mide el texto, no se cuentan sus letras. En esta columna caben 33 emes
+    // pero 49 aes: contar caracteres cortaba los nombres en mayuscula sostenida
+    // y desperdiciaba renglon en los de minuscula.
+    //
+    // El ancho es fijo porque la hoja lo es: 816px de carta, la columna al 41%,
+    // menos el relleno de la celda. Medido sobre la plantilla ya renderizada.
+    const NOMBRE_ANCHO_PX = 293;
+    const NOMBRE_FUENTE = '10.6667px Arial, "Segoe UI", sans-serif';
+
+    let _lienzoMedidor = null;
+
+    function anchoDelTexto(texto) {
+        if (!_lienzoMedidor) {
+            _lienzoMedidor = document.createElement("canvas").getContext("2d");
+            _lienzoMedidor.font = NOMBRE_FUENTE;
+        }
+        return _lienzoMedidor.measureText(texto || "").width;
+    }
+
+    function ocupaDosFilas(it) {
+        return anchoDelTexto(it.nombre) > NOMBRE_ANCHO_PX;
+    }
+
+    // Lo que cuesta un producto en renglones de la hoja. El reparto en paginas
+    // suma esto y no la cantidad de productos: si no, una factura con nombres
+    // largos se pasaria de la hoja sin que nadie lo notara.
+    function pesoItem(it) {
+        return ocupaDosFilas(it) ? 2 : 1;
+    }
+
+    function pesoTotal(items) {
+        return items.reduce((suma, it) => suma + pesoItem(it), 0);
     }
 
     function filasFactura(items, filasVisibles) {
         let html = "";
-        for (let i = 0; i < filasVisibles; i++) {
-            const it = items[i];
-            html += it
-                ? `<tr>
+        let usados = 0;
+        for (const it of items) {
+            const doble = ocupaDosFilas(it);
+            usados += doble ? 2 : 1;
+            html += `<tr${doble ? ' class="fila-doble"' : ""}>
                        <td>${esc(it.codigo)}</td>
-                       <td class="nombre${claseTextoLargo(it.nombre)}"><span>${esc(it.nombre)}</span></td>
-                       <td class="desc${claseTextoLargo(it.descripcion)}"><span>${esc(it.descripcion)}</span></td>
+                       <td class="nombre"><span>${esc(it.nombre)}</span></td>
+                       <td class="desc"><span>${esc(it.descripcion)}</span></td>
                        <td>${esc(it.cantidad)}</td>
                        <td>${moneda(it.precio_unitario)}</td>
                        <td>${moneda(it.total)}</td>
-                   </tr>`
-                : `<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+                   </tr>`;
+        }
+        // El resto de la hoja va en blanco: la tabla siempre ocupa el mismo alto.
+        for (let i = usados; i < filasVisibles; i += 1) {
+            html += `<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
         }
         return html;
     }
@@ -2946,9 +2989,10 @@
 
         // Con una sola hoja siempre se dibujan 20 filas (aunque sobren vacias), salvo
         // que haya 21-24 productos: ahi se aprieta el alto para que quepan todos.
+        const renglones = pesoTotal(itemsHoja);
         const filasVisibles =
-            totalHojas === 1 && itemsHoja.length > FACTURA_FILAS_POR_HOJA
-                ? itemsHoja.length
+            totalHojas === 1 && renglones > FACTURA_FILAS_POR_HOJA
+                ? renglones
                 : FACTURA_FILAS_POR_HOJA;
         const altoFila = (FACTURA_ALTO_TABLA_CM / filasVisibles).toFixed(3);
 
@@ -3061,8 +3105,8 @@
 
                 <table class="factura-productos">
                     <colgroup>
-                        <col style="width: 13%" /><col style="width: 27%" /><col style="width: 15%" />
-                        <col style="width: 10%" /><col style="width: 18%" /><col style="width: 17%" />
+                        <col style="width: 7%" /><col style="width: 41%" /><col style="width: 15%" />
+                        <col style="width: 8%" /><col style="width: 14%" /><col style="width: 15%" />
                     </colgroup>
                     <thead>
                         <tr>
