@@ -202,26 +202,32 @@ class DashboardController:
                 for a in asignaciones
             ]
 
-    def deudas_por_cobrar(self, limite: int = 6) -> list[dict]:
+    def deudas_por_cobrar(self, limite: int = 6, empleado_id: int | None = None) -> list[dict]:
         """Los clientes que más deben, uno por fila.
 
         Antes se listaban las líneas sueltas de Deuda, que son fragmentos por
         producto: un cliente aparecía varias veces y ninguna de esas filas era
         lo que realmente debía."""
         with SessionLocal() as session:
-            deudas = (
+            consulta = (
                 session.query(Deuda)
                 .options(joinedload(Deuda.cliente))
                 .filter(Deuda.estado == EstadoDeuda.PENDIENTE)
-                .all()
             )
+            # Las deudas de un vendedor son las que nacieron de sus ventas: el
+            # riesgo de fiar lo corre quien fio.
+            if empleado_id is not None:
+                consulta = consulta.filter(Deuda.empleado_id == empleado_id)
+            deudas = consulta.all()
+
+            consulta_abonos = session.query(
+                AbonoCliente.cliente_id, func.max(AbonoCliente.fecha)
+            ).group_by(AbonoCliente.cliente_id)
+            if empleado_id is not None:
+                consulta_abonos = consulta_abonos.filter(AbonoCliente.empleado_id == empleado_id)
 
             ultimo_abono: dict[int, date] = {}
-            for cliente_id, fecha in (
-                session.query(AbonoCliente.cliente_id, func.max(AbonoCliente.fecha))
-                .group_by(AbonoCliente.cliente_id)
-                .all()
-            ):
+            for cliente_id, fecha in consulta_abonos.all():
                 ultimo_abono[cliente_id] = fecha
 
             hoy = date.today()
@@ -253,7 +259,7 @@ class DashboardController:
             filas.sort(key=lambda f: f["monto"], reverse=True)
             return filas[:limite]
 
-    def ventas_ultimos_dias(self, dias: int = 7) -> list[dict]:
+    def ventas_ultimos_dias(self, dias: int = 7, empleado_id: int | None = None) -> list[dict]:
         """Facturado por día, incluyendo los días sin ventas.
 
         Los días vacíos van igual: un hueco en la barra dice tanto como una barra
@@ -262,8 +268,7 @@ class DashboardController:
             hoy = date.today()
             desde = hoy - timedelta(days=dias - 1)
 
-            por_dia: dict[date, float] = {}
-            for venta, total in (
+            consulta = (
                 session.query(
                     Venta.fecha,
                     func.sum(VentaDetalle.cantidad * VentaDetalle.precio_unitario),
@@ -271,8 +276,12 @@ class DashboardController:
                 .join(VentaDetalle, VentaDetalle.venta_id == Venta.id)
                 .filter(Venta.fecha >= desde, Venta.fecha < hoy + timedelta(days=1))
                 .group_by(Venta.id)
-                .all()
-            ):
+            )
+            if empleado_id is not None:
+                consulta = consulta.filter(Venta.empleado_id == empleado_id)
+
+            por_dia: dict[date, float] = {}
+            for venta, total in consulta.all():
                 dia = venta.date() if hasattr(venta, "date") else venta
                 por_dia[dia] = por_dia.get(dia, 0.0) + float(total or 0)
 
@@ -287,12 +296,12 @@ class DashboardController:
                 for i in range(dias)
             ]
 
-    def productos_mas_vendidos(self, limite: int = 5) -> list[dict]:
+    def productos_mas_vendidos(self, limite: int = 5, empleado_id: int | None = None) -> list[dict]:
         """Qué se está moviendo este mes, en unidades y en plata."""
         with SessionLocal() as session:
             inicio_mes, fin_mes = _rango_mes(date.today())
 
-            filas = (
+            consulta = (
                 session.query(
                     Producto.nombre,
                     func.sum(VentaDetalle.cantidad),
@@ -301,7 +310,11 @@ class DashboardController:
                 .join(VentaDetalle, VentaDetalle.producto_id == Producto.id)
                 .join(Venta, Venta.id == VentaDetalle.venta_id)
                 .filter(Venta.fecha >= inicio_mes, Venta.fecha < fin_mes)
-                .group_by(Producto.id)
+            )
+            if empleado_id is not None:
+                consulta = consulta.filter(Venta.empleado_id == empleado_id)
+            filas = (
+                consulta.group_by(Producto.id)
                 .order_by(func.sum(VentaDetalle.cantidad * VentaDetalle.precio_unitario).desc())
                 .limit(limite)
                 .all()
@@ -330,3 +343,55 @@ class DashboardController:
                 )
             resultado.sort(key=lambda r: r["ventas"], reverse=True)
             return resultado
+
+    def resumen_vendedor(self, empleado_id: int) -> dict:
+        """Las mismas cifras del dashboard, pero de un vendedor.
+
+        No reutiliza resumen() con un filtro porque las tarjetas no son las
+        mismas: el inventario de la empresa no es suyo, y en cambio si lo es
+        cuanta de la plata que recogio ya entrego.
+        """
+        from models.entrega_dinero import EntregaDinero
+        from models.asignacion import Asignacion
+
+        with SessionLocal() as session:
+            hoy = date.today()
+            inicio_mes, fin_mes = _rango_mes(hoy)
+
+            abonado_mes = (
+                session.query(func.sum(EntregaDinero.monto))
+                .join(Asignacion, Asignacion.id == EntregaDinero.asignacion_id)
+                .filter(
+                    Asignacion.empleado_id == empleado_id,
+                    EntregaDinero.fecha >= inicio_mes,
+                    EntregaDinero.fecha < fin_mes,
+                )
+                .scalar()
+            )
+
+            pendientes = (
+                session.query(Deuda)
+                .filter(
+                    Deuda.estado == EstadoDeuda.PENDIENTE,
+                    Deuda.empleado_id == empleado_id,
+                )
+                .all()
+            )
+            deudas_total = sum(d.monto_pendiente for d in pendientes)
+            deudas_clientes = len(
+                {d.cliente_id for d in pendientes if d.monto_pendiente > 0.01}
+            )
+
+            return {
+                "ok": True,
+                "ventas_mes": _facturado(session, inicio_mes, fin_mes, empleado_id),
+                "recaudado_mes": _recaudado(session, inicio_mes, fin_mes, empleado_id),
+                "abonado_mes": round(float(abonado_mes or 0), 2),
+                "deudas_pendientes": {
+                    "monto": round(deudas_total, 2),
+                    "clientes": deudas_clientes,
+                },
+                "ventas_7d": self.ventas_ultimos_dias(7, empleado_id),
+                "mas_vendidos": self.productos_mas_vendidos(5, empleado_id),
+                "deudas_por_cobrar": self.deudas_por_cobrar(6, empleado_id),
+            }

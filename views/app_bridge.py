@@ -649,6 +649,10 @@ class AppBridge(QObject):
         return json.dumps(self.cartera_controller.resumen_vendedores())
 
     @Slot(int, result=str)
+    def obtenerResumenVendedor(self, empleado_id):
+        return json.dumps(self.dashboard_controller.resumen_vendedor(empleado_id))
+
+    @Slot(int, result=str)
     def obtenerEstadoCuentaVendedor(self, empleado_id):
         return json.dumps(self.cartera_controller.estado_cuenta(empleado_id))
 
