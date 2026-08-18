@@ -2764,11 +2764,48 @@
     // y con la altura de fila fija, así que lo que sobraba desaparecía sin
     // aviso. La fila no puede crecer sin romper el reparto en hojas, de modo
     // que lo que se ajusta es la letra: cuanto más largo el texto, más pequeña.
-    function claseTextoLargo(texto) {
-        const largo = (texto || "").length;
-        if (largo > 46) return " muy-largo";
-        if (largo > 34) return " largo";
-        return "";
+    //
+    // El escalón se decide MIDIENDO el texto, no contando sus letras. Contarlas
+    // dejaba fuera a las mayúsculas: en la columna del nombre caben 33 emes pero
+    // 49 aes, así que un nombre en mayúscula sostenida se salía de la celda sin
+    // llegar nunca al número de caracteres que disparaba el encogido. Midiendo,
+    // el mismo criterio vale para mayúsculas, minúsculas, números y símbolos.
+    //
+    // Los anchos son fijos porque la hoja lo es: medidos sobre la plantilla ya
+    // renderizada, descontando el relleno de la celda.
+    const ANCHO_CELDA_NOMBRE = 188;
+    const ANCHO_CELDA_DESC = 98;
+    const FUENTE_FACTURA = 'Arial, "Segoe UI", sans-serif';
+
+    // Cada escalón con su tamaño y el espaciado que le pone el CSS. El espaciado
+    // negativo aprieta las letras, así que cuenta para saber si cabe.
+    const ESCALONES_TEXTO = [
+        { clase: "", px: 10.6667, espaciado: 0 },
+        { clase: " largo", px: 8.8, espaciado: -0.01 },
+        { clase: " muy-largo", px: 7.4667, espaciado: -0.02 },
+    ];
+
+    let _medidorFactura = null;
+
+    function anchoTextoFactura(texto, escalon) {
+        if (!_medidorFactura) {
+            _medidorFactura = document.createElement("canvas").getContext("2d");
+        }
+        _medidorFactura.font = `${escalon.px}px ${FUENTE_FACTURA}`;
+        const medido = _medidorFactura.measureText(texto).width;
+        return medido + texto.length * escalon.px * escalon.espaciado;
+    }
+
+    function claseTextoLargo(texto, ancho) {
+        const contenido = texto || "";
+        if (!contenido) return "";
+        const disponible = ancho || ANCHO_CELDA_NOMBRE;
+        for (const escalon of ESCALONES_TEXTO) {
+            // El último ya reparte en dos renglones: ahí cabe el doble y no hay
+            // escalón más pequeño al que bajar.
+            if (anchoTextoFactura(contenido, escalon) <= disponible) return escalon.clase;
+        }
+        return " muy-largo";
     }
 
     function filasFactura(items, filasVisibles) {
@@ -2778,8 +2815,8 @@
             html += it
                 ? `<tr>
                        <td>${esc(it.codigo)}</td>
-                       <td class="nombre${claseTextoLargo(it.nombre)}"><span>${esc(it.nombre)}</span></td>
-                       <td class="desc${claseTextoLargo(it.descripcion)}"><span>${esc(it.descripcion)}</span></td>
+                       <td class="nombre${claseTextoLargo(it.nombre, ANCHO_CELDA_NOMBRE)}"><span>${esc(it.nombre)}</span></td>
+                       <td class="desc${claseTextoLargo(it.descripcion, ANCHO_CELDA_DESC)}"><span>${esc(it.descripcion)}</span></td>
                        <td>${esc(it.cantidad)}</td>
                        <td>${moneda(it.precio_unitario)}</td>
                        <td>${moneda(it.total)}</td>
