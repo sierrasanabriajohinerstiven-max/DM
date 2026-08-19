@@ -1868,7 +1868,9 @@
         asignacionEmpleadoActual = empleado;
         asignacionBorrador = [];
         document.getElementById("asignacion-nombre-vendedor").textContent = `Asignar mercancía · ${empleado.nombre}`;
-        document.getElementById("input-buscar-asignacion-inventario").value = "";
+        document.getElementById("input-buscar-asignacion-producto").value = "";
+        document.getElementById("input-filtrar-asignados").value = "";
+        cerrarResultadosBusqueda();
         document.getElementById("texto-fecha-limite-asignacion").textContent = "";
         ocultarErrorAsignacion();
         mostrarVistaAsignacion("trabajo");
@@ -1897,9 +1899,10 @@
     }
 
     function cargarInventarioAsignacion() {
+        // Ya no pinta una tabla fija: solo guarda el inventario para que el
+        // buscador y el panelito de "agregar" lo consulten.
         bridge.listarProductos((json) => {
             asignacionInventario = JSON.parse(json);
-            renderizarInventarioAsignacion();
         });
     }
 
@@ -1920,106 +1923,270 @@
         `;
     }
 
-    function renderizarInventarioAsignacion(cantidadesPendientes) {
-        const filtro = document.getElementById("input-buscar-asignacion-inventario").value.trim().toLowerCase();
-        const productos = filtro
-            ? asignacionInventario.filter((p) => p.nombre.toLowerCase().includes(filtro))
-            : asignacionInventario;
+    // ----- Buscador de productos (reemplaza la tabla de inventario que vivía fija) -----
+    // Antes el inventario completo estaba siempre en pantalla. Ahora se busca: al
+    // pararse en el campo aparece una tablita filtrable, y elegir un producto abre
+    // un panelito para la cantidad y el precio de esta entrega.
+    const buscadorProductoAsig = document.getElementById("input-buscar-asignacion-producto");
+    const cajaResultadosAsig = document.getElementById("resultados-productos-asignacion");
+    let resultadosBusquedaAsig = [];
+    let indiceResaltadoAsig = -1;
 
-        const tbody = document.getElementById("tabla-asignacion-inventario-body");
+    function productosParaAgregar(filtro) {
+        const q = normalizarBusqueda(filtro);
+        return asignacionInventario
+            .map((p) => ({ ...p, disponible: p.stock - cantidadEnBorrador(p.id) }))
+            .filter(
+                (p) =>
+                    !q ||
+                    normalizarBusqueda(p.nombre).includes(q) ||
+                    normalizarBusqueda(p.codigo).includes(q)
+            );
+    }
 
-        // Conserva las cantidades que el usuario ya escribió pero aún no ha agregado a la lista,
-        // para no perderlas al reconstruir la tabla (p. ej. al agregar otro producto).
-        const pendientes = cantidadesPendientes || leerCantidadesPendientesAsignacion(tbody);
+    function abrirResultadosBusqueda() {
+        renderizarResultadosBusqueda();
+        cajaResultadosAsig.style.display = "block";
+    }
 
+    function cerrarResultadosBusqueda() {
+        cajaResultadosAsig.style.display = "none";
+        indiceResaltadoAsig = -1;
+    }
+
+    function renderizarResultadosBusqueda() {
+        resultadosBusquedaAsig = productosParaAgregar(buscadorProductoAsig.value);
+        const tbody = document.getElementById("resultados-productos-asignacion-body");
+        const vacio = document.getElementById("resultados-productos-vacio");
         tbody.innerHTML = "";
 
-        productos.forEach((p) => {
-            const disponible = p.stock - cantidadEnBorrador(p.id);
-            const sinStock = disponible <= 0;
+        // Si no hay nada resaltado (o quedó fuera de rango), se resalta el primero
+        // que tenga stock.
+        if (indiceResaltadoAsig < 0 || indiceResaltadoAsig >= resultadosBusquedaAsig.length) {
+            indiceResaltadoAsig = resultadosBusquedaAsig.findIndex((p) => p.disponible > 0);
+        }
+
+        resultadosBusquedaAsig.forEach((p, idx) => {
+            const sinStock = p.disponible <= 0;
             const tr = document.createElement("tr");
-            const valorPendiente = pendientes[p.id];
-            const valorInput = valorPendiente && valorPendiente <= disponible ? valorPendiente : "";
+            tr.className = `${idx === indiceResaltadoAsig ? "resaltado " : ""}${sinStock ? "sin-stock" : ""}`.trim();
             tr.innerHTML = `
                 <td>${celdaProductoAsignacion(p.nombre, p.descripcion)}</td>
                 <td>${formatoMoneda(p.precio)}</td>
-                <td class="${sinStock ? "badge-stock-bajo" : ""}">${disponible}</td>
-                <td><input type="number" min="1" max="${disponible}" class="input-cantidad-asignar" data-id="${p.id}" placeholder="0" value="${valorInput}" ${sinStock ? "disabled" : ""} /></td>
-                <td>
-                    <button class="boton-secundario btn-agregar-lista-asignacion" data-id="${p.id}" ${sinStock ? "disabled" : ""}>Agregar a la lista</button>
-                </td>
+                <td class="${sinStock ? "badge-stock-bajo" : ""}">${p.disponible}</td>
             `;
+            if (!sinStock) {
+                // mousedown y no click: el click llegaría después del blur del
+                // input, que ya habría cerrado la tabla.
+                tr.addEventListener("mousedown", (e) => {
+                    e.preventDefault();
+                    elegirProductoParaAgregar(p);
+                });
+            }
             tbody.appendChild(tr);
         });
 
-        tbody.querySelectorAll(".btn-agregar-lista-asignacion").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const id = parseInt(btn.dataset.id, 10);
-                const producto = asignacionInventario.find((p) => p.id === id);
-                const input = tbody.querySelector(`.input-cantidad-asignar[data-id="${id}"]`);
-                const cantidad = parseInt(input.value, 10) || 0;
-                const disponible = producto.stock - cantidadEnBorrador(id);
-                ocultarErrorAsignacion();
+        vacio.style.display = resultadosBusquedaAsig.length === 0 ? "block" : "none";
+    }
 
-                if (cantidad <= 0) {
-                    mostrarErrorAsignacion("Ingresa una cantidad válida.");
-                    return;
-                }
-                if (cantidad > disponible) {
-                    mostrarErrorAsignacion(`Solo hay ${disponible} unidades disponibles de ${producto.nombre}.`);
-                    return;
-                }
+    function moverResaltadoAsig(paso) {
+        const n = resultadosBusquedaAsig.length;
+        if (!n) return;
+        let idx = indiceResaltadoAsig;
+        for (let intentos = 0; intentos < n; intentos++) {
+            idx = (idx + paso + n) % n;
+            if (resultadosBusquedaAsig[idx].disponible > 0) break; // salta los agotados
+        }
+        indiceResaltadoAsig = idx;
+        renderizarResultadosBusqueda();
+        const fila = document.querySelectorAll("#resultados-productos-asignacion-body tr")[indiceResaltadoAsig];
+        if (fila) fila.scrollIntoView({ block: "nearest" });
+    }
 
-                const existente = asignacionBorrador.find((i) => i.producto_id === id);
-                if (existente) {
-                    existente.cantidad += cantidad;
-                } else {
-                    asignacionBorrador.push({
-                        producto_id: id,
-                        nombre: producto.nombre,
-                        descripcion: producto.descripcion || "",
-                        // `precio` es el del inventario y no se toca: sirve para
-                        // saber si el usuario lo cambió y para poder volver a él.
-                        precio: producto.precio,
-                        precio_asignacion: producto.precio,
-                        cantidad,
-                    });
-                }
+    buscadorProductoAsig.addEventListener("focus", abrirResultadosBusqueda);
+    buscadorProductoAsig.addEventListener("input", () => {
+        indiceResaltadoAsig = -1;
+        abrirResultadosBusqueda();
+    });
+    buscadorProductoAsig.addEventListener("blur", () => {
+        // Un respiro para dejar pasar el mousedown de una fila antes de cerrar.
+        setTimeout(cerrarResultadosBusqueda, 120);
+    });
+    buscadorProductoAsig.addEventListener("keydown", (e) => {
+        if (cajaResultadosAsig.style.display === "none") return;
+        if (e.key === "ArrowDown") {
+            e.preventDefault();
+            moverResaltadoAsig(1);
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            moverResaltadoAsig(-1);
+        } else if (e.key === "Enter") {
+            e.preventDefault();
+            const p = resultadosBusquedaAsig[indiceResaltadoAsig];
+            if (p && p.disponible > 0) elegirProductoParaAgregar(p);
+        } else if (e.key === "Escape") {
+            cerrarResultadosBusqueda();
+        }
+    });
 
-                // El producto recién agregado ya no debe conservar cantidad pendiente en su input.
-                const pendientesActuales = leerCantidadesPendientesAsignacion(tbody);
-                delete pendientesActuales[id];
-                renderizarInventarioAsignacion(pendientesActuales);
-                renderizarBorrador();
+    // ----- Panelito de "agregar producto": cantidad + precio de esta entrega -----
+    let productoParaAgregar = null;
+
+    function mostrarErrorAgregar(mensaje) {
+        const el = document.getElementById("error-agregar-asignacion");
+        el.textContent = mensaje;
+        el.style.display = "block";
+    }
+
+    function ocultarErrorAgregar() {
+        document.getElementById("error-agregar-asignacion").style.display = "none";
+    }
+
+    function disponibleDe(producto) {
+        return producto.stock - cantidadEnBorrador(producto.id);
+    }
+
+    function elegirProductoParaAgregar(producto) {
+        productoParaAgregar = producto;
+        cerrarResultadosBusqueda();
+        ocultarErrorAsignacion();
+        ocultarErrorAgregar();
+
+        const disponible = disponibleDe(producto);
+        const existente = asignacionBorrador.find((i) => i.producto_id === producto.id);
+
+        document.getElementById("agregar-asignacion-titulo").textContent = producto.nombre;
+        document.getElementById("agregar-asignacion-sub").textContent = producto.descripcion || "";
+        document.getElementById("agregar-asignacion-stock").textContent = `Disponible: ${disponible}`;
+
+        const inputCant = document.getElementById("input-agregar-cantidad");
+        const inputPrecio = document.getElementById("input-agregar-precio");
+        inputCant.max = disponible;
+        inputCant.value = "";
+        // Si el producto ya estaba en la lista, respeta el precio que le pusiste;
+        // si es nuevo, arranca con el del inventario.
+        inputPrecio.value = existente ? existente.precio_asignacion : producto.precio;
+
+        document.getElementById("overlay-agregar-asignacion").classList.add("abierto");
+        // El foco cae de una en la cantidad; el resto del flujo es a punta de Enter.
+        setTimeout(() => {
+            inputCant.focus();
+            inputCant.select();
+        }, 30);
+    }
+
+    function cerrarPanelAgregar() {
+        document.getElementById("overlay-agregar-asignacion").classList.remove("abierto");
+        productoParaAgregar = null;
+        // Devuelve el foco al buscador para seguir agregando sin tocar el mouse.
+        buscadorProductoAsig.focus();
+    }
+
+    function confirmarAgregarProducto() {
+        if (!productoParaAgregar) return;
+        const producto = productoParaAgregar;
+        const disponible = disponibleDe(producto);
+        const cantidad = parseInt(document.getElementById("input-agregar-cantidad").value, 10) || 0;
+        const precioCrudo = parseFloat(document.getElementById("input-agregar-precio").value);
+        const precio = Number.isFinite(precioCrudo) && precioCrudo >= 0 ? precioCrudo : producto.precio;
+
+        if (cantidad <= 0) {
+            mostrarErrorAgregar("Ingresa una cantidad válida.");
+            return;
+        }
+        if (cantidad > disponible) {
+            mostrarErrorAgregar(`Solo hay ${disponible} unidades disponibles.`);
+            return;
+        }
+
+        const existente = asignacionBorrador.find((i) => i.producto_id === producto.id);
+        if (existente) {
+            existente.cantidad += cantidad;
+            existente.precio_asignacion = precio;
+        } else {
+            asignacionBorrador.push({
+                producto_id: producto.id,
+                nombre: producto.nombre,
+                descripcion: producto.descripcion || "",
+                // `precio` es el del inventario; `precio_asignacion`, el de esta entrega.
+                precio: producto.precio,
+                precio_asignacion: precio,
+                cantidad,
             });
-        });
+        }
+
+        buscadorProductoAsig.value = "";
+        renderizarBorrador();
+        cerrarPanelAgregar();
     }
 
-    // Lee las cantidades escritas en los inputs de la tabla de inventario que aún no se
-    // han agregado a la lista de asignación (para no perderlas al re-renderizar).
-    function leerCantidadesPendientesAsignacion(tbody) {
-        const pendientes = {};
-        tbody.querySelectorAll(".input-cantidad-asignar").forEach((input) => {
-            const valor = parseInt(input.value, 10) || 0;
-            if (valor > 0) pendientes[parseInt(input.dataset.id, 10)] = valor;
-        });
-        return pendientes;
-    }
+    document.getElementById("input-agregar-cantidad").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            // Enter en cantidad no agrega todavía: valida y salta al precio.
+            e.preventDefault();
+            if (!productoParaAgregar) return;
+            const disponible = disponibleDe(productoParaAgregar);
+            const cantidad = parseInt(e.target.value, 10) || 0;
+            if (cantidad <= 0) {
+                mostrarErrorAgregar("Ingresa una cantidad válida.");
+                return;
+            }
+            if (cantidad > disponible) {
+                mostrarErrorAgregar(`Solo hay ${disponible} unidades disponibles.`);
+                return;
+            }
+            ocultarErrorAgregar();
+            const inputPrecio = document.getElementById("input-agregar-precio");
+            inputPrecio.focus();
+            inputPrecio.select();
+        } else if (e.key === "Escape") {
+            cerrarPanelAgregar();
+        }
+    });
 
-    document.getElementById("input-buscar-asignacion-inventario").addEventListener("input", renderizarInventarioAsignacion);
+    document.getElementById("input-agregar-precio").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            // Enter en precio sí cierra el panel y agrega el producto.
+            e.preventDefault();
+            confirmarAgregarProducto();
+        } else if (e.key === "Escape") {
+            cerrarPanelAgregar();
+        }
+    });
+
+    document.getElementById("btn-confirmar-agregar-asignacion").addEventListener("click", confirmarAgregarProducto);
+    document.getElementById("btn-cancelar-agregar-asignacion").addEventListener("click", cerrarPanelAgregar);
+    document.getElementById("overlay-agregar-asignacion").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-agregar-asignacion") cerrarPanelAgregar();
+    });
+
+    document.getElementById("input-filtrar-asignados").addEventListener("input", renderizarBorrador);
 
     function renderizarBorrador() {
         const tbody = document.getElementById("tabla-asignacion-borrador-body");
         const vacio = document.getElementById("vacio-asignacion-borrador");
+        const filtro = normalizarBusqueda(document.getElementById("input-filtrar-asignados").value);
         tbody.innerHTML = "";
 
+        // Los totales cuentan TODO lo agregado, no solo lo que deja ver el
+        // filtro: el filtro sirve para encontrar una fila, no para recalcular.
         let totalUnidades = 0;
         let totalValor = 0;
-
         asignacionBorrador.forEach((item) => {
-            const precio = item.precio_asignacion;
             totalUnidades += item.cantidad;
-            totalValor += item.cantidad * precio;
+            totalValor += item.cantidad * item.precio_asignacion;
+        });
+
+        const visibles = filtro
+            ? asignacionBorrador.filter(
+                  (i) =>
+                      normalizarBusqueda(i.nombre).includes(filtro) ||
+                      normalizarBusqueda(i.descripcion).includes(filtro)
+              )
+            : asignacionBorrador;
+
+        visibles.forEach((item) => {
+            const precio = item.precio_asignacion;
             const cambiado = precio !== item.precio;
             const tr = document.createElement("tr");
             tr.innerHTML = `
@@ -2046,7 +2213,15 @@
             tbody.appendChild(tr);
         });
 
-        vacio.style.display = asignacionBorrador.length === 0 ? "block" : "none";
+        if (asignacionBorrador.length === 0) {
+            vacio.style.display = "block";
+            vacio.querySelector("p").textContent = "Aún no has agregado productos a la lista.";
+        } else if (visibles.length === 0) {
+            vacio.style.display = "block";
+            vacio.querySelector("p").textContent = "Ningún producto agregado coincide con la búsqueda.";
+        } else {
+            vacio.style.display = "none";
+        }
         document.getElementById("asignacion-total-unidades").textContent = totalUnidades;
         document.getElementById("asignacion-total-valor").textContent = formatoMoneda(totalValor);
 
@@ -2068,7 +2243,6 @@
             btn.addEventListener("click", () => {
                 const id = parseInt(btn.dataset.id, 10);
                 asignacionBorrador = asignacionBorrador.filter((i) => i.producto_id !== id);
-                renderizarInventarioAsignacion();
                 renderizarBorrador();
             });
         });
@@ -2076,12 +2250,6 @@
 
     document.getElementById("btn-guardar-lista-asignacion").addEventListener("click", () => {
         ocultarErrorAsignacion();
-
-        const tbodyInventario = document.getElementById("tabla-asignacion-inventario-body");
-        if (Object.keys(leerCantidadesPendientesAsignacion(tbodyInventario)).length > 0) {
-            mostrarErrorAsignacion("Tienes un producto pendiente por agregar a la lista.");
-            return;
-        }
 
         if (asignacionBorrador.length === 0) {
             mostrarErrorAsignacion("Agrega al menos un producto a la lista.");
