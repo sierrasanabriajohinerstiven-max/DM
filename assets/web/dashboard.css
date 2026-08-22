@@ -1654,7 +1654,11 @@ table.tabla-inventario tr:last-child td {
     gap: 2px;
 }
 
-.input-precio-asignacion {
+/* El mismo campo de precio lo usan la asignacion, la venta directa y la venta
+   del vendedor: en las tres se cambia el valor solo para ese documento. */
+.input-precio-asignacion,
+.input-precio-directa,
+.input-precio-venta {
     width: 110px;
     padding: 5px 8px;
     border: 1.5px solid var(--borde);
@@ -1666,7 +1670,9 @@ table.tabla-inventario tr:last-child td {
     outline: none;
 }
 
-.input-precio-asignacion:focus {
+.input-precio-asignacion:focus,
+.input-precio-directa:focus,
+.input-precio-venta:focus {
     border-color: var(--azul-claro);
 }
 
