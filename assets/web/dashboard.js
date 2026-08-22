@@ -2613,7 +2613,15 @@
                 if (existente) {
                     existente.cantidad += cantidad;
                 } else {
-                    ventaBorrador.push({ producto_id: id, nombre: producto.nombre, precio: producto.precio, cantidad });
+                    ventaBorrador.push({
+                        producto_id: id,
+                        nombre: producto.nombre,
+                        // El de la mercancia queda aparte para poder mostrar el "antes"
+                        // y para volver a el si se borra el campo.
+                        precio_original: producto.precio,
+                        precio: producto.precio,
+                        cantidad,
+                    });
                 }
 
                 const pendientesActuales = leerCantidadesPendientesVenta(tbody);
@@ -2644,14 +2652,20 @@
         ventaBorrador.forEach((item) => {
             total += item.cantidad * item.precio;
             const tr = document.createElement("tr");
+            const cambiado = item.precio_original !== undefined && item.precio !== item.precio_original;
             tr.innerHTML = `
                 <td>${item.nombre}</td>
                 <td>${item.cantidad}</td>
+                <td>
+                    <div class="celda-precio-asignacion">
+                        <input type="number" class="input-precio-venta" min="0" step="1"
+                               value="${item.precio}" data-id="${item.producto_id}" />
+                        ${cambiado ? `<span class="precio-cambiado" title="Precio de la mercancía">antes ${formatoMoneda(item.precio_original)}</span>` : ""}
+                    </div>
+                </td>
                 <td>${formatoMoneda(item.cantidad * item.precio)}</td>
                 <td>
-                    <button class="btn-icono-eliminar" data-id="${item.producto_id}" title="Quitar">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                    </button>
+                    <button class="btn-icono-eliminar icono-css icono-borrar" data-id="${item.producto_id}" title="Quitar"></button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -2661,6 +2675,18 @@
         document.getElementById("venta-total-valor").textContent = formatoMoneda(total);
         ventaTotalActual = total;
         actualizarPendienteVenta();
+
+        tbody.querySelectorAll(".input-precio-venta").forEach((input) => {
+            input.addEventListener("change", () => {
+                const id = parseInt(input.dataset.id, 10);
+                const item = ventaBorrador.find((i) => i.producto_id === id);
+                if (!item) return;
+                const valor = parseFloat(input.value);
+                item.precio =
+                    Number.isFinite(valor) && valor >= 0 ? valor : item.precio_original;
+                renderizarVentaBorrador();
+            });
+        });
 
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -6181,7 +6207,8 @@
                 <td>${item.cantidad}</td>
                 <td>
                     <div class="celda-precio-asignacion">
-                        <span>${formatoMoneda(item.precio)}</span>
+                        <input type="number" class="input-precio-directa" min="0" step="1"
+                               value="${item.precio}" data-id="${item.producto_id}" />
                         ${cambiado ? `<span class="precio-cambiado" title="Precio del inventario">antes ${formatoMoneda(item.precio_inventario)}</span>` : ""}
                     </div>
                 </td>
@@ -6201,6 +6228,21 @@
             vacio.style.display = "none";
         }
         document.getElementById("directa-total-valor").textContent = formatoMoneda(total);
+
+        // Al salir del campo y no en cada tecla: redibujar mientras se escribe le
+        // quitaria el foco al input a media cifra.
+        tbody.querySelectorAll(".input-precio-directa").forEach((input) => {
+            input.addEventListener("change", () => {
+                const id = parseInt(input.dataset.id, 10);
+                const item = directaBorrador.find((i) => i.producto_id === id);
+                if (!item) return;
+                const valor = parseFloat(input.value);
+                // Un precio vacio o negativo no dice nada: se vuelve al del inventario.
+                item.precio =
+                    Number.isFinite(valor) && valor >= 0 ? valor : item.precio_inventario;
+                renderizarBorradorDirecta();
+            });
+        });
 
         tbody.querySelectorAll(".btn-quitar-directa").forEach((btn) => {
             btn.addEventListener("click", () => {
