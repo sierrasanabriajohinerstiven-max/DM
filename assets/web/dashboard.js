@@ -483,6 +483,36 @@
         if (e.target.id === "overlay-aviso") cerrarAviso();
     });
 
+    // Escribir en un buscador redibujaba la tabla entera en CADA tecla: con 139
+    // productos son unas 4.400 celdas, iconos y botones que se tiran y se vuelven
+    // a construir, y eso no cabe entre dos pulsaciones. El resultado era que las
+    // letras aparecian tarde.
+    //
+    // Con esto el redibujado espera a que dejes de teclear. Filtrar no es algo
+    // que haya que resolver a mitad de una palabra: el resultado util es el de la
+    // palabra completa.
+    const ESPERA_BUSQUEDA_MS = 140;
+
+    function alDejarDeEscribir(fn, ms = ESPERA_BUSQUEDA_MS) {
+        let temporizador = null;
+        const envuelta = (...args) => {
+            clearTimeout(temporizador);
+            temporizador = setTimeout(() => {
+                temporizador = null;
+                fn(...args);
+            }, ms);
+        };
+        // Para cuando no se puede esperar: si escribes y pulsas Enter de una, hay
+        // que dibujar ya mismo para que Enter mire la lista buena y no la anterior.
+        envuelta.yaMismo = (...args) => {
+            clearTimeout(temporizador);
+            temporizador = null;
+            fn(...args);
+        };
+        envuelta.hayPendiente = () => temporizador !== null;
+        return envuelta;
+    }
+
     function llenarTabla(idTabla, idVacio, items, filaHtml) {
         const tabla = document.getElementById(idTabla);
         const vacio = document.getElementById(idVacio);
@@ -601,7 +631,7 @@
         });
     }
 
-    document.getElementById("input-buscar-producto").addEventListener("input", renderizarInventario);
+    document.getElementById("input-buscar-producto").addEventListener("input", alDejarDeEscribir(renderizarInventario));
 
     // ---------- Modal nuevo / editar producto ----------
     const overlay = document.getElementById("overlay-producto");
@@ -1034,7 +1064,7 @@
         });
     }
 
-    document.getElementById("input-buscar-ubicacion").addEventListener("input", renderizarUbicaciones);
+    document.getElementById("input-buscar-ubicacion").addEventListener("input", alDejarDeEscribir(renderizarUbicaciones));
 
     // ----- Modal de zona: solo el nombre -----
     const overlayZona = document.getElementById("overlay-zona");
@@ -1303,7 +1333,7 @@
         });
     }
 
-    document.getElementById("input-buscar-persona").addEventListener("input", renderizarPersonas);
+    document.getElementById("input-buscar-persona").addEventListener("input", alDejarDeEscribir(renderizarPersonas));
     document.getElementById("filtro-persona-zona").addEventListener("change", renderizarPersonas);
 
     // Las zonas del filtro salen de la gente que hay, no de un listado aparte:
@@ -1788,7 +1818,7 @@
         });
     }
 
-    document.getElementById("input-buscar-tarjeta-vendedor").addEventListener("input", renderizarTarjetasVendedores);
+    document.getElementById("input-buscar-tarjeta-vendedor").addEventListener("input", alDejarDeEscribir(renderizarTarjetasVendedores));
     document.getElementById("btn-volver-asignacion").addEventListener("click", cargarTarjetasVendedores);
     document.getElementById("btn-volver-detalle-asignacion").addEventListener("click", cargarTarjetasVendedores);
 
@@ -2003,10 +2033,12 @@
         if (fila) fila.scrollIntoView({ block: "nearest" });
     }
 
+    const redibujarResultadosAsig = alDejarDeEscribir(abrirResultadosBusqueda);
+
     buscadorProductoAsig.addEventListener("focus", abrirResultadosBusqueda);
     buscadorProductoAsig.addEventListener("input", () => {
         indiceResaltadoAsig = -1;
-        abrirResultadosBusqueda();
+        redibujarResultadosAsig();
     });
     buscadorProductoAsig.addEventListener("blur", () => {
         // Un respiro para dejar pasar el mousedown de una fila antes de cerrar.
@@ -2016,12 +2048,17 @@
         if (cajaResultadosAsig.style.display === "none") return;
         if (e.key === "ArrowDown") {
             e.preventDefault();
+            if (redibujarResultadosAsig.hayPendiente()) redibujarResultadosAsig.yaMismo();
             moverResaltadoAsig(1);
         } else if (e.key === "ArrowUp") {
             e.preventDefault();
+            if (redibujarResultadosAsig.hayPendiente()) redibujarResultadosAsig.yaMismo();
             moverResaltadoAsig(-1);
         } else if (e.key === "Enter") {
             e.preventDefault();
+            // Si venias escribiendo rapido, la lista puede ir un paso atras:
+            // se dibuja ya mismo para que Enter elija el producto que se ve.
+            if (redibujarResultadosAsig.hayPendiente()) redibujarResultadosAsig.yaMismo();
             const p = resultadosBusquedaAsig[indiceResaltadoAsig];
             if (p && p.disponible > 0) elegirProductoParaAgregar(p);
         } else if (e.key === "Escape") {
@@ -2160,7 +2197,7 @@
         if (e.target.id === "overlay-agregar-asignacion") cerrarPanelAgregar();
     });
 
-    document.getElementById("input-filtrar-asignados").addEventListener("input", renderizarBorrador);
+    document.getElementById("input-filtrar-asignados").addEventListener("input", alDejarDeEscribir(renderizarBorrador));
 
     function renderizarBorrador() {
         const tbody = document.getElementById("tabla-asignacion-borrador-body");
@@ -4627,7 +4664,7 @@
         });
     }
 
-    document.getElementById("input-buscar-tarjeta-cierre").addEventListener("input", renderizarTarjetasCierre);
+    document.getElementById("input-buscar-tarjeta-cierre").addEventListener("input", alDejarDeEscribir(renderizarTarjetasCierre));
     document.getElementById("btn-volver-cierre").addEventListener("click", cargarTarjetasCierre);
 
     function mostrarErrorCierre(mensaje) {
@@ -6142,7 +6179,7 @@
         });
     }
 
-    document.getElementById("input-buscar-deudor").addEventListener("input", renderizarDeudores);
+    document.getElementById("input-buscar-deudor").addEventListener("input", alDejarDeEscribir(renderizarDeudores));
 
     // ---------- Panel flotante de deuda (info / productos) ----------
     let panelDeudaActual = null;
@@ -6560,7 +6597,7 @@
     document.getElementById("historial-filtro-tipo").addEventListener("change", renderizarHistorial);
     document.getElementById("historial-filtro-desde").addEventListener("change", renderizarHistorial);
     document.getElementById("historial-filtro-hasta").addEventListener("change", renderizarHistorial);
-    document.getElementById("historial-filtro-personas").addEventListener("input", renderizarHistorial);
+    document.getElementById("historial-filtro-personas").addEventListener("input", alDejarDeEscribir(renderizarHistorial));
 
     document.getElementById("btn-limpiar-filtros-historial").addEventListener("click", () => {
         document.getElementById("historial-filtro-tipo").value = "";
