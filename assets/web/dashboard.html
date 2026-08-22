@@ -1668,6 +1668,31 @@
 </div>
 
 <!-- ---------- Modal nuevo producto ---------- -->
+<!-- ---------- Panelito: agregar producto a la venta directa ---------- -->
+<div class="overlay-modal" id="overlay-agregar-directa">
+    <div class="modal modal-agregar-asignacion">
+        <h3 id="agregar-directa-titulo">Agregar producto</h3>
+        <p class="agregar-asignacion-sub" id="agregar-directa-sub"></p>
+        <div class="campos-agregar-asignacion">
+            <div class="campo-modal">
+                <label>Cantidad</label>
+                <input type="number" id="input-directa-cantidad" min="1" placeholder="0" autocomplete="off" />
+                <span class="agregar-asignacion-nota" id="agregar-directa-stock"></span>
+            </div>
+            <div class="campo-modal">
+                <label>Valor unitario</label>
+                <input type="number" id="input-directa-precio" min="0" step="1" autocomplete="off" />
+                <span class="agregar-asignacion-nota">Trae el precio del inventario. Cámbialo solo para esta venta si quieres.</span>
+            </div>
+        </div>
+        <p class="texto-error" id="error-agregar-directa" style="display:none;"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-agregar-directa">Cancelar</button>
+            <button class="boton-primario" id="btn-confirmar-agregar-directa">Agregar</button>
+        </div>
+    </div>
+</div>
+
 <!-- ---------- Panelito: agregar producto a la asignacion ---------- -->
 <div class="overlay-modal" id="overlay-agregar-asignacion">
     <div class="modal modal-agregar-asignacion">
@@ -2278,18 +2303,31 @@
 
         <p class="texto-error" id="error-venta-directa" style="display:none;"></p>
 
-        <p class="modal-subtitulo">Inventario disponible</p>
-        <div class="tabla-scroll tabla-scroll-modal">
-            <table class="tabla-inventario">
-                <thead><tr><th>Producto</th><th>Precio</th><th>Disponible</th><th>Cantidad</th><th></th></tr></thead>
-                <tbody id="tabla-directa-productos-body"></tbody>
-            </table>
+        <p class="modal-subtitulo">Agregar productos</p>
+        <div class="asignacion-buscador">
+            <div class="campo-busqueda campo-busqueda-panel">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="input-buscar-directa-producto" placeholder="Buscar producto para agregar..." autocomplete="off" />
+            </div>
+            <div class="resultados-productos" id="resultados-productos-directa" style="display:none;">
+                <table class="tabla-inventario">
+                    <thead><tr><th>Producto</th><th>Precio</th><th>Disponible</th></tr></thead>
+                    <tbody id="resultados-productos-directa-body"></tbody>
+                </table>
+                <div class="estado-vacio" id="resultados-directa-vacio" style="display:none; padding:16px;">
+                    <p>Ningún producto coincide.</p>
+                </div>
+            </div>
         </div>
 
         <p class="modal-subtitulo">Productos en esta venta</p>
+        <div class="campo-busqueda campo-busqueda-panel">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="input-filtrar-directa" placeholder="Filtrar los productos agregados..." autocomplete="off" />
+        </div>
         <div class="tabla-scroll tabla-scroll-modal">
             <table class="tabla-inventario">
-                <thead><tr><th>Producto</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+                <thead><tr><th>Producto</th><th>Cantidad</th><th>Valor unitario</th><th>Subtotal</th><th></th></tr></thead>
                 <tbody id="tabla-directa-borrador-body"></tbody>
             </table>
             <div class="estado-vacio" id="vacio-directa-borrador" style="padding:16px;">
