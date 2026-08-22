@@ -1511,6 +1511,14 @@ table.tabla-inventario tr:last-child td {
     z-index: 80;
 }
 
+/* El panelito de cantidad y precio de la venta directa se abre ENCIMA del modal
+   de la venta, que sigue abierto detras. Los dos son .overlay-modal, asi que con
+   el mismo z-index mandaba el orden del HTML y el panelito quedaba tapado: solo
+   se veia al cerrar la venta. */
+#overlay-agregar-directa {
+    z-index: 90;
+}
+
 .modal {
     background: var(--bg-card);
     border-radius: 16px;
