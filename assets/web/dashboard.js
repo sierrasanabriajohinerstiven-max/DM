@@ -994,19 +994,50 @@
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         const lector = crearLectorZXing();
+        const contenedor = document.querySelector(".camara-scanner-video-contenedor");
 
-        // Se decodifica el cuadro COMPLETO -- nada de recortar al area de la
-        // mira: el video real que entrega la camara casi nunca tiene la misma
-        // proporcion que el recuadro en pantalla (que se ve recortado por
-        // object-fit:cover), asi que calcular a mano que pedazo del video
-        // corresponde a lo que se ve en la mira es facil de hacer mal, y si
-        // sale mal el codigo nunca se detecta aunque se vea perfecto en
-        // pantalla. En cambio SI se achica el cuadro entero antes de
-        // decodificar: menos pixeles que binarizar es lo que mas acelera un
-        // lector de JS puro, y a diferencia de recortar, achicar entero no
-        // arriesga perder el codigo -- sigue estando en el mismo lugar
-        // relativo, solo que la imagen completa pesa menos.
-        const ANCHO_TRABAJO = 720;
+        // La vez pasada este recorte salio mal porque calculaba porcentajes
+        // sobre video.videoWidth/videoHeight (la resolucion NATIVA de la
+        // camara) como si fueran lo mismo que lo que se ve en pantalla -- pero
+        // lo que se ve ya paso por object-fit:cover, que recorta la imagen
+        // para que quepa en la proporcion del contenedor. El usuario confirmo
+        // con la miniatura de depuracion que la captura SI esta bien (se ve
+        // nitida), y que el problema es leer toda la etiqueta en vez de solo
+        // el codigo -- asi que el recorte si hace falta, pero calculado bien
+        // esta vez: primero se calcula cuanto de la imagen nativa es lo que
+        // object-fit:cover de verdad deja ver (puede recortar de los lados o
+        // de arriba/abajo segun como se comparen las proporciones), y RECIEN
+        // ahi se le aplica el porcentaje de .camara-scanner-mira (10%/15% de
+        // margen) a esa zona visible -- no a la imagen nativa completa.
+        function calcularRecorte() {
+            const rectContenedor = contenedor.getBoundingClientRect();
+            const arContenedor = rectContenedor.width / rectContenedor.height;
+            const arVideo = video.videoWidth / video.videoHeight;
+
+            let visW, visH, visX, visY;
+            if (arVideo > arContenedor) {
+                // El video es mas ancho que el contenedor: cover recorta los lados.
+                visH = video.videoHeight;
+                visW = visH * arContenedor;
+                visX = (video.videoWidth - visW) / 2;
+                visY = 0;
+            } else {
+                // El video es mas alto/angosto que el contenedor: cover recorta arriba/abajo.
+                visW = video.videoWidth;
+                visH = visW / arContenedor;
+                visX = 0;
+                visY = (video.videoHeight - visH) / 2;
+            }
+
+            // Mismo inset que .camara-scanner-mira (15% arriba/abajo, 10% a los
+            // lados), aplicado sobre la zona VISIBLE que se acaba de calcular.
+            return {
+                sx: visX + visW * 0.1,
+                sy: visY + visH * 0.15,
+                sw: visW * 0.8,
+                sh: visH * 0.7,
+            };
+        }
 
         let cuadrosProbados = 0;
         let ultimoAviso = 0;
@@ -1015,10 +1046,10 @@
             if (!camaraEscuchando) return;
 
             if (video.videoWidth > 0) {
-                const factor = Math.min(1, ANCHO_TRABAJO / video.videoWidth);
-                canvas.width = Math.round(video.videoWidth * factor);
-                canvas.height = Math.round(video.videoHeight * factor);
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const r = calcularRecorte();
+                canvas.width = Math.round(r.sw);
+                canvas.height = Math.round(r.sh);
+                ctx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, canvas.width, canvas.height);
 
                 try {
                     const luminancia = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
