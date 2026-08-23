@@ -292,7 +292,7 @@
                     <table class="tabla-inventario">
                         <thead>
                             <tr>
-                                <th>Código</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Mínimo</th><th>Descripción</th><th></th>
+                                <th>Código</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Mínimo</th><th></th>
                             </tr>
                         </thead>
                         <tbody id="tabla-inventario-body"></tbody>
@@ -1723,17 +1723,46 @@
         <h3 id="titulo-modal-producto">Nuevo producto</h3>
         <div class="fila-dos-campos">
             <div class="campo-modal">
-                <label>Código</label>
+                <label>Código interno</label>
                 <input type="text" id="input-codigo-producto" placeholder="Ej. 1001" />
             </div>
             <div class="campo-modal">
-                <label>Nombre</label>
-                <input type="text" id="input-nombre-producto" placeholder="Ej. Jabón Lavanda" />
+                <label>Código de barras (opcional)</label>
+                <input type="text" id="input-codigo-barras-producto" placeholder="Escanear o dejar vacío" />
+            </div>
+        </div>
+        <div class="campo-modal">
+            <label>Nombre</label>
+            <input type="text" id="input-nombre-producto" placeholder="Ej. Cerveza Poker" />
+        </div>
+        <p class="texto-alerta" id="aviso-duplicado-producto" style="display: none"></p>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Categoría</label>
+                <select id="input-categoria-producto">
+                    <option value="0">Sin categoría</option>
+                </select>
+                <div class="fila-nueva-categoria" id="fila-nueva-categoria" style="display: none; margin-top: 6px;">
+                    <input type="text" id="input-nueva-categoria" placeholder="Nombre de la categoría" />
+                    <button class="boton-secundario" id="btn-confirmar-nueva-categoria" type="button">Crear</button>
+                </div>
+                <button class="boton-enlace" id="btn-nueva-categoria" type="button" style="margin-top: 6px;">+ Nueva categoría</button>
+            </div>
+            <div class="campo-modal">
+                <label>Se controla en</label>
+                <select id="input-unidad-base-producto">
+                    <option value="unidad">Unidades</option>
+                    <option value="g">Gramos</option>
+                    <option value="kg">Kilos</option>
+                    <option value="ml">Mililitros</option>
+                    <option value="l">Litros</option>
+                    <option value="gal">Galones</option>
+                </select>
             </div>
         </div>
         <div class="fila-dos-campos">
             <div class="campo-modal">
-                <label>Precio de venta</label>
+                <label>Precio de venta (por unidad)</label>
                 <input type="number" id="input-precio-producto" min="0" step="1" />
             </div>
             <div class="campo-modal">
@@ -1742,41 +1771,24 @@
             </div>
         </div>
         <div class="campo-modal" id="campo-stock-inicial">
-            <label>Stock inicial</label>
-            <input type="number" id="input-stock-producto" min="0" step="1" placeholder="0" />
+            <label>Stock inicial (en la unidad de arriba)</label>
+            <input type="number" id="input-stock-producto" min="0" step="0.01" placeholder="0" />
         </div>
         <p class="ayuda-modal" id="ayuda-stock-editar" style="display: none">
             El stock se mueve con <strong>Registrar producción</strong> o
             <strong>Ajustar stock</strong>, para que siempre quede dicho de dónde
             salió la diferencia.
         </p>
-        <div class="campo-modal">
-            <label>Recipiente</label>
-            <select id="input-recipiente-producto">
-                <option value="pimpina">Pimpina</option>
-                <option value="tarro">Tarro</option>
-                <option value="bolsa">Bolsa</option>
-                <option value="galon">Galón</option>
-                <option value="unidad">Unidad</option>
-            </select>
-        </div>
-        <p class="modal-subtitulo">Peso o volumen (opcional)</p>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Cantidad</label>
-                <input type="number" id="input-cantidad-producto" min="0" step="0.01" placeholder="Dejar vacío si no aplica" />
-            </div>
-            <div class="campo-modal">
-                <label>Unidad</label>
-                <select id="input-unidad-producto">
-                    <option value="g">Gramos</option>
-                    <option value="kg">Kilos</option>
-                    <option value="l">Litros</option>
-                    <option value="gal">Galones</option>
-                </select>
-            </div>
-        </div>
-        <p class="ayuda-modal">En la factura saldrá como: <strong id="vista-previa-descripcion">Unidad</strong></p>
+
+        <p class="modal-subtitulo">Presentaciones de empaque (opcional)</p>
+        <p class="ayuda-modal">
+            Ej. si el producto se controla en <strong>unidades</strong>, una
+            "Canastilla" con factor 24 vende 1 canastilla y descuenta 24
+            unidades del stock.
+        </p>
+        <div id="lista-presentaciones-producto"></div>
+        <button class="boton-secundario" id="btn-agregar-presentacion" type="button">+ Agregar presentación</button>
+
         <p class="texto-error" id="error-producto" style="display: none"></p>
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-producto">Cancelar</button>

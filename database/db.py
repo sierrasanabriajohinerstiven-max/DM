@@ -22,6 +22,8 @@ SessionLocal = sessionmaker(bind=engine)
 def init_db():
     from models.base import Base
     import models.producto  # noqa: F401 (registra los modelos en Base.metadata)
+    import models.categoria  # noqa: F401
+    import models.presentacion_producto  # noqa: F401
     import models.zona  # noqa: F401
     import models.ubicacion  # noqa: F401
     import models.cliente  # noqa: F401
@@ -293,12 +295,6 @@ def _migrar_columnas_nuevas():
         conn.commit()
 
         columnas_productos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(productos)")}
-        if "recipiente" not in columnas_productos:
-            conn.exec_driver_sql(
-                "ALTER TABLE productos ADD COLUMN recipiente VARCHAR(7) NOT NULL DEFAULT 'UNIDAD'"
-            )
-            conn.commit()
-
         if "codigo" not in columnas_productos:
             conn.exec_driver_sql("ALTER TABLE productos ADD COLUMN codigo VARCHAR(30) NOT NULL DEFAULT ''")
             # Los productos que ya existian no traen codigo: se les asigna 1001, 1002...
