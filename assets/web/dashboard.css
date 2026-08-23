@@ -2197,9 +2197,10 @@ table.tabla-inventario tr:last-child td {
     display: block;
 }
 
-/* Marco guia: marca justo la zona que el lector recorta y analiza (ver
-   RECORTE_X/Y/ANCHO/ALTO en dashboard.js -- tienen que coincidir con este
-   inset), asi lo que se ve es de verdad lo que se esta leyendo. */
+/* Marco guia: puramente visual, le dice al ojo donde centrar el codigo. El
+   lector decodifica el cuadro completo (ver iniciarDeteccionZXing en
+   dashboard.js), no solo lo que este marco encierra -- a proposito, para no
+   arriesgarse a que el recorte no coincida con lo que se ve en pantalla. */
 .camara-scanner-mira {
     position: absolute;
     inset: 15% 10%;

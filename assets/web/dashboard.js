@@ -841,13 +841,6 @@
 
     const FORMATOS_NATIVOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"];
 
-    // Mismo recorte que dibuja .camara-scanner-mira (ver CSS), para que el
-    // lector busque justo donde el usuario ve la mira y no en toda la imagen.
-    const RECORTE_X = 0.1;
-    const RECORTE_Y = 0.15;
-    const RECORTE_ANCHO = 0.8;
-    const RECORTE_ALTO = 0.7;
-
     function crearLectorZXing() {
         const hints = new Map();
         hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
@@ -874,6 +867,7 @@
         const error = document.getElementById("error-camara-scanner");
         const btnManual = document.getElementById("btn-camara-scanner-manual");
         error.style.display = "none";
+        marcarModoLector("");
         btnManual.style.display = alEscribirAMano ? "block" : "none";
         btnManual.onclick = alEscribirAMano
             ? () => {
@@ -913,13 +907,19 @@
             });
     }
 
+    function marcarModoLector(texto) {
+        const el = document.getElementById("camara-scanner-modo");
+        if (el) el.textContent = texto;
+    }
+
     function iniciarDeteccion(video, alDetectar) {
         // El detector de codigo de barras integrado en Chromium (cuando esta
         // disponible: depende de si el paquete de deteccion se pudo descargar
         // alguna vez con internet) es una implementacion nativa en C++, mucho
         // mas rapida y certera que cualquier lector hecho en JavaScript puro.
-        // Si no esta, se sigue con ZXing sin que el usuario note la diferencia
-        // salvo en que uno lee mejor que el otro.
+        // Si no esta -- o dice que existe pero en la practica nunca entrega
+        // nada, que pasa en algunos navegadores empotrados sin el paquete de
+        // deteccion instalado -- se sigue con ZXing.
         if (typeof BarcodeDetector !== "undefined") {
             iniciarDeteccionNativa(video, alDetectar);
         } else {
@@ -936,11 +936,24 @@
             return;
         }
 
+        marcarModoLector("Lector: nativo del sistema");
+
+        // Si el navegador dice tener BarcodeDetector pero el paquete que de
+        // verdad hace la deteccion nunca se pudo descargar (pasa en
+        // navegadores empotrados sin acceso al servicio de Google que lo
+        // distribuye), detect() no tira un cuadro sin codigo -- tira error,
+        // cuadro tras cuadro, para siempre. Sin este limite, el escaner se
+        // quedaria reintentando un camino roto en vez de pasar al respaldo
+        // que si funciona.
+        let fallosSeguidos = 0;
+        const MAX_FALLOS_SEGUIDOS = 8;
+
         const intentar = () => {
             if (!camaraEscuchando) return;
             detector
                 .detect(video)
                 .then((codigos) => {
+                    fallosSeguidos = 0;
                     if (codigos.length && camaraEscuchando) {
                         const texto = codigos[0].rawValue;
                         cerrarEscanerCamara();
@@ -950,9 +963,11 @@
                     animacionCamaraId = requestAnimationFrame(intentar);
                 })
                 .catch(() => {
-                    // Un cuadro que el detector no pudo procesar no es un error
-                    // real (pasa con camaras que entregan cuadros a medio
-                    // escribir); se sigue con el siguiente.
+                    fallosSeguidos += 1;
+                    if (fallosSeguidos >= MAX_FALLOS_SEGUIDOS) {
+                        if (camaraEscuchando) iniciarDeteccionZXing(video, alDetectar);
+                        return;
+                    }
                     animacionCamaraId = requestAnimationFrame(intentar);
                 });
         };
@@ -967,25 +982,33 @@
             return;
         }
 
+        marcarModoLector("Lector: de respaldo");
+
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         const lector = crearLectorZXing();
+
+        // Se decodifica el cuadro COMPLETO -- nada de recortar al area de la
+        // mira: el video real que entrega la camara casi nunca tiene la misma
+        // proporcion que el recuadro en pantalla (que se ve recortado por
+        // object-fit:cover), asi que calcular a mano que pedazo del video
+        // corresponde a lo que se ve en la mira es facil de hacer mal, y si
+        // sale mal el codigo nunca se detecta aunque se vea perfecto en
+        // pantalla. En cambio SI se achica el cuadro entero antes de
+        // decodificar: menos pixeles que binarizar es lo que mas acelera un
+        // lector de JS puro, y a diferencia de recortar, achicar entero no
+        // arriesga perder el codigo -- sigue estando en el mismo lugar
+        // relativo, solo que la imagen completa pesa menos.
+        const ANCHO_TRABAJO = 720;
 
         const intentar = () => {
             if (!camaraEscuchando) return;
 
             if (video.videoWidth > 0) {
-                // Recortar al centro (donde esta la mira) en vez de leer el
-                // cuadro completo: en un lector hecho en JS puro, buscar en
-                // toda la imagen -- con todo el fondo que no es codigo -- es
-                // lo que mas pesa tanto en velocidad como en aciertos.
-                const sx = video.videoWidth * RECORTE_X;
-                const sy = video.videoHeight * RECORTE_Y;
-                const sw = video.videoWidth * RECORTE_ANCHO;
-                const sh = video.videoHeight * RECORTE_ALTO;
-                canvas.width = sw;
-                canvas.height = sh;
-                ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+                const factor = Math.min(1, ANCHO_TRABAJO / video.videoWidth);
+                canvas.width = Math.round(video.videoWidth * factor);
+                canvas.height = Math.round(video.videoHeight * factor);
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
                 try {
                     const luminancia = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
