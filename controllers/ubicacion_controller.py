@@ -87,7 +87,6 @@ class UbicacionController:
                         "nombre": z.nombre or "(sin nombre)",
                         "sin_nombre": not (z.nombre or "").strip(),
                         "clientes": len(z.clientes),
-                        "vendedores": len(z.empleados),
                         "ubicaciones": [_fila_ubicacion(u) for u in z.ubicaciones],
                     }
                     for z in zonas
@@ -136,19 +135,19 @@ class UbicacionController:
     def eliminar_zona(self, zona_id: int) -> dict:
         """Solo se borra una zona que no tenga a nadie dentro.
 
-        Con clientes o vendedores asignados, borrarla los dejaria sin zona sin
-        que nadie lo haya decidido.
+        Con clientes asignados, borrarla los dejaria sin zona sin que nadie lo
+        haya decidido.
         """
         with SessionLocal() as session:
             zona = session.get(Zona, zona_id)
             if zona is None:
                 return {"ok": False, "error": "No se encontró la zona."}
-            if zona.clientes or zona.empleados:
+            if zona.clientes:
                 return {
                     "ok": False,
                     "error": (
-                        f"«{zona.nombre}» tiene {len(zona.clientes)} cliente(s) y "
-                        f"{len(zona.empleados)} vendedor(es). Muévelos antes de borrarla."
+                        f"«{zona.nombre}» tiene {len(zona.clientes)} cliente(s). "
+                        "Muévelos antes de borrarla."
                     ),
                 }
             # Las ubicaciones no se borran con la zona: el lugar sigue existiendo.

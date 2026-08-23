@@ -27,7 +27,7 @@ TIPOS = {
 
 # Tablas que debe tener un archivo para aceptarlo como base de Stith. Sin esta
 # comprobacion, importar el .db equivocado dejaria el programa en un estado roto.
-TABLAS_ESPERADAS = {"productos", "clientes", "empleados", "ventas", "asignaciones"}
+TABLAS_ESPERADAS = {"productos", "clientes", "ventas", "deudas"}
 
 # Lo unico que sobrevive a un borrado total.
 #
@@ -36,8 +36,8 @@ TABLAS_ESPERADAS = {"productos", "clientes", "empleados", "ventas", "asignacione
 # tabla dejaria al usuario fuera de su propia aplicacion, con la terminal como
 # unica salida.
 #
-# "configuracion" son ajustes del negocio (plazo de los fiados, ciclos de
-# mercancia), no datos del dia a dia: perderlos solo seria una molestia.
+# "configuracion" son ajustes del negocio (plazo de los fiados), no datos del
+# dia a dia: perderlos solo seria una molestia.
 TABLAS_QUE_SOBREVIVEN = {"usuarios", "configuracion"}
 
 
