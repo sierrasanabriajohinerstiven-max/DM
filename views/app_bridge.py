@@ -218,9 +218,9 @@ class AppBridge(QObject):
     def listarMovimientosInventario(self, producto_id):
         return json.dumps(self.inventario_controller.listar_movimientos(producto_id or None))
 
-    @Slot(int)
+    @Slot(int, result=str)
     def eliminarProducto(self, producto_id):
-        self.producto_controller.eliminar(producto_id)
+        return json.dumps(self.producto_controller.eliminar(producto_id))
 
     @Slot(result=str)
     def listarClientes(self):
