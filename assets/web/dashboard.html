@@ -282,6 +282,10 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                             Movimientos
                         </button>
+                        <button class="boton-secundario" id="btn-escanear-producto">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+                            Escanear código
+                        </button>
                         <button class="boton-primario" id="btn-nuevo-producto">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                             Nuevo producto
@@ -1793,6 +1797,24 @@
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-producto">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-producto">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<div class="overlay-modal" id="overlay-escaneo">
+    <div class="modal">
+        <h3>Escanear producto</h3>
+        <p class="ayuda-modal">
+            Escanea el código de barras (o escríbelo) y presiona Enter.
+        </p>
+        <div class="campo-modal">
+            <label>Código de barras</label>
+            <input type="text" id="input-escaneo-codigo" placeholder="Ej. 7701234567890" autocomplete="off" />
+        </div>
+        <p class="ayuda-modal" id="escaneo-estado" style="display: none"></p>
+        <p class="texto-error" id="error-escaneo" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cancelar-escaneo">Cancelar</button>
         </div>
     </div>
 </div>

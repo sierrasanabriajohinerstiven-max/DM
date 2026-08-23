@@ -131,6 +131,13 @@ class AppBridge(QObject):
             return json.dumps({"encontrado": False})
         return json.dumps({"encontrado": True, "producto": self.producto_controller.a_dict(producto)})
 
+    @Slot(str, result=str)
+    def buscarInfoExternaProducto(self, codigo_barras):
+        info = self.producto_controller.buscar_info_externa(codigo_barras)
+        if info is None:
+            return json.dumps({"encontrado": False})
+        return json.dumps({"encontrado": True, **info})
+
     @Slot(str, int, result=str)
     def sugerirDuplicadosProducto(self, nombre, excluir_id):
         return json.dumps(
