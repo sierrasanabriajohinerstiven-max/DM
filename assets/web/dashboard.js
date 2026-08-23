@@ -1007,6 +1007,9 @@
         // relativo, solo que la imagen completa pesa menos.
         const ANCHO_TRABAJO = 720;
 
+        let cuadrosProbados = 0;
+        let ultimoAviso = 0;
+
         const intentar = () => {
             if (!camaraEscuchando) return;
 
@@ -1026,8 +1029,39 @@
                         return;
                     }
                 } catch (e) {
-                    // NotFoundException: no hay codigo en este recorte todavia.
-                    // Es el caso normal en la mayoria de los cuadros, no un error.
+                    // NotFoundException/ChecksumException/FormatException: no hay
+                    // codigo (legible) en este cuadro todavia. Es el caso normal
+                    // en la mayoria de los cuadros, no un error real.
+                    //
+                    // Cualquier OTRA cosa (ej. SecurityError si el canvas quedara
+                    // "manchado" y no se pudiera leer su contenido) antes se
+                    // tragaba igual que un cuadro sin codigo, y asi el escaner se
+                    // hubiera quedado "buscando" para siempre sin decir por que
+                    // nunca encuentra nada. Ahora se distingue y se avisa.
+                    const esperado =
+                        e instanceof ZXing.NotFoundException ||
+                        e instanceof ZXing.ChecksumException ||
+                        e instanceof ZXing.FormatException;
+                    if (!esperado) {
+                        cerrarEscanerCamara();
+                        const error = document.getElementById("error-camara-scanner");
+                        error.textContent =
+                            "El lector encontró un problema inesperado" +
+                            (e && e.message ? `: ${e.message}` : ".") +
+                            " Prueba escribiendo el código a mano.";
+                        error.style.display = "block";
+                        return;
+                    }
+                }
+
+                // Contador visible: si sigue subiendo, la camara SI esta
+                // entregando cuadros y el lector SI los esta probando -- solo
+                // que ninguno trae un codigo legible todavia. Si se queda
+                // pegado en 0, el problema esta antes de llegar al lector.
+                cuadrosProbados += 1;
+                if (cuadrosProbados - ultimoAviso >= 5) {
+                    ultimoAviso = cuadrosProbados;
+                    marcarModoLector(`Lector: de respaldo · ${cuadrosProbados} cuadros probados`);
                 }
             }
             animacionCamaraId = requestAnimationFrame(intentar);
