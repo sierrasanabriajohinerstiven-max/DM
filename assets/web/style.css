@@ -1,13 +1,16 @@
 :root {
     --azul-oscuro: #1e0a3c;
-    --azul-medio: #6d28d9;
-    --azul-claro: #a855f7;
+    --azul-medio: #a855f7;
+    --azul-claro: #c084fc;
     --azul-acento: #d8b4fe;
-    --texto-oscuro: #111827;
-    --texto-gris: #6b7280;
-    --borde: #e5e7eb;
-    --fondo-input: #f9fafb;
-    --rojo-error: #dc2626;
+    /* Los nombres se quedaron de cuando la tarjeta del login era blanca; los
+       valores ya son los de la tarjeta oscura. */
+    --tarjeta-bg: #241d33;
+    --texto-oscuro: #ede9f6;
+    --texto-gris: #b3a8c9;
+    --borde: #3a3050;
+    --fondo-input: #1c1628;
+    --rojo-error: #f87171;
     --brillo-suave: rgba(168, 85, 247, 0.35);
     --brillo-fuerte: rgba(168, 85, 247, 0.6);
 }
@@ -136,10 +139,10 @@ html, body {
     width: min(380px, 90vw);
     max-height: 92vh;
     overflow-y: auto;
-    background: white;
+    background: var(--tarjeta-bg);
     border-radius: 18px;
     padding: clamp(28px, 5vw, 44px) clamp(24px, 5vw, 40px) clamp(24px, 4vw, 36px);
-    box-shadow: 0 20px 45px rgba(30, 58, 138, 0.25);
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
 }
 
 .tarjeta h1 {
@@ -165,7 +168,7 @@ html, body {
     display: block;
     font-weight: 600;
     font-size: 12px;
-    color: #374151;
+    color: var(--texto-gris);
     margin-bottom: 6px;
 }
 
@@ -203,7 +206,7 @@ html, body {
 
 .campo-input input:focus {
     border-color: var(--azul-claro);
-    background: white;
+    background: var(--tarjeta-bg);
     animation: brillo-pulso 1.8s ease-in-out infinite;
 }
 
@@ -231,7 +234,7 @@ html, body {
 }
 
 .boton-toggle-password:hover {
-    background: #f3f4f6;
+    background: var(--fondo-input);
 }
 
 .fila-recordarme {
@@ -250,7 +253,7 @@ html, body {
 
 .fila-recordarme label {
     font-size: 12px;
-    color: #374151;
+    color: var(--texto-gris);
     cursor: pointer;
 }
 
@@ -306,7 +309,7 @@ html, body {
     margin-top: 18px;
     text-align: center;
     font-size: 10.5px;
-    color: #9ca3af;
+    color: var(--texto-gris);
 }
 
 /* ---------- Responsivo ---------- */

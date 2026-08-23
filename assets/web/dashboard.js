@@ -130,7 +130,7 @@
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la distribuidora" },
-        personas: { titulo: "Clientes y vendedores", subtitulo: "Todas las personas con las que trabajas, en una sola lista" },
+        personas: { titulo: "Clientes", subtitulo: "Los clientes con los que trabajas" },
         ubicaciones: { titulo: "Ubicaciones", subtitulo: "Los lugares donde trabajas, cada uno con su zona" },
         asignacion: { titulo: "Asignación de mercancía", subtitulo: "Entrega productos del inventario a tus vendedores" },
         ventas: { titulo: "Ventas", subtitulo: "Registra las ventas de tus vendedores y las de la empresa" },
@@ -1530,7 +1530,9 @@
         mostrarVistaPersonas("tabla");
         cargarZonasParaFichas();
         cargarClientes();
-        cargarVendedores();
+        // Los vendedores ya no se dan de alta ni se muestran aqui (la tienda
+        // no usa el sistema de rutas); vendedoresData se queda vacio a
+        // proposito, asi que personasUnificadas() solo trae clientes.
         // Los filtros de ubicacion se llenan del catalogo: sin esto quedarian
         // vacios hasta que alguien pasara por la seccion Ubicaciones.
         if (ubicacionesData.length === 0) cargarUbicaciones();
@@ -1777,7 +1779,9 @@
     }
     const cerrarModalVendedor = () => overlayVendedor.classList.remove("abierto");
 
-    document.getElementById("btn-nuevo-vendedor").addEventListener("click", () => abrirModalVendedor(null));
+    // El boton "Agregar vendedor" se quito del menu (la tienda ya no da de
+    // alta vendedores desde aqui), pero el modal se deja intacto por si se
+    // vuelve a necesitar el sistema de rutas mas adelante.
     document.getElementById("btn-cancelar-vendedor").addEventListener("click", cerrarModalVendedor);
     overlayVendedor.addEventListener("click", (e) => { if (e.target === overlayVendedor) cerrarModalVendedor(); });
 
@@ -7503,7 +7507,7 @@
             document.getElementById("topbar-titulo-app").textContent = `STITH (${rolCapitalizado.toUpperCase()})`;
             tituloBienvenida.textContent = `¡Bienvenido, ${rolCapitalizado}!`;
         });
-        cargarDashboard();
+        cargarInventario();
         cargarUbicaciones();
     });
 })();
