@@ -868,6 +868,7 @@
         const btnManual = document.getElementById("btn-camara-scanner-manual");
         error.style.display = "none";
         marcarModoLector("");
+        document.getElementById("camara-scanner-depuracion").style.display = "none";
         btnManual.style.display = alEscribirAMano ? "block" : "none";
         btnManual.onclick = alEscribirAMano
             ? () => {
@@ -1062,6 +1063,16 @@
                 if (cuadrosProbados - ultimoAviso >= 5) {
                     ultimoAviso = cuadrosProbados;
                     marcarModoLector(`Lector: de respaldo · ${cuadrosProbados} cuadros probados`);
+                    // Vista de depuracion: muestra exactamente el cuadro que se
+                    // le esta pasando al lector. Si esto sale negro o congelado
+                    // aunque el video de arriba se vea bien, el problema esta en
+                    // la captura a canvas (drawImage), no en ZXing.
+                    const depuracion = document.getElementById("camara-scanner-depuracion");
+                    const imgDepuracion = document.getElementById("camara-scanner-depuracion-img");
+                    if (depuracion && imgDepuracion) {
+                        depuracion.style.display = "block";
+                        imgDepuracion.src = canvas.toDataURL("image/jpeg", 0.85);
+                    }
                 }
             }
             animacionCamaraId = requestAnimationFrame(intentar);
