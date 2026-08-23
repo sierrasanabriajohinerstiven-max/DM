@@ -53,25 +53,27 @@
 
     let bridge = null;
 
-    const ETIQUETAS_UNIDAD = { g: "g", kg: "kg", l: "L", gal: "gal" };
-    const ETIQUETAS_UNIDAD_SINGULAR = { l: "Litro", gal: "Galón" };
-    const ETIQUETAS_RECIPIENTE = {
-        pimpina: "Pimpina",
-        tarro: "Tarro",
-        bolsa: "Bolsa",
-        galon: "Galón",
-        unidad: "Unidad",
-    };
+    const ETIQUETAS_UNIDAD_BASE = { unidad: "unidad(es)", g: "g", kg: "kg", ml: "ml", l: "L", gal: "gal" };
 
-    // Misma regla que Producto.descripcion en Python: recipiente y, si se cargó, el peso.
-    function descripcionProducto(recipiente, cantidad, unidad) {
-        const base = ETIQUETAS_RECIPIENTE[recipiente] || "Unidad";
-        if (!cantidad) return base;
-        const medida =
-            cantidad === 1 && ETIQUETAS_UNIDAD_SINGULAR[unidad]
-                ? ETIQUETAS_UNIDAD_SINGULAR[unidad]
-                : `${cantidad} ${ETIQUETAS_UNIDAD[unidad] || unidad}`;
-        return `${base} (${medida})`;
+    // Categorias disponibles para el modal de producto. Se recargan al abrir el
+    // modal por si se creo una nueva desde la ultima vez.
+    let categoriasParaProducto = [];
+
+    function cargarCategoriasParaProducto(callback) {
+        bridge.listarCategorias((json) => {
+            categoriasParaProducto = JSON.parse(json);
+            const select = document.getElementById("input-categoria-producto");
+            const actual = select.value;
+            select.innerHTML = '<option value="0">Sin categoría</option>';
+            categoriasParaProducto.forEach((c) => {
+                const opt = document.createElement("option");
+                opt.value = c.id;
+                opt.textContent = c.nombre;
+                select.appendChild(opt);
+            });
+            select.value = actual || "0";
+            if (callback) callback();
+        });
     }
 
     const ETIQUETAS_TIPO_DOCUMENTO = { CC: "CC", CE: "CE", TI: "TI", PA: "Pasaporte", NIT: "NIT" };
@@ -541,7 +543,9 @@
             ? productosInventario.filter(
                   (p) =>
                       p.nombre.toLowerCase().includes(filtro) ||
-                      (p.codigo || "").toLowerCase().includes(filtro)
+                      (p.codigo || "").toLowerCase().includes(filtro) ||
+                      (p.codigo_barras || "").toLowerCase().includes(filtro) ||
+                      (p.categoria || "").toLowerCase().includes(filtro)
               )
             : productosInventario;
 
@@ -568,10 +572,10 @@
             tr.innerHTML = `
                 <td>${p.codigo || ""}</td>
                 <td>${p.nombre}</td>
+                <td>${p.categoria || "—"}</td>
                 <td>${formatoMoneda(p.precio)}</td>
-                <td class="${p.bajo_stock ? "badge-stock-bajo" : ""}">${p.stock}</td>
+                <td class="${p.bajo_stock ? "badge-stock-bajo" : ""}">${p.stock} ${p.unidad_texto || ""}</td>
                 <td>${p.stock_minimo}</td>
-                <td>${p.descripcion || ""}</td>
                 <td>
                     <div class="acciones-fila-tabla">
                         <button class="btn-icono-editar btn-producir icono-css icono-mas" data-id="${p.id}" title="Registrar producción"></button>
@@ -628,6 +632,71 @@
     // ---------- Modal nuevo / editar producto ----------
     const overlay = document.getElementById("overlay-producto");
     let productoEditandoId = null;
+    let contadorFilaPresentacion = 0;
+
+    function filaPresentacionHTML(id, p) {
+        const nombre = p ? p.nombre : "";
+        const factor = p ? p.factor : "";
+        const precio = p ? p.precio : "";
+        const predeterminada = p && p.es_predeterminada ? "checked" : "";
+        return `
+            <div class="fila-presentacion" data-fila="${id}">
+                <input type="text" class="presentacion-nombre" placeholder="Ej. Canastilla" value="${nombre}" />
+                <input type="number" class="presentacion-factor" placeholder="Factor" min="0.01" step="0.01" value="${factor}" />
+                <input type="number" class="presentacion-precio" placeholder="Precio" min="0" step="1" value="${precio}" />
+                <label style="display:flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap;">
+                    <input type="radio" name="presentacion-predeterminada" class="presentacion-predeterminada" ${predeterminada} />
+                    Por defecto
+                </label>
+                <button class="btn-icono-eliminar icono-css icono-borrar btn-quitar-presentacion" type="button" title="Quitar"></button>
+            </div>
+        `;
+    }
+
+    function agregarFilaPresentacion(p) {
+        contadorFilaPresentacion += 1;
+        const contenedor = document.getElementById("lista-presentaciones-producto");
+        contenedor.insertAdjacentHTML("beforeend", filaPresentacionHTML(contadorFilaPresentacion, p));
+        const fila = contenedor.querySelector(`[data-fila="${contadorFilaPresentacion}"]`);
+        fila.querySelector(".btn-quitar-presentacion").addEventListener("click", () => fila.remove());
+    }
+
+    function limpiarPresentaciones() {
+        document.getElementById("lista-presentaciones-producto").innerHTML = "";
+        contadorFilaPresentacion = 0;
+    }
+
+    function leerPresentaciones() {
+        return Array.from(document.querySelectorAll("#lista-presentaciones-producto .fila-presentacion"))
+            .map((fila) => ({
+                nombre: fila.querySelector(".presentacion-nombre").value.trim(),
+                factor: parseFloat(fila.querySelector(".presentacion-factor").value) || 0,
+                precio: parseFloat(fila.querySelector(".presentacion-precio").value) || 0,
+                es_predeterminada: fila.querySelector(".presentacion-predeterminada").checked,
+            }))
+            .filter((p) => p.nombre && p.factor > 0);
+    }
+
+    document.getElementById("btn-agregar-presentacion").addEventListener("click", () => agregarFilaPresentacion(null));
+
+    document.getElementById("btn-nueva-categoria").addEventListener("click", () => {
+        document.getElementById("fila-nueva-categoria").style.display = "flex";
+        document.getElementById("input-nueva-categoria").focus();
+    });
+
+    document.getElementById("btn-confirmar-nueva-categoria").addEventListener("click", () => {
+        const nombre = document.getElementById("input-nueva-categoria").value.trim();
+        if (!nombre) return;
+        bridge.crearCategoria(nombre, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) return mostrarErrorProducto(res.error);
+            document.getElementById("input-nueva-categoria").value = "";
+            document.getElementById("fila-nueva-categoria").style.display = "none";
+            cargarCategoriasParaProducto(() => {
+                document.getElementById("input-categoria-producto").value = res.id;
+            });
+        });
+    });
 
     const abrirModal = (producto) => {
         productoEditandoId = producto ? producto.id : null;
@@ -639,31 +708,25 @@
         document.getElementById("ayuda-stock-editar").style.display = producto ? "block" : "none";
 
         document.getElementById("input-codigo-producto").value = producto ? producto.codigo : "";
+        document.getElementById("input-codigo-barras-producto").value = producto ? producto.codigo_barras : "";
         document.getElementById("input-nombre-producto").value = producto ? producto.nombre : "";
         document.getElementById("input-precio-producto").value = producto ? producto.precio : "";
         document.getElementById("input-stock-producto").value = "";
         document.getElementById("input-stock-minimo-producto").value = producto ? producto.stock_minimo : "";
-        document.getElementById("input-recipiente-producto").value = producto ? producto.recipiente : "unidad";
-        // El peso es opcional: 0 significa que no se cargó, así que el campo va vacío.
-        document.getElementById("input-cantidad-producto").value =
-            producto && producto.cantidad_medida ? producto.cantidad_medida : "";
-        document.getElementById("input-unidad-producto").value = producto ? producto.unidad_medida : "g";
+        document.getElementById("input-unidad-base-producto").value = producto ? producto.unidad_base : "unidad";
+        document.getElementById("fila-nueva-categoria").style.display = "none";
+
+        limpiarPresentaciones();
+        (producto ? producto.presentaciones : []).forEach((p) => agregarFilaPresentacion(p));
+
+        cargarCategoriasParaProducto(() => {
+            document.getElementById("input-categoria-producto").value = producto && producto.categoria_id ? producto.categoria_id : "0";
+        });
 
         ocultarErrorProducto();
-        actualizarVistaPreviaDescripcion();
+        ocultarAvisoDuplicadoProducto();
         overlay.classList.add("abierto");
     };
-
-    function actualizarVistaPreviaDescripcion() {
-        const recipiente = document.getElementById("input-recipiente-producto").value;
-        const cantidad = parseFloat(document.getElementById("input-cantidad-producto").value) || 0;
-        const unidad = document.getElementById("input-unidad-producto").value;
-        document.getElementById("vista-previa-descripcion").textContent = descripcionProducto(
-            recipiente,
-            cantidad,
-            unidad
-        );
-    }
 
     function mostrarErrorProducto(mensaje) {
         const p = document.getElementById("error-producto");
@@ -675,9 +738,22 @@
         document.getElementById("error-producto").style.display = "none";
     }
 
-    ["input-recipiente-producto", "input-cantidad-producto", "input-unidad-producto"].forEach((id) => {
-        document.getElementById(id).addEventListener("input", actualizarVistaPreviaDescripcion);
-    });
+    function ocultarAvisoDuplicadoProducto() {
+        document.getElementById("aviso-duplicado-producto").style.display = "none";
+    }
+
+    document.getElementById("input-nombre-producto").addEventListener("input", alDejarDeEscribir(() => {
+        const nombre = document.getElementById("input-nombre-producto").value.trim();
+        const aviso = document.getElementById("aviso-duplicado-producto");
+        if (!nombre) return ocultarAvisoDuplicadoProducto();
+        bridge.sugerirDuplicadosProducto(nombre, productoEditandoId || 0, (json) => {
+            const parecidos = JSON.parse(json);
+            if (parecidos.length === 0) return ocultarAvisoDuplicadoProducto();
+            aviso.textContent = `Ya existe algo parecido: "${parecidos[0].nombre}" (código ${parecidos[0].codigo}). Revisa antes de crear uno nuevo.`;
+            aviso.style.display = "block";
+        });
+    }));
+
     const cerrarModal = () => overlay.classList.remove("abierto");
 
     document.getElementById("btn-nuevo-producto").addEventListener("click", () => abrirModal(null));
@@ -686,13 +762,14 @@
 
     document.getElementById("btn-guardar-producto").addEventListener("click", () => {
         const codigo = document.getElementById("input-codigo-producto").value.trim();
+        const codigoBarras = document.getElementById("input-codigo-barras-producto").value.trim();
         const nombre = document.getElementById("input-nombre-producto").value.trim();
         const precio = parseFloat(document.getElementById("input-precio-producto").value) || 0;
-        const stock = parseInt(document.getElementById("input-stock-producto").value, 10) || 0;
-        const minimo = parseInt(document.getElementById("input-stock-minimo-producto").value, 10) || 15;
-        const recipiente = document.getElementById("input-recipiente-producto").value;
-        const cantidad = parseFloat(document.getElementById("input-cantidad-producto").value) || 0;
-        const unidad = document.getElementById("input-unidad-producto").value;
+        const stock = parseFloat(document.getElementById("input-stock-producto").value) || 0;
+        const minimo = parseFloat(document.getElementById("input-stock-minimo-producto").value) || 15;
+        const categoriaId = parseInt(document.getElementById("input-categoria-producto").value, 10) || 0;
+        const unidadBase = document.getElementById("input-unidad-base-producto").value;
+        const presentaciones = JSON.stringify(leerPresentaciones());
 
         if (!codigo) return mostrarErrorProducto("El código del producto es obligatorio.");
         if (!nombre) return mostrarErrorProducto("El nombre del producto es obligatorio.");
@@ -707,10 +784,12 @@
 
         if (productoEditandoId !== null) {
             bridge.editarProducto(
-                productoEditandoId, codigo, nombre, precio, recipiente, cantidad, unidad, minimo, alTerminar
+                productoEditandoId, codigo, nombre, precio, unidadBase, minimo, categoriaId, codigoBarras, presentaciones, alTerminar
             );
         } else {
-            bridge.crearProducto(codigo, nombre, precio, stock, recipiente, cantidad, unidad, minimo, alTerminar);
+            bridge.crearProducto(
+                codigo, nombre, precio, stock, unidadBase, minimo, categoriaId, codigoBarras, presentaciones, alTerminar
+            );
         }
     });
 
@@ -1933,9 +2012,9 @@
         return item ? item.cantidad : 0;
     }
 
-    // El recipiente es lo unico que distingue dos productos que se llaman igual
-    // ("Jabon liquido" en galon y en pimpina), asi que acompana al nombre tanto
-    // al elegir como en la lista ya armada.
+    // La categoria ayuda a distinguir dos productos que se llaman igual
+    // (mismo nombre en dos categorias distintas), asi que acompana al nombre
+    // tanto al elegir como en la lista ya armada.
     function celdaProductoAsignacion(nombre, descripcion) {
         return `
             <div class="celda-producto-asignacion">
@@ -1993,7 +2072,7 @@
             const tr = document.createElement("tr");
             tr.className = `${idx === indiceResaltadoAsig ? "resaltado " : ""}${sinStock ? "sin-stock" : ""}`.trim();
             tr.innerHTML = `
-                <td>${celdaProductoAsignacion(p.nombre, p.descripcion)}</td>
+                <td>${celdaProductoAsignacion(p.nombre, p.categoria)}</td>
                 <td>${formatoMoneda(p.precio)}</td>
                 <td class="${sinStock ? "badge-stock-bajo" : ""}">${p.disponible}</td>
             `;
@@ -2136,7 +2215,7 @@
             asignacionBorrador.push({
                 producto_id: producto.id,
                 nombre: producto.nombre,
-                descripcion: producto.descripcion || "",
+                descripcion: producto.categoria || "",
                 // `precio` es el del inventario; `precio_asignacion`, el de esta entrega.
                 precio: producto.precio,
                 precio_asignacion: precio,
@@ -5990,7 +6069,7 @@
             const tr = document.createElement("tr");
             tr.className = `${idx === indiceResaltadoDirecta ? "resaltado " : ""}${sinStock ? "sin-stock" : ""}`.trim();
             tr.innerHTML = `
-                <td>${celdaProductoAsignacion(esc(p.nombre), esc(p.descripcion || ""))}</td>
+                <td>${celdaProductoAsignacion(esc(p.nombre), esc(p.categoria || ""))}</td>
                 <td>${formatoMoneda(p.precio)}</td>
                 <td class="${sinStock ? "badge-stock-bajo" : ""}">${p.restante}</td>
             `;
@@ -6124,7 +6203,7 @@
             directaBorrador.push({
                 producto_id: producto.producto_id,
                 nombre: producto.nombre,
-                descripcion: producto.descripcion || "",
+                descripcion: producto.categoria || "",
                 // El del inventario queda aparte para poder mostrar el "antes".
                 precio_inventario: producto.precio,
                 precio,

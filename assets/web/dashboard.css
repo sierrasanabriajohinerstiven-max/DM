@@ -1586,6 +1586,24 @@ table.tabla-inventario tr:last-child td {
     color: var(--texto-principal);
 }
 
+/* ----- Filas de presentacion de empaque (canastilla, paquete...) en el modal de producto ----- */
+.fila-presentacion {
+    display: grid;
+    grid-template-columns: 1.3fr 0.8fr 0.9fr auto auto;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.fila-presentacion input[type="text"],
+.fila-presentacion input[type="number"] {
+    width: 100%;
+}
+
+.fila-presentacion .btn-quitar-presentacion {
+    justify-self: center;
+}
+
 .campo-modal {
     margin-bottom: 12px;
 }
@@ -1749,6 +1767,29 @@ table.tabla-inventario tr:last-child td {
 
 .boton-secundario:hover {
     background: #e5e7eb;
+}
+
+.boton-enlace {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--azul, #2563eb);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.boton-enlace:hover {
+    text-decoration: underline;
+}
+
+.fila-nueva-categoria {
+    display: flex;
+    gap: 8px;
+}
+
+.fila-nueva-categoria input {
+    flex: 1;
 }
 
 /* ---------- Asignacion de mercancia ---------- */
@@ -3023,6 +3064,23 @@ table.tabla-inventario tr:last-child td {
     background: var(--rojo);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z'/%3E%3Cline x1='12' y1='9' x2='12' y2='13'/%3E%3Cline x1='12' y1='17' x2='12.01' y2='17'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z'/%3E%3Cline x1='12' y1='9' x2='12' y2='13'/%3E%3Cline x1='12' y1='17' x2='12.01' y2='17'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Mismo tratamiento que .texto-error pero en ambar: para avisos que no bloquean
+   guardar (ej. "esto se parece a un producto que ya existe"), no errores. */
+.texto-alerta {
+    position: relative;
+    padding: 11px 13px 11px 40px;
+    margin: 0 0 12px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-left: 3px solid #d97706;
+    border-radius: 9px;
+    color: #92400e;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    text-align: left;
 }
 
 /* ----- El aviso que se abre solo, cuando no hay formulario donde ponerlo ----- */

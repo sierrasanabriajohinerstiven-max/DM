@@ -56,9 +56,9 @@ class InventarioController:
 
     # ------------------------------------------------------------- entradas
 
-    def registrar_produccion(self, producto_id: int, cantidad: int, motivo: str | None) -> dict:
-        """Entrada de producto fabricado por la empresa."""
-        cantidad = int(cantidad)
+    def registrar_produccion(self, producto_id: int, cantidad: float, motivo: str | None) -> dict:
+        """Entrada de producto fabricado o comprado por la empresa."""
+        cantidad = float(cantidad)
         if cantidad <= 0:
             return {"ok": False, "error": "La cantidad debe ser mayor a cero."}
 
@@ -80,12 +80,12 @@ class InventarioController:
         )
         return {"ok": True, "stock": stock}
 
-    def registrar_ajuste(self, producto_id: int, stock_real: int, motivo: str) -> dict:
+    def registrar_ajuste(self, producto_id: int, stock_real: float, motivo: str) -> dict:
         """Corrige el stock a lo que hay de verdad, dejando dicho por que.
 
         Reemplaza a la edicion directa del stock: el ajuste queda en el libro y
         la diferencia se puede rastrear despues."""
-        stock_real = int(stock_real)
+        stock_real = float(stock_real)
         if stock_real < 0:
             return {"ok": False, "error": "El stock no puede ser negativo."}
 

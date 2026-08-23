@@ -1,18 +1,73 @@
 from sqlalchemy import func
+from sqlalchemy.orm import joinedload
 
 from database.db import SessionLocal
-from models.producto import Producto, UnidadMedida, Recipiente
+from models.producto import Producto, UnidadBase
+from models.presentacion_producto import PresentacionProducto
 from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
+from utils.similitud import posibles_duplicados
 
 # Valor con el que arranca stock_minimo en los productos que no lo tengan fijado.
 STOCK_MINIMO_POR_DEFECTO = 15
 
 
+def _productos_a_dict(productos: list[Producto]) -> list[dict]:
+    return [
+        {
+            "id": p.id,
+            "codigo": p.codigo,
+            "codigo_barras": p.codigo_barras or "",
+            "nombre": p.nombre,
+            "categoria_id": p.categoria_id,
+            "categoria": p.categoria.nombre if p.categoria else "",
+            "precio": p.precio,
+            "stock": p.stock,
+            "stock_minimo": p.stock_minimo,
+            "bajo_stock": p.stock < p.stock_minimo,
+            "unidad_base": p.unidad_base.value,
+            "unidad_texto": p.unidad_texto,
+            "descripcion": p.descripcion,
+            "presentaciones": [
+                {
+                    "id": pr.id,
+                    "nombre": pr.nombre,
+                    "factor": pr.factor,
+                    "precio": pr.precio,
+                    "es_predeterminada": pr.es_predeterminada,
+                    "stock_equivalente": p.stock_en_presentacion(pr),
+                }
+                for pr in p.presentaciones
+            ],
+        }
+        for p in productos
+    ]
+
+
 class ProductoController:
     def listar(self) -> list[Producto]:
         with SessionLocal() as session:
-            return list(session.query(Producto).order_by(Producto.nombre).all())
+            return list(
+                session.query(Producto)
+                .options(joinedload(Producto.categoria), joinedload(Producto.presentaciones))
+                .order_by(Producto.nombre)
+                .all()
+            )
+
+    def listar_dict(self) -> list[dict]:
+        return _productos_a_dict(self.listar())
+
+    def a_dict(self, producto: Producto) -> dict:
+        return _productos_a_dict([producto])[0]
+
+    def obtener(self, producto_id: int) -> Producto | None:
+        with SessionLocal() as session:
+            return (
+                session.query(Producto)
+                .options(joinedload(Producto.categoria), joinedload(Producto.presentaciones))
+                .filter(Producto.id == producto_id)
+                .first()
+            )
 
     def _codigo_libre(self, session, codigo: str, producto_id: int | None = None) -> bool:
         consulta = session.query(Producto).filter(func.lower(Producto.codigo) == codigo.lower())
@@ -20,46 +75,103 @@ class ProductoController:
             consulta = consulta.filter(Producto.id != producto_id)
         return consulta.first() is None
 
+    def _codigo_barras_libre(self, session, codigo_barras: str, producto_id: int | None = None) -> bool:
+        consulta = session.query(Producto).filter(Producto.codigo_barras == codigo_barras)
+        if producto_id is not None:
+            consulta = consulta.filter(Producto.id != producto_id)
+        return consulta.first() is None
+
+    # ---------------------------------------------------------- busqueda
+
+    def buscar_por_codigo_barras(self, codigo_barras: str) -> Producto | None:
+        codigo_barras = (codigo_barras or "").strip()
+        if not codigo_barras:
+            return None
+        with SessionLocal() as session:
+            return (
+                session.query(Producto)
+                .options(joinedload(Producto.categoria), joinedload(Producto.presentaciones))
+                .filter(Producto.codigo_barras == codigo_barras)
+                .first()
+            )
+
+    def sugerir_duplicados(self, nombre: str, excluir_id: int | None = None) -> list[dict]:
+        """Productos cuyo nombre se parece sospechosamente al que se va a guardar.
+
+        No es la validacion de codigo de barras (esa es exacta): es la red para
+        el error de tipeo, ej. 'Alcohol antiseptico 1L' escrito dos veces distinto.
+        """
+        nombre = (nombre or "").strip()
+        if not nombre:
+            return []
+        with SessionLocal() as session:
+            candidatos = session.query(Producto).all()
+            if excluir_id is not None:
+                candidatos = [c for c in candidatos if c.id != excluir_id]
+            parecidos = posibles_duplicados(nombre, candidatos)
+            return [{"id": p.id, "nombre": p.nombre, "codigo": p.codigo} for p in parecidos]
+
+    # ---------------------------------------------------------- alta / edicion
+
     def crear(
         self,
         codigo: str,
         nombre: str,
         precio: float,
-        stock: int,
-        recipiente: str,
-        cantidad_medida: float,
-        unidad_medida: str,
-        stock_minimo: int = STOCK_MINIMO_POR_DEFECTO,
+        stock: float,
+        unidad_base: str,
+        stock_minimo: float = STOCK_MINIMO_POR_DEFECTO,
+        categoria_id: int | None = None,
+        codigo_barras: str | None = None,
+        presentaciones: list[dict] | None = None,
     ) -> dict:
         codigo = codigo.strip()
+        nombre = nombre.strip()
+        codigo_barras = (codigo_barras or "").strip() or None
         if not codigo:
             return {"ok": False, "error": "El código del producto es obligatorio."}
+        if not nombre:
+            return {"ok": False, "error": "El nombre del producto es obligatorio."}
 
         with SessionLocal() as session:
             if not self._codigo_libre(session, codigo):
                 return {"ok": False, "error": f"Ya existe un producto con el código {codigo}."}
+            if codigo_barras and not self._codigo_barras_libre(session, codigo_barras):
+                return {
+                    "ok": False,
+                    "error": "Ya existe un producto con ese código de barras.",
+                }
 
             producto = Producto(
                 codigo=codigo,
+                codigo_barras=codigo_barras,
                 nombre=nombre,
-                precio=precio,
-                stock=0,  # entra por el libro de movimientos, no de una
-                stock_minimo=max(0, int(stock_minimo)),
-                recipiente=Recipiente(recipiente),
-                cantidad_medida=cantidad_medida,
-                unidad_medida=UnidadMedida(unidad_medida),
+                precio=float(precio),
+                stock=0.0,  # entra por el libro de movimientos, no de una asignacion directa
+                stock_minimo=max(0.0, float(stock_minimo)),
+                unidad_base=UnidadBase(unidad_base),
+                categoria_id=categoria_id,
             )
+            for p in presentaciones or []:
+                producto.presentaciones.append(
+                    PresentacionProducto(
+                        nombre=(p.get("nombre") or "").strip(),
+                        factor=max(0.0001, float(p.get("factor") or 1)),
+                        precio=float(p.get("precio") or 0),
+                        es_predeterminada=bool(p.get("es_predeterminada")),
+                    )
+                )
             session.add(producto)
             session.flush()
 
             # El stock inicial tambien deja rastro: si entrara directo, la suma de
             # los movimientos ya no explicaria el stock desde el primer dia.
-            if int(stock) > 0:
+            if float(stock) > 0:
                 registrar_movimiento(
                     session,
                     producto,
                     TipoMovimiento.PRODUCCION,
-                    int(stock),
+                    float(stock),
                     "Stock inicial al crear el producto",
                 )
 
@@ -72,16 +184,21 @@ class ProductoController:
         codigo: str,
         nombre: str,
         precio: float,
-        recipiente: str,
-        cantidad_medida: float,
-        unidad_medida: str,
-        stock_minimo: int = STOCK_MINIMO_POR_DEFECTO,
+        unidad_base: str,
+        stock_minimo: float = STOCK_MINIMO_POR_DEFECTO,
+        categoria_id: int | None = None,
+        codigo_barras: str | None = None,
+        presentaciones: list[dict] | None = None,
     ) -> dict:
         """El stock no se edita aqui a proposito: se mueve con una produccion o un
         ajuste, para que siempre quede dicho de donde salio la diferencia."""
         codigo = codigo.strip()
+        nombre = nombre.strip()
+        codigo_barras = (codigo_barras or "").strip() or None
         if not codigo:
             return {"ok": False, "error": "El código del producto es obligatorio."}
+        if not nombre:
+            return {"ok": False, "error": "El nombre del producto es obligatorio."}
 
         with SessionLocal() as session:
             producto = session.get(Producto, producto_id)
@@ -89,14 +206,32 @@ class ProductoController:
                 return {"ok": False, "error": "No se encontró el producto."}
             if not self._codigo_libre(session, codigo, producto_id):
                 return {"ok": False, "error": f"Ya existe un producto con el código {codigo}."}
+            if codigo_barras and not self._codigo_barras_libre(session, codigo_barras, producto_id):
+                return {
+                    "ok": False,
+                    "error": "Ya existe un producto con ese código de barras.",
+                }
 
             producto.codigo = codigo
+            producto.codigo_barras = codigo_barras
             producto.nombre = nombre
-            producto.precio = precio
-            producto.stock_minimo = max(0, int(stock_minimo))
-            producto.recipiente = Recipiente(recipiente)
-            producto.cantidad_medida = cantidad_medida
-            producto.unidad_medida = UnidadMedida(unidad_medida)
+            producto.precio = float(precio)
+            producto.stock_minimo = max(0.0, float(stock_minimo))
+            producto.unidad_base = UnidadBase(unidad_base)
+            producto.categoria_id = categoria_id
+
+            if presentaciones is not None:
+                producto.presentaciones.clear()
+                for p in presentaciones:
+                    producto.presentaciones.append(
+                        PresentacionProducto(
+                            nombre=(p.get("nombre") or "").strip(),
+                            factor=max(0.0001, float(p.get("factor") or 1)),
+                            precio=float(p.get("precio") or 0),
+                            es_predeterminada=bool(p.get("es_predeterminada")),
+                        )
+                    )
+
             session.commit()
             return {"ok": True, "id": producto.id}
 
@@ -106,6 +241,8 @@ class ProductoController:
             if producto is not None:
                 session.delete(producto)
                 session.commit()
+
+    # ---------------------------------------------------------- consultas
 
     def productos_bajo_stock(self) -> list[Producto]:
         with SessionLocal() as session:

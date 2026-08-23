@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
+from controllers.categoria_controller import CategoriaController
 from controllers.cliente_controller import ClienteController
 from controllers.ubicacion_controller import UbicacionController
 from controllers.empleado_controller import EmpleadoController
@@ -41,6 +42,7 @@ class AppBridge(QObject):
         self._printer = None  # el trabajo de impresion en curso, si lo hay
         self.dashboard_controller = DashboardController()
         self.producto_controller = ProductoController()
+        self.categoria_controller = CategoriaController()
         self.cliente_controller = ClienteController()
         self.ubicacion_controller = UbicacionController()
         self.empleado_controller = EmpleadoController()
@@ -120,45 +122,88 @@ class AppBridge(QObject):
 
     @Slot(result=str)
     def listarProductos(self):
-        productos = self.producto_controller.listar()
+        return json.dumps(self.producto_controller.listar_dict())
+
+    @Slot(str, result=str)
+    def buscarProductoPorCodigoBarras(self, codigo_barras):
+        producto = self.producto_controller.buscar_por_codigo_barras(codigo_barras)
+        if producto is None:
+            return json.dumps({"encontrado": False})
+        return json.dumps({"encontrado": True, "producto": self.producto_controller.a_dict(producto)})
+
+    @Slot(str, int, result=str)
+    def sugerirDuplicadosProducto(self, nombre, excluir_id):
         return json.dumps(
-            [
-                {
-                    "id": p.id,
-                    "codigo": p.codigo,
-                    "nombre": p.nombre,
-                    "precio": p.precio,
-                    "stock": p.stock,
-                    "stock_minimo": p.stock_minimo,
-                    "bajo_stock": p.stock < p.stock_minimo,
-                    "recipiente": p.recipiente.value,
-                    "cantidad_medida": p.cantidad_medida,
-                    "unidad_medida": p.unidad_medida.value,
-                    "descripcion": p.descripcion,
-                }
-                for p in productos
-            ]
+            self.producto_controller.sugerir_duplicados(nombre, excluir_id if excluir_id > 0 else None)
         )
 
-    @Slot(str, str, float, int, str, float, str, int, result=str)
+    @Slot(str, str, float, float, str, float, int, str, str, result=str)
     def crearProducto(
-        self, codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida, stock_minimo
+        self,
+        codigo,
+        nombre,
+        precio,
+        stock,
+        unidad_base,
+        stock_minimo,
+        categoria_id,
+        codigo_barras,
+        presentaciones_json,
     ):
+        presentaciones = json.loads(presentaciones_json) if presentaciones_json else []
         return json.dumps(
             self.producto_controller.crear(
-                codigo, nombre, precio, stock, recipiente, cantidad_medida, unidad_medida, stock_minimo
+                codigo,
+                nombre,
+                precio,
+                stock,
+                unidad_base,
+                stock_minimo,
+                categoria_id if categoria_id > 0 else None,
+                codigo_barras,
+                presentaciones,
             )
         )
 
-    @Slot(int, str, str, float, str, float, str, int, result=str)
+    @Slot(int, str, str, float, str, float, int, str, str, result=str)
     def editarProducto(
-        self, producto_id, codigo, nombre, precio, recipiente, cantidad_medida, unidad_medida, stock_minimo
+        self,
+        producto_id,
+        codigo,
+        nombre,
+        precio,
+        unidad_base,
+        stock_minimo,
+        categoria_id,
+        codigo_barras,
+        presentaciones_json,
     ):
+        presentaciones = json.loads(presentaciones_json) if presentaciones_json else []
         return json.dumps(
             self.producto_controller.editar(
-                producto_id, codigo, nombre, precio, recipiente, cantidad_medida, unidad_medida, stock_minimo
+                producto_id,
+                codigo,
+                nombre,
+                precio,
+                unidad_base,
+                stock_minimo,
+                categoria_id if categoria_id > 0 else None,
+                codigo_barras,
+                presentaciones,
             )
         )
+
+    @Slot(result=str)
+    def listarCategorias(self):
+        return json.dumps(self.categoria_controller.listar())
+
+    @Slot(str, result=str)
+    def crearCategoria(self, nombre):
+        return json.dumps(self.categoria_controller.crear(nombre))
+
+    @Slot(int, result=str)
+    def eliminarCategoria(self, categoria_id):
+        return json.dumps(self.categoria_controller.eliminar(categoria_id))
 
     @Slot(int, int, str, result=str)
     def registrarProduccion(self, producto_id, cantidad, motivo):
