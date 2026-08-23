@@ -7,7 +7,9 @@ from config import EMPRESA
 from database.db import SessionLocal
 from models.producto import Producto, UNIDAD_BASE_POR_DEFECTO
 from models.presentacion_producto import PresentacionProducto
-from models.movimiento_inventario import TipoMovimiento
+from models.movimiento_inventario import MovimientoInventario, TipoMovimiento
+from models.venta import VentaDetalle
+from models.deuda import Deuda
 from models.consecutivo import siguiente_numero_listado
 from controllers.inventario_controller import registrar_movimiento
 from utils.similitud import posibles_duplicados
@@ -15,6 +17,10 @@ from utils.codigo_barras_externo import buscar_producto_externo
 
 # Valor con el que arranca stock_minimo en los productos que no lo tengan fijado.
 STOCK_MINIMO_POR_DEFECTO = 15
+
+
+def _en_plural(cantidad: int, singular: str, plural: str) -> str:
+    return f"{cantidad} {singular if cantidad == 1 else plural}"
 
 
 def _productos_a_dict(productos: list[Producto]) -> list[dict]:
@@ -248,12 +254,52 @@ class ProductoController:
             session.commit()
             return {"ok": True, "id": producto.id}
 
-    def eliminar(self, producto_id: int) -> None:
+    def eliminar(self, producto_id: int) -> dict:
+        """No deja borrar un producto que ya se vendio o que tiene deuda
+        encima: el detalle de esa factura/deuda quedaria apuntando a un
+        producto inexistente. El libro de movimientos de inventario (ajustes,
+        saldo inicial) no cuenta como motivo para bloquear: es historial
+        interno del producto, no un documento entregado a nadie, asi que se
+        borra junto con el en vez de dejar la eliminacion reventar con un
+        error de base de datos.
+        """
         with SessionLocal() as session:
             producto = session.get(Producto, producto_id)
-            if producto is not None:
-                session.delete(producto)
-                session.commit()
+            if producto is None:
+                return {"ok": True}
+
+            ventas = (
+                session.query(func.count(VentaDetalle.id))
+                .filter(VentaDetalle.producto_id == producto_id)
+                .scalar()
+            )
+            deudas = (
+                session.query(func.count(Deuda.id))
+                .filter(Deuda.producto_id == producto_id)
+                .scalar()
+            )
+
+            motivos = []
+            if ventas:
+                motivos.append(_en_plural(ventas, "venta registrada", "ventas registradas"))
+            if deudas:
+                motivos.append(_en_plural(deudas, "deuda", "deudas"))
+
+            if motivos:
+                return {
+                    "ok": False,
+                    "titulo": f"No se puede eliminar {producto.nombre}",
+                    "error": "Tiene movimientos registrados y borrarlo dejaría "
+                             "sin producto a las facturas que ya se emitieron.",
+                    "detalles": motivos,
+                }
+
+            session.query(MovimientoInventario).filter(
+                MovimientoInventario.producto_id == producto_id
+            ).delete()
+            session.delete(producto)
+            session.commit()
+            return {"ok": True}
 
     # ---------------------------------------------------------- consultas
 
