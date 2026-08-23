@@ -3425,39 +3425,6 @@
         activarAreaImprimible("area-imprimible-inventario");
     }
 
-    // Sale lo que hay en pantalla en ese momento: mismo criterio que ya
-    // aplica renderizarInventario (busqueda por nombre/codigo/categoria).
-    function inventarioFiltradoParaImprimir() {
-        const filtro = document.getElementById("input-buscar-producto").value.trim().toLowerCase();
-        if (!filtro) return productosInventario;
-        return productosInventario.filter(
-            (p) =>
-                p.nombre.toLowerCase().includes(filtro) ||
-                (p.codigo || "").toLowerCase().includes(filtro) ||
-                (p.codigo_barras || "").toLowerCase().includes(filtro) ||
-                (p.categoria || "").toLowerCase().includes(filtro)
-        );
-    }
-
-    document.getElementById("btn-imprimir-inventario").addEventListener("click", () => {
-        const productos = inventarioFiltradoParaImprimir();
-        if (!productos.length) {
-            alert("No hay productos que coincidan con el filtro.");
-            return;
-        }
-        bridge.obtenerCabeceraListadoInventario((json) => {
-            const datos = JSON.parse(json);
-            if (!datos.ok) return;
-            prepararListadoInventario(datos, productos);
-            previsualizarAreaImprimible(
-                "area-imprimible-inventario",
-                "Listado de inventario",
-                `N.º ${datos.consecutivo} · ${productos.length} productos`,
-                `Listado_inventario_${datos.consecutivo}`
-            );
-        });
-    });
-
     // Solo lo que esta bajo el minimo: el papel que se lleva a comprar, no el
     // inventario completo. Sale de todo el inventario, sin importar el filtro
     // de busqueda que haya en pantalla en ese momento.
