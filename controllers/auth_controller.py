@@ -15,16 +15,13 @@ class AuthController:
             session.expunge(usuario)
             return usuario
 
-    def crear_usuario(
-        self, identificacion: str, password: str, rol: RolUsuario, empleado_id: int | None = None
-    ) -> Usuario:
+    def crear_usuario(self, identificacion: str, password: str) -> Usuario:
         with SessionLocal() as session:
             password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             usuario = Usuario(
                 identificacion=identificacion,
                 password_hash=password_hash,
-                rol=rol,
-                empleado_id=empleado_id,
+                rol=RolUsuario.ADMINISTRADOR,
             )
             session.add(usuario)
             session.commit()
@@ -44,10 +41,8 @@ class AuthController:
     def crear(self, identificacion: str, password: str) -> dict:
         """Crea un nuevo usuario con acceso de administrador a la aplicacion.
 
-        Solo administrador: la app ya no usa el rol de distribuidor (era del
-        sistema de rutas de vendedor, que quedo dormido), asi que cualquier
-        cuenta nueva que se cree desde aqui es igual de administrador que la
-        que la crea."""
+        Todas las cuentas son de administrador: esta tienda no tiene el rol de
+        vendedor de ruta que tenia la aplicacion original."""
         identificacion = identificacion.strip()
         if not identificacion:
             return {"ok": False, "error": "El documento es obligatorio."}

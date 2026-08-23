@@ -8,7 +8,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from database.db import init_db
 from controllers.auth_controller import AuthController
-from models.usuario import RolUsuario
 
 
 def main():
@@ -18,11 +17,7 @@ def main():
     identificacion = input("Documento de identidad: ").strip()
     password = getpass.getpass("Contraseña: ")
 
-    print("Roles disponibles: 1) administrador  2) distribuidor")
-    opcion = input("Rol (1/2): ").strip()
-    rol = RolUsuario.ADMINISTRADOR if opcion == "1" else RolUsuario.DISTRIBUIDOR
-
-    usuario = controller.crear_usuario(identificacion, password, rol)
+    usuario = controller.crear_usuario(identificacion, password)
     print(f"Usuario creado: {usuario.identificacion} ({usuario.rol.value})")
 
 

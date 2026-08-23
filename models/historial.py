@@ -8,19 +8,14 @@ from models.base import Base
 
 
 class TipoAccionHistorial(enum.Enum):
-    ASIGNACION = "asignacion"
-    CIERRE = "cierre"
     VENTA = "venta"
-    DEVOLUCION_INVENTARIO = "devolucion_inventario"
-    TRASLADO_ASIGNACION = "traslado_asignacion"
-    ENTREGA_DINERO = "entrega_dinero"
     ABONO_CLIENTE = "abono_cliente"
     PRODUCCION = "produccion"
     AJUSTE_INVENTARIO = "ajuste_inventario"
 
 
 class HistorialAccion(Base):
-    """Bitacora de movimientos: quien hizo que y cuando (asignaciones, cierres, ventas, devoluciones)."""
+    """Bitacora de movimientos: quien hizo que y cuando (ventas, produccion, ajustes de inventario)."""
 
     __tablename__ = "historial_acciones"
 
