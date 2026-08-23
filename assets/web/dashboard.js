@@ -201,9 +201,6 @@
     const contenedorNotificaciones = document.getElementById("notificaciones-contenedor");
     registrarMenuDesplegable(contenedorNotificaciones, document.getElementById("btn-notificaciones"));
 
-    const contenedorNuevoCliente = document.getElementById("nueva-persona-contenedor");
-    registrarMenuDesplegable(contenedorNuevoCliente, document.getElementById("btn-nuevo-cliente"));
-
     function cargarNotificaciones() {
         bridge.obtenerProductosBajoStock((json) => {
             const items = JSON.parse(json);
@@ -1560,7 +1557,7 @@
             .classList.toggle("visible", ubicacionesData.length === 0);
     }
 
-    ["natural", "empresa"].forEach((prefix) => {
+    ["natural"].forEach((prefix) => {
         document.getElementById(`${prefix}-departamento`).addEventListener("change", (e) => {
             llenarSelect(document.getElementById(`${prefix}-municipio`), municipiosDe(e.target.value), null);
             refrescarNivelesFinos(prefix);
@@ -1831,7 +1828,6 @@
         const tacho = ICONO_ELIMINAR;
 
         personas.forEach((p) => {
-            const tipo = `<span class="badge-tipo-cliente ${p.tipo}">${p.tipo === "empresa" ? "Empresa" : "Natural"}</span>`;
             const documento = `${ETIQUETAS_TIPO_DOCUMENTO[p.tipo_documento] || p.tipo_documento} ${p.identificacion}`;
             // El bloqueo se ve aqui para que no sorprenda al intentar la venta.
             const marcaBloqueo = p.bloqueado
@@ -1843,7 +1839,6 @@
                 <td>
                     <span class="badge-zona">${p.es_reparto ? "Reparto" : "Mostrador"}</span>
                 </td>
-                <td>${tipo}</td>
                 <td>${documento}</td>
                 <td>${p.telefono || "-"}</td>
                 <td>${p.municipio}, ${p.departamento}</td>
@@ -1877,8 +1872,7 @@
             btn.addEventListener("click", () => {
                 const persona = buscar(btn);
                 if (!persona) return;
-                if (persona.tipo === "empresa") abrirModalEmpresa(persona);
-                else abrirModalNatural(persona);
+                abrirModalNatural(persona);
             });
         });
 
@@ -1977,14 +1971,7 @@
         select.value = zonas.includes(actual) ? actual : "";
     }
 
-    document.getElementById("btn-nuevo-cliente-natural").addEventListener("click", () => {
-        contenedorNuevoCliente.classList.remove("abierto");
-        abrirModalNatural(null);
-    });
-    document.getElementById("btn-nuevo-cliente-empresa").addEventListener("click", () => {
-        contenedorNuevoCliente.classList.remove("abierto");
-        abrirModalEmpresa(null);
-    });
+    document.getElementById("btn-nuevo-cliente").addEventListener("click", () => abrirModalNatural(null));
 
     // La Ubicacion solo importa si se le va a llevar el pedido a domicilio; a un
     // cliente de mostrador (la mayoria en una tienda de barrio) le sobra ese
@@ -1995,16 +1982,15 @@
         document.getElementById(`${prefijo}-bloque-ubicacion`).style.display = marcado ? "" : "none";
     }
     document.getElementById("natural-es-reparto").addEventListener("change", () => alternarBloqueUbicacionCliente("natural"));
-    document.getElementById("empresa-es-reparto").addEventListener("change", () => alternarBloqueUbicacionCliente("empresa"));
 
-    // ----- Modal Persona natural -----
+    // ----- Modal cliente -----
     const overlayNatural = document.getElementById("overlay-cliente-natural");
 
     function abrirModalNatural(cliente) {
         clienteEditandoId = cliente ? cliente.id : null;
         document.getElementById("titulo-modal-cliente-natural").textContent = cliente
-            ? "Editar cliente · Persona natural"
-            : "Nuevo cliente · Persona natural";
+            ? "Editar cliente"
+            : "Nuevo cliente";
         document.getElementById("btn-guardar-cliente-natural").textContent = cliente ? "Guardar cambios" : "Guardar";
 
         document.getElementById("natural-nombre").value = cliente ? cliente.nombre : "";
@@ -2102,117 +2088,9 @@
         }
     });
 
-    // ----- Modal Empresa -----
-    const overlayEmpresa = document.getElementById("overlay-cliente-empresa");
-
-    function abrirModalEmpresa(cliente) {
-        clienteEditandoId = cliente ? cliente.id : null;
-        document.getElementById("titulo-modal-cliente-empresa").textContent = cliente
-            ? "Editar cliente · Empresa"
-            : "Nuevo cliente · Empresa";
-        document.getElementById("btn-guardar-cliente-empresa").textContent = cliente ? "Guardar cambios" : "Guardar";
-
-        document.getElementById("empresa-nombre").value = cliente ? cliente.nombre : "";
-        document.getElementById("empresa-nit").value = cliente ? cliente.identificacion : "";
-        document.getElementById("empresa-representante").value = cliente ? cliente.representante || "" : "";
-        document.getElementById("empresa-telefono").value = cliente ? cliente.telefono : "";
-        document.getElementById("empresa-correo").value = cliente ? cliente.correo || "" : "";
-        document.getElementById("empresa-es-reparto").checked = cliente ? !!cliente.es_reparto : false;
-        // Los tres niveles finos se pasan aqui para que el desplegable ya se
-        // abra con lo que tenia el registro, aunque esa combinacion ya no este
-        // en el catalogo de Ubicaciones.
-        refrescarSelectoresUbicacionCliente(
-            "empresa",
-            cliente ? cliente.departamento : "",
-            cliente ? cliente.municipio : "",
-            cliente
-                ? {
-                      centro_poblado: cliente.centro_poblado || "",
-                      corregimiento: cliente.corregimiento || "",
-                      barrio: cliente.barrio || "",
-                  }
-                : null
-        );
-        llenarSelectZona("empresa-zona", cliente ? cliente.zona : "");
-        document.getElementById("empresa-direccion").value = cliente ? cliente.direccion : "";
-        document.getElementById("empresa-referencia").value = cliente ? cliente.referencia || "" : "";
-        alternarBloqueUbicacionCliente("empresa");
-        document.getElementById("error-cliente-empresa").style.display = "none";
-
-        overlayEmpresa.classList.add("abierto");
-    }
-    const cerrarModalEmpresa = () => overlayEmpresa.classList.remove("abierto");
-    overlayEmpresa.addEventListener("click", (e) => { if (e.target === overlayEmpresa) cerrarModalEmpresa(); });
-
-    document.getElementById("btn-guardar-cliente-empresa").addEventListener("click", () => {
-        const errorEl = document.getElementById("error-cliente-empresa");
-        errorEl.style.display = "none";
-
-        const nombre = document.getElementById("empresa-nombre").value.trim();
-        const nit = document.getElementById("empresa-nit").value.trim();
-        const esReparto = document.getElementById("empresa-es-reparto").checked;
-        const direccion = document.getElementById("empresa-direccion").value.trim();
-
-        if (!nombre || !nit) {
-            errorEl.textContent = "El nombre de la empresa y el NIT son obligatorios.";
-            errorEl.style.display = "block";
-            return;
-        }
-        if (esReparto && !direccion) {
-            errorEl.textContent = "Un cliente de reparto necesita al menos una dirección para entregarle.";
-            errorEl.style.display = "block";
-            return;
-        }
-
-        const datos = {
-            tipo: "empresa",
-            nombre,
-            tipo_documento: "NIT",
-            identificacion: nit,
-            telefono: document.getElementById("empresa-telefono").value.trim(),
-            telefono_alterno: "",
-            es_reparto: document.getElementById("empresa-es-reparto").checked,
-            representante: document.getElementById("empresa-representante").value.trim(),
-            correo: document.getElementById("empresa-correo").value.trim(),
-            departamento: document.getElementById("empresa-departamento").value,
-            municipio: document.getElementById("empresa-municipio").value,
-            centro_poblado: document.getElementById("empresa-centro-poblado").value.trim(),
-            corregimiento: document.getElementById("empresa-corregimiento").value.trim(),
-            barrio: document.getElementById("empresa-barrio").value.trim(),
-            zona: document.getElementById("empresa-zona").value.trim(),
-            direccion: document.getElementById("empresa-direccion").value.trim(),
-            referencia: document.getElementById("empresa-referencia").value.trim(),
-        };
-
-        const alTerminar = () => {
-            cerrarModalEmpresa();
-            cargarClientes();
-        };
-        const alFallar = (json) => {
-            const res = JSON.parse(json || "{}");
-            errorEl.textContent = res.error || "No se pudo guardar el cliente.";
-            errorEl.style.display = "block";
-        };
-
-        if (clienteEditandoId !== null) {
-            bridge.editarCliente(clienteEditandoId, JSON.stringify(datos), (json) => {
-                const res = JSON.parse(json || "{}");
-                if (res && res.ok === false) return alFallar(json);
-                alTerminar();
-            });
-        } else {
-            bridge.crearCliente(JSON.stringify(datos), (json) => {
-                const res = JSON.parse(json || "{}");
-                if (res && res.ok === false) return alFallar(json);
-                alTerminar();
-            });
-        }
-    });
-
     document.querySelectorAll(".btn-cancelar-cliente").forEach((btn) => {
         btn.addEventListener("click", () => {
             cerrarModalNatural();
-            cerrarModalEmpresa();
         });
     });
 
@@ -2359,7 +2237,6 @@
                 const q = input.value.trim();
                 lista.innerHTML = resultados
                     .map((c, i) => {
-                        const etiquetaTipo = c.tipo === "empresa" ? "Empresa" : "Natural";
                         const linea2 = [
                             resaltarCoincidencia(c.identificacion, q),
                             c.telefono ? resaltarCoincidencia(c.telefono, q) : "",
@@ -2370,7 +2247,6 @@
                             <div class="buscador-cliente-item ${i === resaltado ? "activo" : ""}" data-id="${c.id}">
                                 <div class="buscador-cliente-item-fila1">
                                     <span class="buscador-cliente-nombre">${resaltarCoincidencia(c.nombre, q)}</span>
-                                    <span class="badge-tipo-cliente ${c.tipo}">${etiquetaTipo}</span>
                                 </div>
                                 <div class="buscador-cliente-item-fila2">${linea2}</div>
                             </div>`;
@@ -3295,13 +3171,12 @@
                 ? `<tr>
                        <td class="num">${numero}</td>
                        <td class="izq">${esc(c.nombre)}</td>
-                       <td>${c.tipo === "empresa" ? "Jurídica" : "Natural"}</td>
                        <td>${esc(c.telefono)}</td>
                        <td>${esc(c.zona)}</td>
                        <td>${esc(c.municipio)}</td>
                        <td class="izq">${esc(c.direccion)}</td>
                    </tr>`
-                : `<tr><td class="num">${numero}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+                : `<tr><td class="num">${numero}</td><td></td><td></td><td></td><td></td><td></td></tr>`;
         }
         return html;
     }
@@ -3366,14 +3241,12 @@
 
                 <table class="factura-productos tabla-clientes">
                     <colgroup>
-                        <col style="width: 6%" /><col style="width: 27%" /><col style="width: 11%" />
-                        <col style="width: 13%" /><col style="width: 11%" /><col style="width: 13%" />
-                        <col style="width: 19%" />
+                        <col style="width: 6%" /><col style="width: 30%" /><col style="width: 14%" />
+                        <col style="width: 12%" /><col style="width: 14%" /><col style="width: 24%" />
                     </colgroup>
                     <thead>
                         <tr>
-                            <th>No.</th><th>Nombre / Razón social</th>
-                            <th>Tipo<span class="sub">(Natural / Jurídica)</span></th>
+                            <th>No.</th><th>Nombre</th>
                             <th>Teléfono</th><th>Zona</th><th>Municipio</th><th>Dirección</th>
                         </tr>
                     </thead>
@@ -3393,8 +3266,6 @@
         </div>`;
     }
 
-    // Solo clientes: el papel se titula «listado de clientes» y su columna Tipo es
-    // Natural/Jurídica, que a un vendedor no le aplica.
     function clientesFiltrados() {
         return personasEnPantalla().filter((p) => p.rol === "cliente");
     }
