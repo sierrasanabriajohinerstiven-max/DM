@@ -2575,12 +2575,12 @@
         return `
         <div class="factura-hoja factura-hoja-abono">
             <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
-                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="var(--azul-oscuro)" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="var(--azul-medio)" opacity=".5" />
             </svg>
             <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
-                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="var(--azul-medio)" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="var(--azul-oscuro)" />
             </svg>
 
             <div class="factura-contenido">
@@ -2591,11 +2591,11 @@
                         <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
                         <div class="factura-lema">${esc(empresa.lema)}</div>
                         <div class="factura-contacto">
-                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="var(--azul-oscuro)"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
                             <div>${esc(empresa.ciudad)}<br />${esc(empresa.direccion)}</div>
                         </div>
                         <div class="factura-contacto">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--azul-oscuro)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
                             <div>${empresa.telefonos.map(esc).join("<br />")}</div>
                         </div>
                         <div class="factura-nit">NIT: <span class="factura-campo">${esc(empresa.nit)}</span></div>
@@ -2742,12 +2742,12 @@
         return `
         <div class="factura-hoja" style="--factura-alto-fila: ${altoFila}cm">
             <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
-                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="var(--azul-oscuro)" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="var(--azul-medio)" opacity=".5" />
             </svg>
             <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
-                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="var(--azul-medio)" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="var(--azul-oscuro)" />
             </svg>
 
             <div class="factura-contenido">
@@ -2758,11 +2758,11 @@
                         <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
                         <div class="factura-lema">${esc(empresa.lema)}</div>
                         <div class="factura-contacto">
-                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="var(--azul-oscuro)"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
                             <div>${esc(empresa.ciudad)}<br />${esc(empresa.direccion)}</div>
                         </div>
                         <div class="factura-contacto">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--azul-oscuro)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
                             <div>${empresa.telefonos.map(esc).join("<br />")}</div>
                         </div>
                         <div class="factura-nit">NIT: <span class="factura-campo">${esc(empresa.nit)}</span></div>
@@ -3017,12 +3017,12 @@
         return `
         <div class="factura-hoja listado-hoja">
             <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
-                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="var(--azul-oscuro)" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="var(--azul-medio)" opacity=".5" />
             </svg>
             <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
-                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="var(--azul-medio)" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="var(--azul-oscuro)" />
             </svg>
 
             <div class="factura-contenido">
@@ -3033,11 +3033,11 @@
                         <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
                         <div class="factura-lema">${esc(e.lema)}</div>
                         <div class="factura-contacto">
-                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="var(--azul-oscuro)"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
                             <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
                         </div>
                         <div class="factura-contacto">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--azul-oscuro)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
                             <div>${e.telefonos.map(esc).join("<br />")}</div>
                         </div>
                         <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
@@ -3306,12 +3306,12 @@
         return `
         <div class="factura-hoja listado-hoja">
             <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
-                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="var(--azul-oscuro)" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="var(--azul-medio)" opacity=".5" />
             </svg>
             <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
-                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="var(--azul-medio)" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="var(--azul-oscuro)" />
             </svg>
 
             <div class="factura-contenido">
@@ -3322,11 +3322,11 @@
                         <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
                         <div class="factura-lema">${esc(e.lema)}</div>
                         <div class="factura-contacto">
-                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="var(--azul-oscuro)"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
                             <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
                         </div>
                         <div class="factura-contacto">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--azul-oscuro)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
                             <div>${e.telefonos.map(esc).join("<br />")}</div>
                         </div>
                         <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
@@ -3456,12 +3456,12 @@
         return `
         <div class="factura-hoja listado-hoja">
             <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
-                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="var(--azul-oscuro)" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="var(--azul-medio)" opacity=".5" />
             </svg>
             <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
-                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="var(--azul-medio)" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="var(--azul-oscuro)" />
             </svg>
 
             <div class="factura-contenido">
@@ -3472,11 +3472,11 @@
                         <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
                         <div class="factura-lema">${esc(e.lema)}</div>
                         <div class="factura-contacto">
-                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="var(--azul-oscuro)"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
                             <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
                         </div>
                         <div class="factura-contacto">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--azul-oscuro)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
                             <div>${e.telefonos.map(esc).join("<br />")}</div>
                         </div>
                         <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
@@ -3616,12 +3616,12 @@
         return `
         <div class="factura-hoja listado-hoja">
             <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
-                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="var(--azul-oscuro)" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="var(--azul-medio)" opacity=".5" />
             </svg>
             <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
-                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="var(--azul-medio)" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="var(--azul-oscuro)" />
             </svg>
 
             <div class="factura-contenido">
@@ -3632,11 +3632,11 @@
                         <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
                         <div class="factura-lema">${esc(e.lema)}</div>
                         <div class="factura-contacto">
-                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="var(--azul-oscuro)"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
                             <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
                         </div>
                         <div class="factura-contacto">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--azul-oscuro)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
                             <div>${e.telefonos.map(esc).join("<br />")}</div>
                         </div>
                         <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
