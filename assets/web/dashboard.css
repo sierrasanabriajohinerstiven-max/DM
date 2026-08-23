@@ -2986,6 +2986,11 @@ table.tabla-inventario tr:last-child td {
     margin-bottom: 18px;
 }
 
+.grid-stats-ventas {
+    grid-template-columns: repeat(2, minmax(0, 260px));
+    margin-bottom: 20px;
+}
+
 /* ---------- Panel flotante (info / calendario / dia de un vendedor) ---------- */
 
 .overlay-panel {
@@ -3897,6 +3902,19 @@ table.tabla-inventario tr:last-child td {
 
 /* Cliente bloqueado por mora. El estado no se guarda: se calcula de sus deudas
    vencidas (ver utils/bloqueo_clientes.py). */
+.badge-tienda {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1.2px solid #d8b4fe;
+    background: #f3e8ff;
+    color: #6b21a8;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
 .badge-bloqueado {
     display: inline-flex;
     align-items: center;
@@ -5054,6 +5072,174 @@ table.cierre-tabla td.valor {
 #overlay-cuenta-dinero .modal.modal-ancho {
     width: min(860px, 94vw);
     max-height: 90vh;
+}
+
+/* ---------- Venta: layout de caja registradora ----------
+   Antes todo (buscar, carrito, total, pago, guardar) iba en una sola columna
+   que scrolleaba: para cobrar tocaba bajar hasta el final sin ver el total.
+   Ahora el carrito va a la izquierda y el total/pago/guardar quedan fijos a
+   la derecha, siempre a la vista mientras se agregan productos. */
+#overlay-venta-directa .modal.modal-pos {
+    width: min(1100px, 96vw);
+    display: flex;
+    flex-direction: column;
+}
+
+.pos-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.pos-cabecera-campos {
+    flex: 1 1 380px;
+    max-width: 460px;
+    margin: 0;
+}
+
+.pos-layout {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 20px;
+    align-items: start;
+    margin-top: 12px;
+}
+
+@media (max-width: 820px) {
+    .pos-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.pos-principal {
+    min-width: 0;
+}
+
+.campo-busqueda-grande input {
+    height: 44px;
+    font-size: 15px;
+}
+
+.pos-carrito-encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 18px 0 8px;
+}
+
+.pos-carrito-encabezado .modal-subtitulo {
+    margin: 0;
+}
+
+.pos-filtro-carrito {
+    max-width: 220px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--borde);
+    background: var(--bg-panel);
+    color: var(--texto-principal);
+    font-size: 12.5px;
+}
+
+.pos-carrito-tabla {
+    max-height: 320px;
+    overflow-y: auto;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+}
+
+.pos-carrito-vacio {
+    padding: 40px 16px;
+}
+
+.pos-resumen {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: var(--bg-panel);
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    padding: 16px;
+}
+
+.pos-resumen-total {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--azul-oscuro), var(--azul-medio));
+}
+
+.pos-resumen-total span {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.pos-resumen-total strong {
+    font-size: 30px;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.pos-resumen-pendiente {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    margin: 10px 0;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.pos-resumen-pendiente span {
+    font-size: 12px;
+    color: var(--texto-secundario);
+}
+
+.pos-resumen-pendiente strong {
+    color: var(--naranja);
+    font-size: 16px;
+}
+
+/* Sin deuda no hay nada de que avisar: el bloque naranja de "queda debiendo"
+   solo estorbaria si siempre estuviera ahi con $0. */
+.pos-resumen-pendiente.pos-resumen-pendiente-cero {
+    background: transparent;
+    border-color: var(--borde);
+}
+.pos-resumen-pendiente.pos-resumen-pendiente-cero strong {
+    color: var(--texto-secundario);
+}
+
+.pos-resumen-acciones {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.boton-grande {
+    padding: 13px 20px;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+@media (max-width: 820px) {
+    .pos-resumen {
+        position: static;
+    }
 }
 
 /* ----- Las tablas dentro de paneles -----

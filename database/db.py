@@ -194,6 +194,17 @@ def _migrar_columnas_nuevas():
                 )
             conn.commit()
 
+        # Un cliente puede ser otra tienda a la que se le lleva mercancia, no
+        # solo un comprador normal. Los que ya existian quedan en False: nadie
+        # dijo que lo fueran, y marcarlos a ojo inventaria una categoria que no
+        # se sabe si aplica.
+        columnas_clientes = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(clientes)")}
+        if "es_tienda" not in columnas_clientes:
+            conn.exec_driver_sql(
+                "ALTER TABLE clientes ADD COLUMN es_tienda BOOLEAN NOT NULL DEFAULT 0"
+            )
+            conn.commit()
+
 
 def _migrar_ventas_sin_vendedor():
     """La empresa tambien vende directo al cliente, sin vendedor de por medio.

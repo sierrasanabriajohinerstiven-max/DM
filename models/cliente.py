@@ -38,6 +38,11 @@ class Cliente(Base):
     # puede tener una direccion guardada sin que eso signifique que se le reparte.
     es_reparto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    # Un cliente que revende (otra tienda a la que se le lleva mercancia) en
+    # vez de un comprador normal. No cambia como se guarda el registro, solo
+    # como se ve y se filtra en la lista de Clientes.
+    es_tienda: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
     # Solo para empresa
     representante: Mapped[str | None] = mapped_column(String(150), nullable=True)
     correo: Mapped[str | None] = mapped_column(String(150), nullable=True)

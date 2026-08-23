@@ -246,6 +246,7 @@ class AppBridge(QObject):
                     "telefono": c.telefono,
                     "telefono_alterno": c.telefono_alterno,
                     "es_reparto": c.es_reparto,
+                    "es_tienda": c.es_tienda,
                     "representante": c.representante,
                     "correo": c.correo,
                     "departamento": c.departamento,
