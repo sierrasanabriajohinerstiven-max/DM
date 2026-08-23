@@ -2197,11 +2197,12 @@ table.tabla-inventario tr:last-child td {
     display: block;
 }
 
-/* Marco guia: no hace nada por si solo (ZXing busca en todo el cuadro), pero
-   le dice al ojo donde apuntar el codigo. */
+/* Marco guia: marca justo la zona que el lector recorta y analiza (ver
+   RECORTE_X/Y/ANCHO/ALTO en dashboard.js -- tienen que coincidir con este
+   inset), asi lo que se ve es de verdad lo que se esta leyendo. */
 .camara-scanner-mira {
     position: absolute;
-    inset: 18% 12%;
+    inset: 15% 10%;
     border: 2.5px solid var(--azul-claro);
     border-radius: 10px;
     box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
