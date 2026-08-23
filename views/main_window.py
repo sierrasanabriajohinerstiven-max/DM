@@ -3,6 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QPoint, QUrl, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QMainWindow, QMenu, QVBoxLayout, QWidget
 
@@ -13,15 +14,15 @@ from views.app_bridge import AppBridge
 WEB_DIR = ruta_recurso("assets", "web")
 ICONO_PATH = ruta_recurso("assets", "icono.ico")
 
-# Los mismos azules de la aplicacion, escritos aqui porque este menu lo dibuja
+# Los mismos morados de la aplicacion, escritos aqui porque este menu lo dibuja
 # Qt y no la pagina: no puede leer las variables del CSS.
 ESTILO_MENU = """
 QMenu {
-    background: #ffffff;
-    border: 1.5px solid #e5e7eb;
+    background: #241d33;
+    border: 1.5px solid #3a3050;
     border-radius: 10px;
     padding: 6px;
-    color: #111827;
+    color: #ffffff;
     font-size: 13px;
 }
 QMenu::item {
@@ -29,7 +30,7 @@ QMenu::item {
     border-radius: 7px;
 }
 QMenu::item:selected {
-    background: #1d4ed8;
+    background: #8b5cf6;
     color: #ffffff;
 }
 """
@@ -56,6 +57,11 @@ class MainWindow(QMainWindow):
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._menu_contextual)
         self.view.page().setWebChannel(self.channel)
+        # Sin esto Qt niega la camara por defecto en cuanto la pagina la pide
+        # (getUserMedia): el escaneo de codigo de barras se queda pidiendo
+        # permiso para siempre. Es contenido propio cargado de disco, no una
+        # pagina externa, asi que conceder de una vez es seguro.
+        self.view.page().featurePermissionRequested.connect(self._conceder_permiso)
         self.view.load(QUrl.fromLocalFile(str(WEB_DIR / "dashboard.html")))
         self.bridge.set_view(self.view)
 
@@ -80,6 +86,11 @@ class MainWindow(QMainWindow):
 
     def _menu_contextual(self, punto: QPoint):
         self.crear_menu_contextual().exec(self.view.mapToGlobal(punto))
+
+    def _conceder_permiso(self, origen, funcion):
+        self.view.page().setFeaturePermission(
+            origen, funcion, QWebEnginePage.PermissionPolicy.PermissionGrantedByUser
+        )
 
     def _cerrar_sesion(self):
         from views.login_window import LoginWindow
