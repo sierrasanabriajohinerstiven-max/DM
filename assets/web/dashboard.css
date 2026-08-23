@@ -4183,15 +4183,17 @@ table.tabla-inventario tr:last-child td {
 
 .factura-enc {
     display: grid;
-    grid-template-columns: 7.4cm 1fr 4.4cm;
-    gap: 0.15cm;
+    grid-template-columns: 2.6cm 1fr 4.4cm;
+    gap: 0.35cm;
     align-items: start;
 }
 
 .factura-logo {
-    width: 7.4cm;
+    width: 2.4cm;
+    height: 2.4cm;
+    object-fit: contain;
     display: block;
-    margin-top: 0.45cm;
+    margin-top: 0.15cm;
 }
 
 .factura-datos { padding-top: 0.35cm; }
