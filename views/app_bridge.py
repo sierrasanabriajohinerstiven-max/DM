@@ -743,8 +743,21 @@ class AppBridge(QObject):
                     "codigo": p.codigo,
                     "nombre": p.nombre,
                     "descripcion": p.descripcion,
+                    "categoria": p.categoria.nombre if p.categoria else "",
                     "precio": p.precio,
                     "disponible": p.stock,
+                    "unidad_base": p.unidad_base.value,
+                    "unidad_texto": p.unidad_texto,
+                    "presentaciones": [
+                        {
+                            "id": pr.id,
+                            "nombre": pr.nombre,
+                            "factor": pr.factor,
+                            "precio": pr.precio,
+                            "es_predeterminada": pr.es_predeterminada,
+                        }
+                        for pr in p.presentaciones
+                    ],
                 }
                 for p in self.producto_controller.listar()
                 if p.stock > 0

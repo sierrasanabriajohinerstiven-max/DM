@@ -15,6 +15,7 @@ from models.consecutivo import siguiente_numero
 from models.recibo import Recibo, TipoRecibo
 from controllers.historial_controller import HistorialController
 from models.producto import Producto
+from models.presentacion_producto import PresentacionProducto
 from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
 from utils.numero_a_letras import pesos_en_letras
@@ -341,15 +342,21 @@ class VentaController:
         monto_efectivo = max(0.0, float(monto_efectivo))
         monto_electronico = max(0.0, float(monto_electronico))
 
-        cantidades: dict[int, int] = {}
+        # `cantidad` de cada item viene en la presentacion elegida (ej. "2"
+        # canastillas), no en unidad base. cantidades_base acumula lo que de
+        # verdad hay que descontar del stock, para poder validar por producto
+        # aunque el mismo producto aparezca en dos lineas con presentaciones
+        # distintas (ej. 3 unidades sueltas + 1 canastilla).
+        cantidades_base: dict[int, float] = {}
         for item in items:
-            cantidad = int(item["cantidad"])
+            cantidad = float(item["cantidad"])
             if cantidad <= 0:
                 return {"ok": False, "error": "Hay cantidades inválidas en la venta."}
             producto_id = int(item["producto_id"])
-            cantidades[producto_id] = cantidades.get(producto_id, 0) + cantidad
+            factor = float(item.get("factor_presentacion") or 1)
+            cantidades_base[producto_id] = cantidades_base.get(producto_id, 0.0) + cantidad * factor
 
-        total_venta = sum(float(i["precio_unitario"]) * int(i["cantidad"]) for i in items)
+        total_venta = sum(float(i["precio_unitario"]) * float(i["cantidad"]) for i in items)
         recibido = monto_efectivo + monto_electronico
         if recibido > total_venta + 0.01:
             return {"ok": False, "error": "El monto recibido no puede ser mayor al total de la venta."}
@@ -360,15 +367,15 @@ class VentaController:
             if bloqueo:
                 return bloqueo
 
-            productos = {pid: session.get(Producto, pid) for pid in cantidades}
-            for producto_id, cantidad in cantidades.items():
+            productos = {pid: session.get(Producto, pid) for pid in cantidades_base}
+            for producto_id, cantidad_base in cantidades_base.items():
                 producto = productos[producto_id]
                 if producto is None:
                     return {"ok": False, "error": "Uno de los productos ya no existe."}
-                if cantidad > producto.stock:
+                if cantidad_base > producto.stock + 0.0001:
                     return {
                         "ok": False,
-                        "error": f"No hay suficiente {producto.nombre} en inventario. Disponible: {producto.stock}.",
+                        "error": f"No hay suficiente {producto.nombre} en inventario. Disponible: {producto.stock:g} {producto.unidad_texto}.",
                     }
 
             cliente = session.get(Cliente, cliente_id)
@@ -392,8 +399,11 @@ class VentaController:
 
             for item in items:
                 producto_id = int(item["producto_id"])
-                cantidad = int(item["cantidad"])
+                cantidad = float(item["cantidad"])
                 precio_unitario = float(item["precio_unitario"])
+                factor = float(item.get("factor_presentacion") or 1)
+                presentacion_id = item.get("presentacion_id")
+                presentacion_nombre = item.get("presentacion_nombre") or None
 
                 session.add(
                     VentaDetalle(
@@ -401,14 +411,19 @@ class VentaController:
                         producto_id=producto_id,
                         cantidad=cantidad,
                         precio_unitario=precio_unitario,
+                        presentacion_id=int(presentacion_id) if presentacion_id else None,
+                        factor_presentacion=factor,
+                        presentacion_nombre=presentacion_nombre,
                     )
                 )
                 # Sale del inventario general por el mismo camino que todo lo demas.
+                # Siempre en unidad base: si se vendio 1 canastilla con factor 24,
+                # lo que se descuenta son 24 unidades, no 1.
                 registrar_movimiento(
                     session,
                     productos[producto_id],
                     TipoMovimiento.SALIDA_VENTA,
-                    -cantidad,
+                    -(cantidad * factor),
                     f"Venta directa a {cliente.nombre}",
                 )
 
@@ -478,7 +493,7 @@ class VentaController:
                 {
                     "codigo": d.producto.codigo,
                     "nombre": d.producto.nombre,
-                    "descripcion": d.producto.descripcion,
+                    "descripcion": d.presentacion_nombre or d.producto.descripcion,
                     "cantidad": d.cantidad,
                     "precio_unitario": d.precio_unitario,
                     "total": d.cantidad * d.precio_unitario,

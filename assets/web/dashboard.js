@@ -6151,6 +6151,7 @@
     // distintos y compartir el borrador los enredaría.
     let directaBorrador = [];
     let directaDisponibles = [];
+    let contadorLineaDirecta = 0;
 
     function mostrarErrorDirecta(mensaje) {
         const el = document.getElementById("error-venta-directa");
@@ -6162,9 +6163,14 @@
         document.getElementById("error-venta-directa").style.display = "none";
     }
 
+    // Suma en UNIDAD BASE: un mismo producto puede estar dos veces en el
+    // borrador con presentaciones distintas (ej. 3 unidades sueltas + 1
+    // canastilla), y lo que hay que comparar contra el stock es lo que de
+    // verdad se va a descontar, no el numero de canastillas o de unidades.
     function cantidadEnDirecta(productoId) {
-        const item = directaBorrador.find((i) => i.producto_id === productoId);
-        return item ? item.cantidad : 0;
+        return directaBorrador
+            .filter((i) => i.producto_id === productoId)
+            .reduce((suma, i) => suma + i.cantidad * i.factor_presentacion, 0);
     }
 
     // ----- Buscador de productos (mismo flujo que la asignacion) -----
@@ -6290,24 +6296,65 @@
         return producto.disponible - cantidadEnDirecta(producto.producto_id);
     }
 
+    // Opciones del selector de presentacion: la unidad base siempre esta
+    // disponible (factor 1, precio de lista), y cada presentacion del
+    // producto se agrega aparte con su propio factor y precio.
+    function opcionesPresentacion(producto) {
+        return [
+            {
+                id: "",
+                nombre: `${producto.unidad_texto || "unidad"} (suelta)`,
+                factor: 1,
+                precio: producto.precio,
+                es_predeterminada: false,
+            },
+            ...(producto.presentaciones || []),
+        ];
+    }
+
+    function presentacionSeleccionada(producto) {
+        const select = document.getElementById("input-directa-presentacion");
+        const opciones = opcionesPresentacion(producto);
+        return opciones.find((o) => String(o.id) === select.value) || opciones[0];
+    }
+
+    function actualizarNotaStockDirecta(producto) {
+        const opcion = presentacionSeleccionada(producto);
+        const restanteBase = restanteDe(producto);
+        const restanteEnPresentacion = opcion.factor > 0 ? restanteBase / opcion.factor : 0;
+        document.getElementById("agregar-directa-stock").textContent =
+            `Disponible: ${redondearVisible(restanteEnPresentacion)} ${opcion.id ? opcion.nombre.toLowerCase() : opcion.nombre}`;
+        document.getElementById("input-directa-cantidad").max = restanteEnPresentacion;
+    }
+
+    function redondearVisible(n) {
+        return Math.round(n * 100) / 100;
+    }
+
     function elegirProductoParaVenta(producto) {
         productoParaVenta = producto;
         cerrarResultadosDirecta();
         ocultarErrorDirecta();
         ocultarErrorAgregarDirecta();
 
-        const restante = restanteDe(producto);
-        const existente = directaBorrador.find((i) => i.producto_id === producto.producto_id);
-
         document.getElementById("agregar-directa-titulo").textContent = producto.nombre;
-        document.getElementById("agregar-directa-sub").textContent = producto.descripcion || "";
-        document.getElementById("agregar-directa-stock").textContent = `Disponible: ${restante}`;
+        document.getElementById("agregar-directa-sub").textContent = producto.categoria || "";
+
+        const opciones = opcionesPresentacion(producto);
+        const campoPresentacion = document.getElementById("campo-directa-presentacion");
+        const selectPresentacion = document.getElementById("input-directa-presentacion");
+        campoPresentacion.style.display = (producto.presentaciones || []).length > 0 ? "block" : "none";
+        const predeterminada = opciones.find((o) => o.es_predeterminada) || opciones[0];
+        selectPresentacion.innerHTML = opciones
+            .map((o) => `<option value="${o.id}">${esc(o.nombre)}</option>`)
+            .join("");
+        selectPresentacion.value = predeterminada.id;
 
         const inputCant = document.getElementById("input-directa-cantidad");
         const inputPrecio = document.getElementById("input-directa-precio");
-        inputCant.max = restante;
         inputCant.value = "";
-        inputPrecio.value = existente ? existente.precio : producto.precio;
+        inputPrecio.value = predeterminada.precio;
+        actualizarNotaStockDirecta(producto);
 
         document.getElementById("overlay-agregar-directa").classList.add("abierto");
         setTimeout(() => {
@@ -6315,6 +6362,13 @@
             inputCant.select();
         }, 30);
     }
+
+    document.getElementById("input-directa-presentacion").addEventListener("change", () => {
+        if (!productoParaVenta) return;
+        const opcion = presentacionSeleccionada(productoParaVenta);
+        document.getElementById("input-directa-precio").value = opcion.precio;
+        actualizarNotaStockDirecta(productoParaVenta);
+    });
 
     function cerrarPanelAgregarDirecta() {
         document.getElementById("overlay-agregar-directa").classList.remove("abierto");
@@ -6325,33 +6379,44 @@
     function confirmarAgregarVenta() {
         if (!productoParaVenta) return;
         const producto = productoParaVenta;
-        const restante = restanteDe(producto);
-        const cantidad = parseInt(document.getElementById("input-directa-cantidad").value, 10) || 0;
+        const opcion = presentacionSeleccionada(producto);
+        const restanteBase = restanteDe(producto);
+        const cantidad = parseFloat(document.getElementById("input-directa-cantidad").value) || 0;
         const precioCrudo = parseFloat(document.getElementById("input-directa-precio").value);
-        const precio = Number.isFinite(precioCrudo) && precioCrudo >= 0 ? precioCrudo : producto.precio;
+        const precio = Number.isFinite(precioCrudo) && precioCrudo >= 0 ? precioCrudo : opcion.precio;
 
         if (cantidad <= 0) {
             mostrarErrorAgregarDirecta("Escribe una cantidad válida.");
             return;
         }
-        if (cantidad > restante) {
-            mostrarErrorAgregarDirecta(`Solo hay ${restante} unidades en inventario.`);
+        if (cantidad * opcion.factor > restanteBase + 0.0001) {
+            const restanteEnPresentacion = opcion.factor > 0 ? restanteBase / opcion.factor : 0;
+            mostrarErrorAgregarDirecta(`Solo hay ${redondearVisible(restanteEnPresentacion)} disponibles.`);
             return;
         }
 
-        const existente = directaBorrador.find((i) => i.producto_id === producto.producto_id);
+        // Se agrupa solo si es la MISMA presentacion: 3 unidades sueltas y 1
+        // canastilla del mismo producto son dos lineas, no una.
+        const existente = directaBorrador.find(
+            (i) => i.producto_id === producto.producto_id && (i.presentacion_id || "") === (opcion.id || "")
+        );
         if (existente) {
             existente.cantidad += cantidad;
             existente.precio = precio;
         } else {
+            contadorLineaDirecta += 1;
             directaBorrador.push({
+                linea_id: contadorLineaDirecta,
                 producto_id: producto.producto_id,
                 nombre: producto.nombre,
-                descripcion: producto.categoria || "",
+                descripcion: opcion.id ? opcion.nombre : producto.categoria || "",
                 // El del inventario queda aparte para poder mostrar el "antes".
-                precio_inventario: producto.precio,
+                precio_inventario: opcion.precio,
                 precio,
                 cantidad,
+                presentacion_id: opcion.id || null,
+                presentacion_nombre: opcion.id ? opcion.nombre : null,
+                factor_presentacion: opcion.factor,
             });
         }
 
@@ -6364,14 +6429,16 @@
         if (e.key === "Enter") {
             e.preventDefault();
             if (!productoParaVenta) return;
-            const restante = restanteDe(productoParaVenta);
-            const cantidad = parseInt(e.target.value, 10) || 0;
+            const opcion = presentacionSeleccionada(productoParaVenta);
+            const restanteBase = restanteDe(productoParaVenta);
+            const cantidad = parseFloat(e.target.value) || 0;
             if (cantidad <= 0) {
                 mostrarErrorAgregarDirecta("Escribe una cantidad válida.");
                 return;
             }
-            if (cantidad > restante) {
-                mostrarErrorAgregarDirecta(`Solo hay ${restante} unidades en inventario.`);
+            if (cantidad * opcion.factor > restanteBase + 0.0001) {
+                const restanteEnPresentacion = opcion.factor > 0 ? restanteBase / opcion.factor : 0;
+                mostrarErrorAgregarDirecta(`Solo hay ${redondearVisible(restanteEnPresentacion)} disponibles.`);
                 return;
             }
             ocultarErrorAgregarDirecta();
@@ -6427,16 +6494,16 @@
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${celdaProductoAsignacion(esc(item.nombre), esc(item.descripcion || ""))}</td>
-                <td>${item.cantidad}</td>
+                <td>${redondearVisible(item.cantidad)}</td>
                 <td>
                     <div class="celda-precio-asignacion">
                         <input type="number" class="input-precio-directa" min="0" step="1"
-                               value="${item.precio}" data-id="${item.producto_id}" />
+                               value="${item.precio}" data-linea="${item.linea_id}" />
                         ${cambiado ? `<span class="precio-cambiado" title="Precio del inventario">antes ${formatoMoneda(item.precio_inventario)}</span>` : ""}
                     </div>
                 </td>
                 <td>${formatoMoneda(subtotal)}</td>
-                <td><button class="btn-icono-eliminar btn-quitar-directa icono-css icono-borrar" data-id="${item.producto_id}" title="Quitar de la venta"></button></td>
+                <td><button class="btn-icono-eliminar btn-quitar-directa icono-css icono-borrar" data-linea="${item.linea_id}" title="Quitar de la venta"></button></td>
             `;
             tbody.appendChild(tr);
         });
@@ -6456,8 +6523,8 @@
         // quitaria el foco al input a media cifra.
         tbody.querySelectorAll(".input-precio-directa").forEach((input) => {
             input.addEventListener("change", () => {
-                const id = parseInt(input.dataset.id, 10);
-                const item = directaBorrador.find((i) => i.producto_id === id);
+                const linea = parseInt(input.dataset.linea, 10);
+                const item = directaBorrador.find((i) => i.linea_id === linea);
                 if (!item) return;
                 const valor = parseFloat(input.value);
                 // Un precio vacio o negativo no dice nada: se vuelve al del inventario.
@@ -6469,8 +6536,8 @@
 
         tbody.querySelectorAll(".btn-quitar-directa").forEach((btn) => {
             btn.addEventListener("click", () => {
-                const id = parseInt(btn.dataset.id, 10);
-                directaBorrador = directaBorrador.filter((i) => i.producto_id !== id);
+                const linea = parseInt(btn.dataset.linea, 10);
+                directaBorrador = directaBorrador.filter((i) => i.linea_id !== linea);
                 renderizarBorradorDirecta();
             });
         });
@@ -6494,6 +6561,7 @@
 
     document.getElementById("btn-venta-directa").addEventListener("click", () => {
         directaBorrador = [];
+        contadorLineaDirecta = 0;
         ocultarErrorDirecta();
         document.getElementById("directa-monto-efectivo").value = "";
         document.getElementById("directa-monto-electronico").value = "";
@@ -6538,6 +6606,9 @@
             producto_id: i.producto_id,
             cantidad: i.cantidad,
             precio_unitario: i.precio,
+            factor_presentacion: i.factor_presentacion,
+            presentacion_id: i.presentacion_id,
+            presentacion_nombre: i.presentacion_nombre,
         }));
 
         bridge.crearVentaDirecta(
