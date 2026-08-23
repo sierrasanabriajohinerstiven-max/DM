@@ -4771,7 +4771,14 @@
     }
 
     document.getElementById("btn-imprimir-listado-deudores").addEventListener("click", () => {
-        conListado(() => bridge.imprimirFactura());
+        conListado((datos) =>
+            previsualizarAreaImprimible(
+                "area-imprimible-deudores",
+                "Listado de deudores",
+                `N.º ${datos.consecutivo} · ${datos.vendedor}`,
+                nombreArchivoListado(datos)
+            )
+        );
     });
 
     document.getElementById("btn-pdf-listado-deudores").addEventListener("click", () => {
@@ -4984,7 +4991,12 @@
             const datos = JSON.parse(json);
             if (!datos.ok) return;
             prepararListadoClientes(datos, clientes);
-            bridge.imprimirFactura();
+            previsualizarAreaImprimible(
+                "area-imprimible-clientes",
+                "Listado de clientes",
+                `N.º ${datos.consecutivo} · ${clientes.length} clientes`,
+                `Listado_clientes_${datos.consecutivo}`
+            );
         });
     });
 
@@ -5136,7 +5148,12 @@
             const datos = JSON.parse(json);
             if (!datos.ok) return;
             prepararListadoInventario(datos, productos);
-            bridge.imprimirFactura();
+            previsualizarAreaImprimible(
+                "area-imprimible-inventario",
+                "Listado de inventario",
+                `N.º ${datos.consecutivo} · ${productos.length} productos`,
+                `Listado_inventario_${datos.consecutivo}`
+            );
         });
     });
 
@@ -5280,7 +5297,12 @@
             const datos = JSON.parse(json);
             if (!datos.ok) return;
             prepararListadoVentas(datos, registroVentas);
-            bridge.imprimirFactura();
+            previsualizarAreaImprimible(
+                "area-imprimible-ventas",
+                "Listado de ventas",
+                `N.º ${datos.consecutivo} · ${registroVentas.length} facturas`,
+                `Listado_ventas_${datos.consecutivo}`
+            );
         });
     });
 
@@ -5489,7 +5511,30 @@
     // La hoja ya se dibuja completa para imprimir, pero vivia escondida: solo
     // existia camino al papel. Aqui se muestra la misma, sin rehacerla, para
     // poder revisar los productos y los totales antes de gastar tinta.
-    let documentoEnVisor = null;
+    // Las dos acciones del visor (Imprimir / Exportar PDF) cambian segun que se
+    // este mirando: una factura individual se puede volver a pedir por su id,
+    // pero un listado (clientes, inventario...) ya esta armado en su propia
+    // area-imprimible y solo hay que mandarlo tal cual.
+    let accionImprimirVisor = null;
+    let accionExportarPdfVisor = null;
+
+    function mostrarHojasEnVisor(areaId, titulo, subtitulo) {
+        const contenedor = document.getElementById("visor-hojas");
+        contenedor.innerHTML = "";
+        document.querySelectorAll(`#${areaId} .factura-hoja`).forEach((hoja) => {
+            const marco = document.createElement("div");
+            marco.className = "visor-hoja";
+            marco.appendChild(hoja.cloneNode(true));
+            contenedor.appendChild(marco);
+        });
+
+        document.getElementById("visor-titulo").textContent = titulo || "Documento";
+        document.getElementById("visor-subtitulo").textContent = subtitulo || "";
+
+        document.getElementById("overlay-visor-factura").classList.add("abierto");
+        // El ancho disponible solo se conoce con el visor ya abierto.
+        ajustarEscalaVisor();
+    }
 
     function abrirVisorDocumento(pedir, titulo, alEmitir) {
         pedir((json) => {
@@ -5498,27 +5543,27 @@
                 mostrarAvisoVisor(datos.error || "No se pudo abrir el documento.");
                 return;
             }
-            documentoEnVisor = pedir;
             prepararFactura(datos);
-
-            document.getElementById("visor-titulo").textContent = titulo || "Documento";
-            document.getElementById("visor-subtitulo").textContent =
-                `N.º ${datos.consecutivo} · ${datos.cliente.nombre} · ${formatoMoneda(datos.total)}`;
-
-            const contenedor = document.getElementById("visor-hojas");
-            contenedor.innerHTML = "";
-            document.querySelectorAll("#area-imprimible-factura .factura-hoja").forEach((hoja) => {
-                const marco = document.createElement("div");
-                marco.className = "visor-hoja";
-                marco.appendChild(hoja.cloneNode(true));
-                contenedor.appendChild(marco);
-            });
-
-            document.getElementById("overlay-visor-factura").classList.add("abierto");
-            // El ancho disponible solo se conoce con el visor ya abierto.
-            ajustarEscalaVisor();
+            accionImprimirVisor = () => imprimirDocumento(pedir);
+            accionExportarPdfVisor = () => exportarDocumentoPdf(pedir);
+            mostrarHojasEnVisor(
+                "area-imprimible-factura",
+                titulo,
+                `N.º ${datos.consecutivo} · ${datos.cliente.nombre} · ${formatoMoneda(datos.total)}`
+            );
             if (alEmitir) alEmitir();
         });
+    }
+
+    // Vista previa para lo que no es una factura individual (listados de
+    // clientes, inventario, deudores, ventas, cierres, ingresos del dia): ya
+    // esta armado en su area-imprimible antes de llamar esto, asi que aqui
+    // solo se muestra y se deja lista la impresion/export para cuando la
+    // persona confirme que si es lo que quiere imprimir.
+    function previsualizarAreaImprimible(areaId, titulo, subtitulo, nombreArchivoPdf, imprimir) {
+        accionImprimirVisor = imprimir || (() => bridge.imprimirFactura());
+        accionExportarPdfVisor = () => bridge.exportarVistaPdf(nombreArchivoPdf);
+        mostrarHojasEnVisor(areaId, titulo, subtitulo);
     }
 
     function ajustarEscalaVisor() {
@@ -5558,7 +5603,8 @@
 
     function cerrarVisor() {
         document.getElementById("overlay-visor-factura").classList.remove("abierto");
-        documentoEnVisor = null;
+        accionImprimirVisor = null;
+        accionExportarPdfVisor = null;
     }
 
     document.getElementById("btn-cerrar-visor").addEventListener("click", cerrarVisor);
@@ -5569,10 +5615,10 @@
         }
     });
     document.getElementById("btn-visor-imprimir").addEventListener("click", () => {
-        if (documentoEnVisor) imprimirDocumento(documentoEnVisor);
+        if (accionImprimirVisor) accionImprimirVisor();
     });
     document.getElementById("btn-visor-pdf").addEventListener("click", () => {
-        if (documentoEnVisor) exportarDocumentoPdf(documentoEnVisor);
+        if (accionExportarPdfVisor) accionExportarPdfVisor();
     });
 
     // Panel que aparece al guardar algo que se entrega en papel. Lo comparten la
@@ -6111,7 +6157,15 @@
     }
 
     document.getElementById("btn-imprimir-cierre").addEventListener("click", () => {
-        prepararAreaImprimibleCierre(() => bridge.imprimirVista());
+        prepararAreaImprimibleCierre(() =>
+            previsualizarAreaImprimible(
+                "area-imprimible-cierre",
+                "Cierre de mercancía",
+                cierreEmpleadoActual ? cierreEmpleadoActual.nombre : "",
+                nombreArchivoCierre(),
+                () => bridge.imprimirVista()
+            )
+        );
     });
 
     document.getElementById("btn-exportar-pdf-cierre").addEventListener("click", () => {
@@ -6390,7 +6444,12 @@
     document.getElementById("btn-imprimir-ingreso-dia").addEventListener("click", () => {
         if (!ingresoDiaActual) return;
         prepararIngresoDia(ingresoDiaActual);
-        bridge.imprimirFactura();
+        previsualizarAreaImprimible(
+            "area-imprimible-ingreso",
+            "Ingreso del día",
+            `${ingresoDiaActual.ingresos.length} entregas`,
+            "Ingreso_del_dia"
+        );
     });
 
     // ---------- Cartera ----------
