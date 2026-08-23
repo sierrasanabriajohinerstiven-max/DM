@@ -95,7 +95,7 @@ body {
        mas". La app usa px fijos por todos lados (no rem), asi que subir el
        tamano base no se propaga solo; zoom si escala todo -- letras, iconos
        y espaciados -- de una vez. */
-    zoom: 1.15;
+    zoom: 1.1;
 }
 
 /* ---------- Topbar (ancho completo, fijo arriba) ---------- */
@@ -1533,7 +1533,7 @@ table.tabla-inventario tr:last-child td {
 .modal {
     background: var(--bg-card);
     border-radius: 16px;
-    padding: 26px;
+    padding: 20px 22px;
     width: min(460px, 92vw);
     max-height: 88vh;
     overflow-y: auto;
@@ -1548,7 +1548,7 @@ table.tabla-inventario tr:last-child td {
 }
 
 .modal-subtitulo {
-    margin: 18px 0 10px;
+    margin: 13px 0 7px;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.4px;
@@ -1633,7 +1633,7 @@ table.tabla-inventario tr:last-child td {
 }
 
 .campo-modal {
-    margin-bottom: 12px;
+    margin-bottom: 9px;
 }
 
 .campo-modal label {
@@ -2160,6 +2160,52 @@ table.tabla-inventario tr:last-child td {
 
 .campo-busqueda-panel {
     margin-bottom: 12px;
+}
+
+/* ----- Escaneo por camara (Inventario y Venta directa) ----- */
+.fila-buscador-con-camara {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.fila-buscador-con-camara .campo-busqueda-panel {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.boton-camara-scanner {
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: 38px;
+}
+
+.camara-scanner-video-contenedor {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+
+#camara-scanner-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Marco guia: no hace nada por si solo (ZXing busca en todo el cuadro), pero
+   le dice al ojo donde apuntar el codigo. */
+.camara-scanner-mira {
+    position: absolute;
+    inset: 18% 12%;
+    border: 2.5px solid var(--azul-claro);
+    border-radius: 10px;
+    box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
 }
 
 .tabla-scroll {
@@ -3253,8 +3299,8 @@ table.tabla-inventario tr:last-child td {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    padding: 14px 16px;
-    margin-top: 4px;
+    padding: 10px 4px;
+    margin-top: 2px;
     border-top: 1px solid var(--borde);
 }
 
@@ -4967,8 +5013,8 @@ table.cierre-tabla td.valor {
 #overlay-venta .modal.modal-ancho,
 #overlay-venta-directa .modal.modal-ancho,
 #overlay-cuenta-dinero .modal.modal-ancho {
-    width: min(1000px, 96vw);
-    max-height: 94vh;
+    width: min(860px, 94vw);
+    max-height: 90vh;
 }
 
 /* ----- Las tablas dentro de paneles -----

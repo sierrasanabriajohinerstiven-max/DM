@@ -811,6 +811,63 @@
     //    completar precio/stock.
     // 3. No existe en ningún lado (o no hay internet) -> abre "Nuevo producto"
     //    con solo el código de barras, para cargarlo a mano. Nunca se bloquea.
+    // ---------- Escaner de camara (compartido: Inventario y Venta directa) ----------
+    // ZXing va vendorizado (assets/web/vendor/zxing.min.js) porque la app tiene
+    // que poder abrir y leer la camara sin internet.
+    let lectorCamara = null;
+    let camaraEscuchando = false;
+
+    function abrirEscanerCamara(alDetectar) {
+        const overlay = document.getElementById("overlay-camara-scanner");
+        const video = document.getElementById("camara-scanner-video");
+        const error = document.getElementById("error-camara-scanner");
+        error.style.display = "none";
+        overlay.classList.add("abierto");
+
+        if (typeof ZXing === "undefined") {
+            error.textContent = "El lector de códigos no está disponible en esta instalación.";
+            error.style.display = "block";
+            return;
+        }
+
+        lectorCamara = new ZXing.BrowserMultiFormatReader();
+        camaraEscuchando = true;
+        lectorCamara
+            .decodeFromVideoDevice(null, video, (resultado) => {
+                if (resultado && camaraEscuchando) {
+                    const texto = resultado.getText();
+                    cerrarEscanerCamara();
+                    alDetectar(texto);
+                }
+                // Los "no encontrado en este frame" son constantes mientras se
+                // busca y no son un error real: ZXing los manda a cada cuadro
+                // que no trae codigo, asi que se ignoran a proposito.
+            })
+            .catch((e) => {
+                error.textContent =
+                    "No se pudo acceder a la cámara" + (e && e.message ? `: ${e.message}` : ".");
+                error.style.display = "block";
+            });
+    }
+
+    function cerrarEscanerCamara() {
+        camaraEscuchando = false;
+        if (lectorCamara) {
+            try {
+                lectorCamara.reset();
+            } catch (e) {
+                // Si la camara ya se solto (o nunca abrio), no hay nada que deshacer.
+            }
+            lectorCamara = null;
+        }
+        document.getElementById("overlay-camara-scanner").classList.remove("abierto");
+    }
+
+    document.getElementById("btn-cancelar-camara-scanner").addEventListener("click", cerrarEscanerCamara);
+    document.getElementById("overlay-camara-scanner").addEventListener("click", (e) => {
+        if (e.target.id === "overlay-camara-scanner") cerrarEscanerCamara();
+    });
+
     const overlayEscaneo = document.getElementById("overlay-escaneo");
     const inputEscaneo = document.getElementById("input-escaneo-codigo");
 
@@ -878,6 +935,13 @@
     }
 
     document.getElementById("btn-escanear-producto").addEventListener("click", abrirModalEscaneo);
+    document.getElementById("btn-usar-camara-inventario").addEventListener("click", () => {
+        overlayEscaneo.classList.remove("abierto");
+        abrirEscanerCamara((codigo) => {
+            inputEscaneo.value = codigo;
+            procesarCodigoEscaneado(codigo);
+        });
+    });
     document.getElementById("btn-cancelar-escaneo").addEventListener("click", cerrarModalEscaneo);
     overlayEscaneo.addEventListener("click", (e) => { if (e.target === overlayEscaneo) cerrarModalEscaneo(); });
     inputEscaneo.addEventListener("keydown", (e) => {
@@ -6335,6 +6399,37 @@
     const cajaResultadosDirecta = document.getElementById("resultados-productos-directa");
     let resultadosBusquedaDirecta = [];
     let indiceResaltadoDirecta = -1;
+
+    // Escanear en la venta busca SOLO en el inventario local: a diferencia de
+    // Inventario, aqui no tiene sentido salir a internet ni dar de alta un
+    // producto nuevo a mitad de una venta. Si no existe, se avisa y ya -- se
+    // agrega desde Inventario primero.
+    document.getElementById("btn-usar-camara-venta").addEventListener("click", () => {
+        abrirEscanerCamara((codigo) => {
+            bridge.buscarProductoPorCodigoBarras(codigo, (json) => {
+                const res = JSON.parse(json);
+                if (!res.encontrado) {
+                    mostrarErrorDirecta(`Ningún producto tiene el código ${codigo}. Agrégalo primero desde Inventario.`);
+                    return;
+                }
+                const p = res.producto;
+                if (p.stock <= 0) {
+                    mostrarErrorDirecta(`${p.nombre} no tiene stock disponible.`);
+                    return;
+                }
+                ocultarErrorDirecta();
+                elegirProductoParaVenta({
+                    producto_id: p.id,
+                    nombre: p.nombre,
+                    categoria: p.categoria,
+                    precio: p.precio,
+                    disponible: p.stock,
+                    unidad_texto: p.unidad_texto,
+                    presentaciones: p.presentaciones,
+                });
+            });
+        });
+    });
 
     function productosParaVenta(filtro) {
         const q = normalizarBusqueda(filtro);
