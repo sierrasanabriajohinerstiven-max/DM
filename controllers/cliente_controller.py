@@ -30,8 +30,10 @@ class ClienteController:
         with SessionLocal() as session:
             return list(session.query(Zona).order_by(Zona.nombre).all())
 
-    def _obtener_o_crear_zona(self, session, nombre_zona: str) -> Zona:
-        nombre_zona = nombre_zona.strip()
+    def _obtener_o_crear_zona(self, session, nombre_zona: str) -> Zona | None:
+        nombre_zona = (nombre_zona or "").strip()
+        if not nombre_zona:
+            return None
         zona = session.query(Zona).filter(Zona.nombre.ilike(nombre_zona)).first()
         if zona is None:
             zona = Zona(nombre=nombre_zona)
@@ -41,7 +43,7 @@ class ClienteController:
 
     def crear(self, datos: dict) -> Cliente:
         with SessionLocal() as session:
-            zona = self._obtener_o_crear_zona(session, datos["zona"])
+            zona = self._obtener_o_crear_zona(session, datos.get("zona"))
             cliente = Cliente(
                 tipo=TipoCliente(datos["tipo"]),
                 nombre=datos["nombre"],
@@ -49,6 +51,7 @@ class ClienteController:
                 identificacion=datos["identificacion"],
                 telefono=datos["telefono"],
                 telefono_alterno=datos.get("telefono_alterno") or None,
+                es_reparto=bool(datos.get("es_reparto")),
                 representante=datos.get("representante") or None,
                 correo=datos.get("correo") or None,
                 departamento=datos["departamento"],
@@ -58,12 +61,12 @@ class ClienteController:
                 barrio=datos.get("barrio") or None,
                 direccion=datos["direccion"],
                 referencia=datos.get("referencia") or None,
-                zona_id=zona.id,
+                zona_id=zona.id if zona else None,
             )
             session.add(cliente)
             session.commit()
             session.refresh(cliente)
-            _ = cliente.zona.nombre  # fuerza la carga antes de cerrar la sesion
+            _ = cliente.zona.nombre if cliente.zona else None  # fuerza la carga antes de cerrar la sesion
             return cliente
 
     def editar(self, cliente_id: int, datos: dict) -> Cliente | None:
@@ -72,7 +75,7 @@ class ClienteController:
             if cliente is None:
                 return None
 
-            zona = self._obtener_o_crear_zona(session, datos["zona"])
+            zona = self._obtener_o_crear_zona(session, datos.get("zona"))
 
             cliente.tipo = TipoCliente(datos["tipo"])
             cliente.nombre = datos["nombre"]
@@ -80,6 +83,7 @@ class ClienteController:
             cliente.identificacion = datos["identificacion"]
             cliente.telefono = datos["telefono"]
             cliente.telefono_alterno = datos.get("telefono_alterno") or None
+            cliente.es_reparto = bool(datos.get("es_reparto"))
             cliente.representante = datos.get("representante") or None
             cliente.correo = datos.get("correo") or None
             cliente.departamento = datos["departamento"]
@@ -89,11 +93,11 @@ class ClienteController:
             cliente.barrio = datos.get("barrio") or None
             cliente.direccion = datos["direccion"]
             cliente.referencia = datos.get("referencia") or None
-            cliente.zona_id = zona.id
+            cliente.zona_id = zona.id if zona else None
 
             session.commit()
             session.refresh(cliente)
-            _ = cliente.zona.nombre  # fuerza la carga antes de cerrar la sesion
+            _ = cliente.zona.nombre if cliente.zona else None  # fuerza la carga antes de cerrar la sesion
             return cliente
 
     def eliminar(self, cliente_id: int) -> dict:

@@ -1801,6 +1801,16 @@
     </div>
 </div>
 
+<div class="overlay-modal" id="overlay-historial-cliente">
+    <div class="modal">
+        <h3>Historial de compras · <span id="historial-cliente-nombre"></span></h3>
+        <div id="historial-cliente-cuerpo"></div>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cerrar-historial-cliente">Cerrar</button>
+        </div>
+    </div>
+</div>
+
 <div class="overlay-modal" id="overlay-escaneo">
     <div class="modal">
         <h3>Escanear producto</h3>
@@ -1925,6 +1935,10 @@
                 <input type="text" id="natural-telefono-alterno" />
             </div>
         </div>
+        <label class="campo-checkbox">
+            <input type="checkbox" id="natural-es-reparto" />
+            Es cliente de reparto a domicilio (no solo mostrador)
+        </label>
 
         <p class="modal-subtitulo">Ubicación</p>
         <p class="modal-nota" id="natural-sin-ubicaciones">
@@ -2008,6 +2022,10 @@
                 <input type="email" id="empresa-correo" />
             </div>
         </div>
+        <label class="campo-checkbox">
+            <input type="checkbox" id="empresa-es-reparto" />
+            Es cliente de reparto a domicilio (no solo mostrador)
+        </label>
 
         <p class="modal-subtitulo">Ubicación</p>
         <p class="modal-nota" id="empresa-sin-ubicaciones">

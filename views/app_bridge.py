@@ -251,6 +251,7 @@ class AppBridge(QObject):
                     "identificacion": c.identificacion,
                     "telefono": c.telefono,
                     "telefono_alterno": c.telefono_alterno,
+                    "es_reparto": c.es_reparto,
                     "representante": c.representante,
                     "correo": c.correo,
                     "departamento": c.departamento,
@@ -260,7 +261,7 @@ class AppBridge(QObject):
                     "barrio": c.barrio,
                     "direccion": c.direccion,
                     "referencia": c.referencia,
-                    "zona": c.zona.nombre,
+                    "zona": c.zona.nombre if c.zona else "",
                 }
                 for c in clientes
             ]
@@ -277,6 +278,10 @@ class AppBridge(QObject):
     @Slot(int, result=str)
     def eliminarCliente(self, cliente_id):
         return json.dumps(self.cliente_controller.eliminar(cliente_id))
+
+    @Slot(int, result=str)
+    def obtenerHistorialCliente(self, cliente_id):
+        return json.dumps(self.venta_controller.historial_cliente(cliente_id))
 
     @Slot(result=str)
     def listarUbicaciones(self):
