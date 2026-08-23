@@ -22,8 +22,6 @@ class Configuracion(Base):
 
 
 CLAVE_DIAS_PLAZO_FIADO = "dias_plazo_fiado"
-CLAVE_VARIOS_CICLOS_MES = "permitir_varios_ciclos_mes"
-CLAVE_DIAS_ANTICIPO_CICLO = "dias_anticipo_nuevo_ciclo"
 
 
 def obtener_entero(session, clave: str, por_defecto: int) -> int:

@@ -9,11 +9,9 @@ from models.base import Base
 
 class TipoMovimiento(enum.Enum):
     PRODUCCION = "produccion"
-    SALIDA_ASIGNACION = "salida_asignacion"
     # Venta directa de la empresa al cliente: el producto sale del inventario
-    # general y no de la mercancia asignada a un vendedor.
+    # general.
     SALIDA_VENTA = "salida_venta"
-    DEVOLUCION = "devolucion"
     AJUSTE = "ajuste"
 
 
@@ -41,10 +39,5 @@ class MovimientoInventario(Base):
 
     fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     motivo: Mapped[str | None] = mapped_column(String(300), nullable=True)
-
-    # Solo cuando el movimiento nace de una asignacion de mercancia.
-    asignacion_id: Mapped[int | None] = mapped_column(
-        ForeignKey("asignaciones.id"), nullable=True
-    )
 
     producto: Mapped["Producto"] = relationship()

@@ -8,8 +8,6 @@ from models.abono_cliente import AbonoCliente
 from models.notificacion_stock import NotificacionStock
 from models.producto import Producto
 from models.deuda import Deuda, EstadoDeuda
-from models.empleado import Empleado
-from models.asignacion import Asignacion
 from models.venta import Venta, VentaDetalle
 
 
@@ -23,7 +21,7 @@ def _rango_mes(hoy: date) -> tuple[date, date]:
     return inicio, fin
 
 
-def _facturado(session, desde: date, hasta: date, empleado_id: int | None = None) -> dict:
+def _facturado(session, desde: date, hasta: date) -> dict:
     """Cuanto se vendio en un rango: el valor de la mercancia despachada, cobrada
     o fiada. Es distinto de la plata que entro, que va en _recaudado."""
     consulta = (
@@ -35,8 +33,6 @@ def _facturado(session, desde: date, hasta: date, empleado_id: int | None = None
         .join(VentaDetalle, VentaDetalle.venta_id == Venta.id)
         .filter(Venta.fecha >= desde, Venta.fecha < hasta)
     )
-    if empleado_id is not None:
-        consulta = consulta.filter(Venta.empleado_id == empleado_id)
 
     cantidad, monto, unidades = consulta.one()
     return {
@@ -46,7 +42,7 @@ def _facturado(session, desde: date, hasta: date, empleado_id: int | None = None
     }
 
 
-def _recaudado(session, desde: date, hasta: date, empleado_id: int | None = None) -> float:
+def _recaudado(session, desde: date, hasta: date) -> float:
     """Plata que de verdad entro en el rango, por los dos caminos: lo que el
     cliente paga al comprar y lo que abona despues sobre un fiado.
 
@@ -61,10 +57,6 @@ def _recaudado(session, desde: date, hasta: date, empleado_id: int | None = None
         AbonoCliente.fecha >= desde, AbonoCliente.fecha < hasta
     )
 
-    if empleado_id is not None:
-        consulta_ventas = consulta_ventas.filter(Venta.empleado_id == empleado_id)
-        consulta_abonos = consulta_abonos.filter(AbonoCliente.empleado_id == empleado_id)
-
     return round(float(consulta_ventas.scalar() or 0) + float(consulta_abonos.scalar() or 0), 2)
 
 
@@ -74,7 +66,7 @@ HORA_INICIO_JORNADA = 6
 HORA_FIN_JORNADA = 20
 
 
-def _ventas_por_hora_hoy(session, empleado_id: int | None = None) -> list[dict]:
+def _ventas_por_hora_hoy(session) -> list[dict]:
     """Lo vendido hoy, hora por hora. Es la linea de la tarjeta de ventas de hoy."""
     hoy = date.today()
     inicio = datetime.combine(hoy, datetime.min.time())
@@ -89,8 +81,6 @@ def _ventas_por_hora_hoy(session, empleado_id: int | None = None) -> list[dict]:
         .filter(Venta.fecha >= inicio, Venta.fecha < fin)
         .group_by(Venta.id)
     )
-    if empleado_id is not None:
-        consulta = consulta.filter(Venta.empleado_id == empleado_id)
 
     por_hora: dict[int, float] = {}
     for fecha, total in consulta.all():
@@ -113,7 +103,7 @@ def _ventas_por_hora_hoy(session, empleado_id: int | None = None) -> list[dict]:
     ]
 
 
-def _ventas_por_dia_mes(session, empleado_id: int | None = None) -> list[dict]:
+def _ventas_por_dia_mes(session) -> list[dict]:
     """Lo vendido cada dia del mes hasta hoy. Son las barras de la tarjeta del mes.
 
     Solo hasta hoy: pintar el resto del mes como barras en cero haria parecer
@@ -133,8 +123,6 @@ def _ventas_por_dia_mes(session, empleado_id: int | None = None) -> list[dict]:
         .filter(Venta.fecha >= inicio, Venta.fecha < fin)
         .group_by(Venta.id)
     )
-    if empleado_id is not None:
-        consulta = consulta.filter(Venta.empleado_id == empleado_id)
 
     por_dia: dict[int, float] = {}
     for fecha, total in consulta.all():
@@ -261,55 +249,24 @@ class DashboardController:
             session.commit()
             return {"ok": True, "silenciadas": silenciadas}
 
-    def ultimas_asignaciones(self, limite: int = 6) -> list[dict]:
-        with SessionLocal() as session:
-            asignaciones = (
-                session.query(Asignacion)
-                .options(joinedload(Asignacion.detalles), joinedload(Asignacion.empleado))
-                .order_by(Asignacion.id.desc())
-                .limit(limite)
-                .all()
-            )
-            return [
-                {
-                    "fecha": a.periodo.strftime("%d/%m/%Y"),
-                    "vendedor": a.empleado.nombre,
-                    "productos": len(a.detalles),
-                    # Es un registro de entregas: vale lo que se entregó ese día,
-                    # aunque después el vendedor haya devuelto parte.
-                    "valor_total": sum(
-                        d.cantidad_recibida * d.precio_unitario for d in a.detalles
-                    ),
-                }
-                for a in asignaciones
-            ]
-
-    def deudas_por_cobrar(self, limite: int = 6, empleado_id: int | None = None) -> list[dict]:
+    def deudas_por_cobrar(self, limite: int = 6) -> list[dict]:
         """Los clientes que más deben, uno por fila.
 
         Antes se listaban las líneas sueltas de Deuda, que son fragmentos por
         producto: un cliente aparecía varias veces y ninguna de esas filas era
         lo que realmente debía."""
         with SessionLocal() as session:
-            consulta = (
+            deudas = (
                 session.query(Deuda)
                 .options(joinedload(Deuda.cliente))
                 .filter(Deuda.estado == EstadoDeuda.PENDIENTE)
+                .all()
             )
-            # Las deudas de un vendedor son las que nacieron de sus ventas: el
-            # riesgo de fiar lo corre quien fio.
-            if empleado_id is not None:
-                consulta = consulta.filter(Deuda.empleado_id == empleado_id)
-            deudas = consulta.all()
-
-            consulta_abonos = session.query(
-                AbonoCliente.cliente_id, func.max(AbonoCliente.fecha)
-            ).group_by(AbonoCliente.cliente_id)
-            if empleado_id is not None:
-                consulta_abonos = consulta_abonos.filter(AbonoCliente.empleado_id == empleado_id)
 
             ultimo_abono: dict[int, date] = {}
-            for cliente_id, fecha in consulta_abonos.all():
+            for cliente_id, fecha in session.query(
+                AbonoCliente.cliente_id, func.max(AbonoCliente.fecha)
+            ).group_by(AbonoCliente.cliente_id).all():
                 ultimo_abono[cliente_id] = fecha
 
             hoy = date.today()
@@ -341,7 +298,7 @@ class DashboardController:
             filas.sort(key=lambda f: f["monto"], reverse=True)
             return filas[:limite]
 
-    def ventas_ultimos_dias(self, dias: int = 7, empleado_id: int | None = None) -> list[dict]:
+    def ventas_ultimos_dias(self, dias: int = 7) -> list[dict]:
         """Facturado por día, incluyendo los días sin ventas.
 
         Los días vacíos van igual: un hueco en la barra dice tanto como una barra
@@ -359,8 +316,6 @@ class DashboardController:
                 .filter(Venta.fecha >= desde, Venta.fecha < hoy + timedelta(days=1))
                 .group_by(Venta.id)
             )
-            if empleado_id is not None:
-                consulta = consulta.filter(Venta.empleado_id == empleado_id)
 
             por_dia: dict[date, float] = {}
             for venta, total in consulta.all():
@@ -378,7 +333,7 @@ class DashboardController:
                 for i in range(dias)
             ]
 
-    def productos_mas_vendidos(self, limite: int = 5, empleado_id: int | None = None) -> list[dict]:
+    def productos_mas_vendidos(self, limite: int = 5) -> list[dict]:
         """Qué se está moviendo este mes, en unidades y en plata."""
         with SessionLocal() as session:
             inicio_mes, fin_mes = _rango_mes(date.today())
@@ -393,8 +348,6 @@ class DashboardController:
                 .join(Venta, Venta.id == VentaDetalle.venta_id)
                 .filter(Venta.fecha >= inicio_mes, Venta.fecha < fin_mes)
             )
-            if empleado_id is not None:
-                consulta = consulta.filter(Venta.empleado_id == empleado_id)
             filas = (
                 consulta.group_by(Producto.id)
                 .order_by(func.sum(VentaDetalle.cantidad * VentaDetalle.precio_unitario).desc())
@@ -405,76 +358,3 @@ class DashboardController:
                 {"nombre": nombre, "unidades": int(unidades or 0), "monto": round(float(monto or 0), 2)}
                 for nombre, unidades, monto in filas
             ]
-
-    def actividad_vendedores(self) -> list[dict]:
-        with SessionLocal() as session:
-            inicio_mes, fin_mes = _rango_mes(date.today())
-
-            resultado = []
-            for v in session.query(Empleado).filter(Empleado.activo.is_(True)).all():
-                facturado = _facturado(session, inicio_mes, fin_mes, v.id)
-                resultado.append(
-                    {
-                        "vendedor": v.nombre,
-                        "ventas": facturado["monto"],
-                        "recaudado": _recaudado(session, inicio_mes, fin_mes, v.id),
-                        # La columna se titula "Productos": son unidades vendidas,
-                        # no el número de renglones de su mercancía asignada.
-                        "recibos": facturado["unidades"],
-                    }
-                )
-            resultado.sort(key=lambda r: r["ventas"], reverse=True)
-            return resultado
-
-    def resumen_vendedor(self, empleado_id: int) -> dict:
-        """Las mismas cifras del dashboard, pero de un vendedor.
-
-        No reutiliza resumen() con un filtro porque las tarjetas no son las
-        mismas: el inventario de la empresa no es suyo, y en cambio si lo es
-        cuanta de la plata que recogio ya entrego.
-        """
-        from models.entrega_dinero import EntregaDinero
-        from models.asignacion import Asignacion
-
-        with SessionLocal() as session:
-            hoy = date.today()
-            inicio_mes, fin_mes = _rango_mes(hoy)
-
-            abonado_mes = (
-                session.query(func.sum(EntregaDinero.monto))
-                .join(Asignacion, Asignacion.id == EntregaDinero.asignacion_id)
-                .filter(
-                    Asignacion.empleado_id == empleado_id,
-                    EntregaDinero.fecha >= inicio_mes,
-                    EntregaDinero.fecha < fin_mes,
-                )
-                .scalar()
-            )
-
-            pendientes = (
-                session.query(Deuda)
-                .filter(
-                    Deuda.estado == EstadoDeuda.PENDIENTE,
-                    Deuda.empleado_id == empleado_id,
-                )
-                .all()
-            )
-            deudas_total = sum(d.monto_pendiente for d in pendientes)
-            deudas_clientes = len(
-                {d.cliente_id for d in pendientes if d.monto_pendiente > 0.01}
-            )
-
-            return {
-                "ok": True,
-                "ventas_mes": _facturado(session, inicio_mes, fin_mes, empleado_id),
-                "chispa_mes": _ventas_por_dia_mes(session, empleado_id),
-                "recaudado_mes": _recaudado(session, inicio_mes, fin_mes, empleado_id),
-                "abonado_mes": round(float(abonado_mes or 0), 2),
-                "deudas_pendientes": {
-                    "monto": round(deudas_total, 2),
-                    "clientes": deudas_clientes,
-                },
-                "ventas_7d": self.ventas_ultimos_dias(7, empleado_id),
-                "mas_vendidos": self.productos_mas_vendidos(5, empleado_id),
-                "deudas_por_cobrar": self.deudas_por_cobrar(6, empleado_id),
-            }

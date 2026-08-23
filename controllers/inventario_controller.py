@@ -17,9 +17,7 @@ from controllers.historial_controller import HistorialController
 
 ETIQUETAS_MOVIMIENTO = {
     TipoMovimiento.PRODUCCION: "Producción",
-    TipoMovimiento.SALIDA_ASIGNACION: "Salida a vendedor",
     TipoMovimiento.SALIDA_VENTA: "Venta directa",
-    TipoMovimiento.DEVOLUCION: "Devolución",
     TipoMovimiento.AJUSTE: "Ajuste",
 }
 
@@ -30,7 +28,6 @@ def registrar_movimiento(
     tipo: TipoMovimiento,
     cantidad: int,
     motivo: str | None = None,
-    asignacion_id: int | None = None,
 ) -> MovimientoInventario:
     """Aplica el cambio al stock y deja constancia, en una sola operacion.
 
@@ -44,7 +41,6 @@ def registrar_movimiento(
         stock_resultante=producto.stock,
         fecha=datetime.now(),
         motivo=(motivo or "").strip() or None,
-        asignacion_id=asignacion_id,
     )
     session.add(movimiento)
     return movimiento

@@ -27,17 +27,10 @@ def init_db():
     import models.zona  # noqa: F401
     import models.ubicacion  # noqa: F401
     import models.cliente  # noqa: F401
-    import models.empleado  # noqa: F401
-    import models.asignacion  # noqa: F401
-    import models.asignacion_detalle  # noqa: F401
     import models.deuda  # noqa: F401
     import models.venta  # noqa: F401
-    import models.cierre  # noqa: F401
     import models.usuario  # noqa: F401
     import models.historial  # noqa: F401
-    import models.entrega_dinero  # noqa: F401
-    import models.asignacion_movimiento  # noqa: F401
-    import models.entrega_mercancia  # noqa: F401
     import models.consecutivo  # noqa: F401
     import models.recibo  # noqa: F401
     import models.movimiento_inventario  # noqa: F401
@@ -50,6 +43,7 @@ def init_db():
     _migrar_asignaciones_sin_unique()
     _migrar_ventas_sin_vendedor()
     _migrar_clientes_ubicacion_opcional()
+    _migrar_quitar_subsistema_vendedores()
 
 
 def _migrar_columnas_nuevas():
@@ -73,152 +67,29 @@ def _migrar_columnas_nuevas():
             )
             conn.commit()
 
-        columnas_detalle = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignacion_detalle)")}
-        # Devoluciones a mitad de ciclo. Arranca en 0 para todos: hasta ahora la
-        # mercancia solo podia volver al inventario pasando por el cierre.
-        if "cantidad_devuelta" not in columnas_detalle:
-            conn.exec_driver_sql(
-                "ALTER TABLE asignacion_detalle ADD COLUMN cantidad_devuelta INTEGER NOT NULL DEFAULT 0"
-            )
-            conn.commit()
-
-        if "sobrante_resuelto" not in columnas_detalle:
-            conn.exec_driver_sql(
-                "ALTER TABLE asignacion_detalle ADD COLUMN sobrante_resuelto BOOLEAN NOT NULL DEFAULT 0"
-            )
-            conn.commit()
-
-        # Precio al que el vendedor recibio la mercancia. Antes se leia de productos.precio,
-        # lo que hacia que cambiar una lista de precios moviera deudas ya contraidas.
-        if "precio_unitario" not in columnas_detalle:
-            conn.exec_driver_sql(
-                "ALTER TABLE asignacion_detalle ADD COLUMN precio_unitario FLOAT NOT NULL DEFAULT 0"
-            )
-            # Las asignaciones anteriores nunca lo guardaron: se rellena con el precio
-            # actual del producto, que es la unica aproximacion disponible.
-            conn.exec_driver_sql(
-                """
-                UPDATE asignacion_detalle SET precio_unitario = COALESCE(
-                    (SELECT precio FROM productos WHERE productos.id = asignacion_detalle.producto_id), 0
-                )
-                WHERE precio_unitario = 0
-                """
-            )
-            conn.commit()
-
-        # Numero del recibo de entrega de mercancia. Va con indice unico aparte
-        # porque SQLite no permite agregar una restriccion UNIQUE con ALTER TABLE.
-        columnas_asignaciones = {
-            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignaciones)")
-        }
-        if "consecutivo" not in columnas_asignaciones:
-            conn.exec_driver_sql("ALTER TABLE asignaciones ADD COLUMN consecutivo INTEGER")
-            conn.commit()
-        conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX IF NOT EXISTS ix_asignaciones_consecutivo "
-            "ON asignaciones (consecutivo)"
-        )
-
-        columnas_movimientos = {
-            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(asignacion_movimientos)")
-        }
-        if "precio_unitario" not in columnas_movimientos:
-            conn.exec_driver_sql(
-                "ALTER TABLE asignacion_movimientos ADD COLUMN precio_unitario FLOAT NOT NULL DEFAULT 0"
-            )
-            conn.exec_driver_sql(
-                """
-                UPDATE asignacion_movimientos SET precio_unitario = COALESCE(
-                    (SELECT precio FROM productos WHERE productos.id = asignacion_movimientos.producto_id), 0
-                )
-                WHERE precio_unitario = 0
-                """
-            )
-            conn.commit()
-
-        # Cada salida de mercancia pasa a ser un documento con su propio numero.
-        # Antes el recibo numeraba la asignacion entera y salia acumulado, lo que
-        # obligaba a entregar un papel que repetia lo de los dias anteriores.
-        if "entrega_id" not in columnas_movimientos:
-            conn.exec_driver_sql(
-                "ALTER TABLE asignacion_movimientos "
-                "ADD COLUMN entrega_id INTEGER REFERENCES entregas_mercancia(id)"
-            )
-            conn.commit()
-
-        # Los movimientos que ya existian se reparten en entregas por fecha: todos
-        # los de una misma llamada se guardaron con el mismo instante, asi que esa
-        # marca reconstruye exactamente lo que salio junto cada vez.
-        conn.exec_driver_sql(
-            """
-            INSERT INTO entregas_mercancia (asignacion_id, fecha)
-            SELECT DISTINCT m.asignacion_id, m.fecha
-            FROM asignacion_movimientos m
-            WHERE m.entrega_id IS NULL
-              AND NOT EXISTS (
-                  SELECT 1 FROM entregas_mercancia e
-                  WHERE e.asignacion_id = m.asignacion_id AND e.fecha = m.fecha
-              )
-            """
-        )
-        conn.exec_driver_sql(
-            """
-            UPDATE asignacion_movimientos SET entrega_id = (
-                SELECT e.id FROM entregas_mercancia e
-                WHERE e.asignacion_id = asignacion_movimientos.asignacion_id
-                  AND e.fecha = asignacion_movimientos.fecha
-            )
-            WHERE entrega_id IS NULL
-            """
-        )
-        conn.commit()
-
-        # El vendedor abona contra la factura de entrega que firmo, no contra el
-        # saldo del mes. Los abonos anteriores se quedan sin factura: se hicieron
-        # contra el ciclo completo y asi deben seguir leyendose.
-        columnas_dinero = {
-            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(entregas_dinero)")
-        }
-        if "entrega_id" not in columnas_dinero:
-            conn.exec_driver_sql(
-                "ALTER TABLE entregas_dinero "
-                "ADD COLUMN entrega_id INTEGER REFERENCES entregas_mercancia(id)"
-            )
-            conn.commit()
-
-        # Los recibos de entrega anteriores numeraban la asignacion entera; los
-        # nuevos numeran una entrega. Conviven, y por eso la columna admite nulos.
+        # Los recibos de abono del cliente comparten la serie de recibos.
         columnas_recibos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(recibos)")}
-        if "entrega_id" not in columnas_recibos:
-            conn.exec_driver_sql(
-                "ALTER TABLE recibos ADD COLUMN entrega_id INTEGER REFERENCES entregas_mercancia(id)"
-            )
-            conn.commit()
-
-        # Los abonos tambien se entregan en papel: el del cliente que paga su
-        # fiado y el del vendedor que trae plata. Comparten la serie de recibos.
         if "abono_cliente_id" not in columnas_recibos:
             conn.exec_driver_sql(
                 "ALTER TABLE recibos ADD COLUMN abono_cliente_id INTEGER REFERENCES abonos_cliente(id)"
             )
-            conn.exec_driver_sql(
-                "ALTER TABLE recibos ADD COLUMN entrega_dinero_id INTEGER REFERENCES entregas_dinero(id)"
-            )
             conn.commit()
 
-        for tabla in ("abonos_cliente", "entregas_dinero"):
-            columnas = {fila[1] for fila in conn.exec_driver_sql(f"PRAGMA table_info({tabla})")}
-            if "consecutivo" not in columnas:
-                conn.exec_driver_sql(f"ALTER TABLE {tabla} ADD COLUMN consecutivo INTEGER")
-                conn.commit()
-            # SQLite no deja agregar UNIQUE con ALTER TABLE; va por indice.
-            conn.exec_driver_sql(
-                f"CREATE UNIQUE INDEX IF NOT EXISTS ix_{tabla}_consecutivo ON {tabla} (consecutivo)"
-            )
+        columnas_abonos_cliente = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(abonos_cliente)")
+        }
+        if "consecutivo" not in columnas_abonos_cliente:
+            conn.exec_driver_sql("ALTER TABLE abonos_cliente ADD COLUMN consecutivo INTEGER")
+            conn.commit()
+        # SQLite no deja agregar UNIQUE con ALTER TABLE; va por indice.
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_abonos_cliente_consecutivo "
+            "ON abonos_cliente (consecutivo)"
+        )
         conn.commit()
 
         # La ubicacion pasa a pertenecer a una zona: es asi como la empresa
-        # reparte el territorio entre sus vendedores. Las que ya estaban quedan
+        # agrupa el territorio para repartir clientes. Las que ya estaban quedan
         # sin zona; repartirlas a ojo seria inventar cobertura que nadie definio.
         columnas_ubicaciones = {
             fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ubicaciones)")
@@ -230,27 +101,6 @@ def _migrar_columnas_nuevas():
             conn.commit()
 
         columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
-        # De que mercancia salio cada venta. Las que ya existen se rellenan por
-        # vendedor y periodo, que es la unica pista que quedo: alcanza porque hasta
-        # ahora una venta solo podia cargarse contra un ciclo de su propio mes.
-        # Si un vendedor tuviera dos ciclos en el mismo mes se toma el mas antiguo,
-        # que es donde estaba la mercancia cuando esas ventas se registraron.
-        if "asignacion_id" not in columnas_ventas:
-            conn.exec_driver_sql(
-                "ALTER TABLE ventas ADD COLUMN asignacion_id INTEGER REFERENCES asignaciones(id)"
-            )
-            conn.exec_driver_sql(
-                """
-                UPDATE ventas SET asignacion_id = (
-                    SELECT MIN(a.id) FROM asignaciones a
-                    WHERE a.empleado_id = ventas.empleado_id
-                      AND a.periodo = date(ventas.fecha, 'start of month')
-                )
-                WHERE empleado_id IS NOT NULL
-                """
-            )
-            conn.commit()
-
         if "monto_efectivo" not in columnas_ventas:
             conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN monto_efectivo FLOAT NOT NULL DEFAULT 0")
             conn.exec_driver_sql("ALTER TABLE ventas ADD COLUMN monto_electronico FLOAT NOT NULL DEFAULT 0")
@@ -525,5 +375,227 @@ def _migrar_asignaciones_sin_unique():
         )
         conn.exec_driver_sql("DROP TABLE asignaciones")
         conn.exec_driver_sql("ALTER TABLE asignaciones_nueva RENAME TO asignaciones")
+        conn.commit()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+
+def _migrar_quitar_subsistema_vendedores():
+    """Stith es una tienda de mostrador: la empresa vende directo, sin vendedores
+    de ruta que carguen su propia mercancia. Ese subsistema (empleados,
+    asignaciones, cierres, entregas de mercancia y de dinero) era de "Bluss", la
+    aplicacion de la que nacio esta, y aqui no aplica.
+
+    Se borran las tablas completas (en este negocio nacen vacias) y se
+    reconstruyen sin sus columnas las tablas nucleo que tenian una FK opcional
+    hacia ellas: 'ventas', 'deudas', 'recibos', 'abonos_cliente' y
+    'movimientos_inventario'. SQLite no permite DROP COLUMN con ALTER TABLE en
+    estas versiones, asi que toca reconstruir conservando ids, igual que en
+    las migraciones de arriba.
+    """
+    with engine.connect() as conn:
+        tablas_vendedor = conn.exec_driver_sql(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+            "('empleados', 'asignaciones', 'asignacion_detalle', "
+            "'asignacion_movimientos', 'entregas_mercancia', 'entregas_dinero', 'cierres')"
+        ).fetchall()
+
+        columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
+        columnas_deudas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(deudas)")}
+        columnas_recibos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(recibos)")}
+        columnas_abonos = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(abonos_cliente)")}
+        columnas_movs = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(movimientos_inventario)")
+        }
+        columnas_usuarios = {
+            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(usuarios)")
+        }
+
+        necesita_algo = (
+            bool(tablas_vendedor)
+            or "empleado_id" in columnas_ventas
+            or "empleado_id" in columnas_deudas
+            or "asignacion_id" in columnas_recibos
+            or "empleado_id" in columnas_abonos
+            or "asignacion_id" in columnas_movs
+            or "empleado_id" in columnas_usuarios
+        )
+        if not necesita_algo:
+            return
+
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+
+        if "empleado_id" in columnas_ventas or "asignacion_id" in columnas_ventas:
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE ventas_nueva (
+                    id INTEGER NOT NULL,
+                    consecutivo INTEGER NOT NULL,
+                    cliente_id INTEGER NOT NULL,
+                    fecha DATETIME NOT NULL,
+                    tipo_pago VARCHAR(7) NOT NULL,
+                    monto_efectivo FLOAT NOT NULL DEFAULT 0,
+                    monto_electronico FLOAT NOT NULL DEFAULT 0,
+                    PRIMARY KEY (id),
+                    UNIQUE (consecutivo),
+                    FOREIGN KEY(cliente_id) REFERENCES clientes (id)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO ventas_nueva SELECT id, consecutivo, cliente_id, "
+                "fecha, tipo_pago, monto_efectivo, monto_electronico FROM ventas"
+            )
+            conn.exec_driver_sql("DROP TABLE ventas")
+            conn.exec_driver_sql("ALTER TABLE ventas_nueva RENAME TO ventas")
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_ventas_consecutivo ON ventas (consecutivo)"
+            )
+
+        if "empleado_id" in columnas_deudas or "asignacion_detalle_id" in columnas_deudas:
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE deudas_nueva (
+                    id INTEGER NOT NULL,
+                    cliente_id INTEGER NOT NULL,
+                    producto_id INTEGER NOT NULL,
+                    venta_id INTEGER,
+                    cantidad INTEGER NOT NULL,
+                    precio_unitario FLOAT NOT NULL,
+                    monto_pagado FLOAT NOT NULL DEFAULT 0,
+                    fecha DATE NOT NULL,
+                    estado VARCHAR(9) NOT NULL,
+                    fecha_pago DATE,
+                    PRIMARY KEY (id),
+                    FOREIGN KEY(cliente_id) REFERENCES clientes (id),
+                    FOREIGN KEY(producto_id) REFERENCES productos (id),
+                    FOREIGN KEY(venta_id) REFERENCES ventas (id)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO deudas_nueva SELECT id, cliente_id, producto_id, "
+                "venta_id, cantidad, precio_unitario, monto_pagado, "
+                "fecha, estado, fecha_pago FROM deudas"
+            )
+            conn.exec_driver_sql("DROP TABLE deudas")
+            conn.exec_driver_sql("ALTER TABLE deudas_nueva RENAME TO deudas")
+
+        if (
+            "asignacion_id" in columnas_recibos
+            or "entrega_id" in columnas_recibos
+            or "entrega_dinero_id" in columnas_recibos
+        ):
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE recibos_nueva (
+                    numero INTEGER NOT NULL,
+                    tipo VARCHAR(13) NOT NULL,
+                    fecha DATETIME NOT NULL,
+                    descripcion VARCHAR(300) NOT NULL DEFAULT '',
+                    venta_id INTEGER,
+                    abono_cliente_id INTEGER,
+                    PRIMARY KEY (numero),
+                    FOREIGN KEY(venta_id) REFERENCES ventas (id),
+                    FOREIGN KEY(abono_cliente_id) REFERENCES abonos_cliente (id)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO recibos_nueva SELECT numero, tipo, fecha, descripcion, "
+                "venta_id, abono_cliente_id FROM recibos "
+                "WHERE tipo IN ('VENTA', 'ABONO_CLIENTE')"
+            )
+            conn.exec_driver_sql("DROP TABLE recibos")
+            conn.exec_driver_sql("ALTER TABLE recibos_nueva RENAME TO recibos")
+
+        if "empleado_id" in columnas_abonos:
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE abonos_cliente_nueva (
+                    id INTEGER NOT NULL,
+                    cliente_id INTEGER NOT NULL,
+                    venta_id INTEGER,
+                    consecutivo INTEGER,
+                    fecha DATETIME NOT NULL,
+                    monto FLOAT NOT NULL,
+                    observaciones VARCHAR(300),
+                    PRIMARY KEY (id),
+                    UNIQUE (consecutivo),
+                    FOREIGN KEY(cliente_id) REFERENCES clientes (id),
+                    FOREIGN KEY(venta_id) REFERENCES ventas (id)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO abonos_cliente_nueva SELECT id, cliente_id, venta_id, "
+                "consecutivo, fecha, monto, observaciones FROM abonos_cliente"
+            )
+            conn.exec_driver_sql("DROP TABLE abonos_cliente")
+            conn.exec_driver_sql("ALTER TABLE abonos_cliente_nueva RENAME TO abonos_cliente")
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_abonos_cliente_consecutivo "
+                "ON abonos_cliente (consecutivo)"
+            )
+
+        if "asignacion_id" in columnas_movs:
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE movimientos_inventario_nueva (
+                    id INTEGER NOT NULL,
+                    producto_id INTEGER NOT NULL,
+                    tipo VARCHAR(12) NOT NULL,
+                    cantidad FLOAT NOT NULL,
+                    stock_resultante FLOAT NOT NULL DEFAULT 0.0,
+                    fecha DATETIME NOT NULL,
+                    motivo VARCHAR(300),
+                    PRIMARY KEY (id),
+                    FOREIGN KEY(producto_id) REFERENCES productos (id)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO movimientos_inventario_nueva SELECT id, producto_id, tipo, "
+                "cantidad, stock_resultante, fecha, motivo FROM movimientos_inventario "
+                "WHERE tipo IN ('PRODUCCION', 'SALIDA_VENTA', 'AJUSTE')"
+            )
+            conn.exec_driver_sql("DROP TABLE movimientos_inventario")
+            conn.exec_driver_sql(
+                "ALTER TABLE movimientos_inventario_nueva RENAME TO movimientos_inventario"
+            )
+
+        if "empleado_id" in columnas_usuarios:
+            conn.exec_driver_sql(
+                """
+                CREATE TABLE usuarios_nueva (
+                    id INTEGER NOT NULL,
+                    identificacion VARCHAR(30) NOT NULL,
+                    password_hash VARCHAR(255) NOT NULL,
+                    rol VARCHAR(13) NOT NULL,
+                    PRIMARY KEY (id),
+                    UNIQUE (identificacion)
+                )
+                """
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO usuarios_nueva SELECT id, identificacion, password_hash, rol "
+                "FROM usuarios"
+            )
+            conn.exec_driver_sql("DROP TABLE usuarios")
+            conn.exec_driver_sql("ALTER TABLE usuarios_nueva RENAME TO usuarios")
+
+        # Las tablas del subsistema de vendedores, en el orden que respeta sus FK
+        # entre si (los hijos antes que los padres, aunque con las FK apagadas no
+        # es estrictamente necesario, es mas facil de leer asi).
+        for tabla in (
+            "asignacion_movimientos",
+            "asignacion_detalle",
+            "entregas_dinero",
+            "entregas_mercancia",
+            "cierres",
+            "asignaciones",
+            "empleados",
+        ):
+            conn.exec_driver_sql(f"DROP TABLE IF EXISTS {tabla}")
+
         conn.commit()
         conn.exec_driver_sql("PRAGMA foreign_keys=ON")
