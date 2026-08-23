@@ -267,6 +267,90 @@
     }
     document.getElementById("btn-logout-sidebar").addEventListener("click", cerrarSesion);
 
+    // ---------- Usuarios de la aplicacion ----------
+    // Quien tenga documento y contraseña aqui entra con acceso completo -- la
+    // app no distingue roles mas finos que eso (el de "distribuidor" era del
+    // sistema de rutas de vendedor, que quedo dormido).
+    const overlayUsuarios = document.getElementById("overlay-usuarios");
+    let usuarioActualIdentificacion = "";
+
+    function mostrarErrorUsuarios(mensaje) {
+        const p = document.getElementById("error-usuarios");
+        p.textContent = mensaje;
+        p.style.display = mensaje ? "block" : "none";
+    }
+
+    function renderizarUsuarios(usuarios) {
+        const cont = document.getElementById("lista-usuarios");
+        cont.innerHTML = usuarios
+            .map(
+                (u) => `
+                <div class="fila-usuario">
+                    <div>
+                        <div class="fila-usuario-documento">${esc(u.identificacion)}${
+                    u.identificacion === usuarioActualIdentificacion ? " (tú)" : ""
+                }</div>
+                        <div class="fila-usuario-rol">${esc(u.rol)}</div>
+                    </div>
+                    ${
+                        u.identificacion === usuarioActualIdentificacion
+                            ? ""
+                            : `<button class="btn-icono-eliminar icono-css icono-borrar" data-id="${u.id}" title="Eliminar"></button>`
+                    }
+                </div>`
+            )
+            .join("");
+
+        cont.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                bridge.eliminarUsuario(parseInt(btn.dataset.id, 10), (json) => {
+                    const res = JSON.parse(json);
+                    if (!res.ok) return mostrarErrorUsuarios(res.error);
+                    cargarUsuarios();
+                });
+            });
+        });
+    }
+
+    function cargarUsuarios() {
+        bridge.listarUsuarios((json) => renderizarUsuarios(JSON.parse(json)));
+    }
+
+    function abrirModalUsuarios() {
+        mostrarErrorUsuarios("");
+        document.getElementById("usuario-nuevo-documento").value = "";
+        document.getElementById("usuario-nuevo-password").value = "";
+        cargarUsuarios();
+        overlayUsuarios.classList.add("abierto");
+    }
+
+    document.getElementById("btn-gestionar-usuarios").addEventListener("click", () => {
+        document.getElementById("menu-usuario").classList.remove("abierto");
+        abrirModalUsuarios();
+    });
+    document.getElementById("btn-cerrar-usuarios").addEventListener("click", () => {
+        overlayUsuarios.classList.remove("abierto");
+    });
+    overlayUsuarios.addEventListener("click", (e) => {
+        if (e.target === overlayUsuarios) overlayUsuarios.classList.remove("abierto");
+    });
+
+    document.getElementById("btn-crear-usuario").addEventListener("click", () => {
+        const documento = document.getElementById("usuario-nuevo-documento").value.trim();
+        const password = document.getElementById("usuario-nuevo-password").value;
+        if (!documento) return mostrarErrorUsuarios("Escribe el documento del nuevo usuario.");
+        if (password.length < 6) return mostrarErrorUsuarios("La contraseña debe tener al menos 6 caracteres.");
+
+        bridge.crearUsuario(documento, password, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) return mostrarErrorUsuarios(res.error);
+            document.getElementById("usuario-nuevo-documento").value = "";
+            document.getElementById("usuario-nuevo-password").value = "";
+            mostrarErrorUsuarios("");
+            cargarUsuarios();
+        });
+    });
+
     // ---------- Carga del dashboard ----------
     // ---------- Minigraficas de las tarjetas ----------
     // Se dibujan a mano en SVG y no con la libreria de los paneles grandes:
@@ -1946,6 +2030,17 @@
         abrirModalEmpresa(null);
     });
 
+    // La Ubicacion solo importa si se le va a llevar el pedido a domicilio; a un
+    // cliente de mostrador (la mayoria en una tienda de barrio) le sobra ese
+    // formulario, y encima pide escoger de un catalogo de Ubicaciones que casi
+    // nadie llena de entrada. Se muestra/oculta segun el checkbox de reparto.
+    function alternarBloqueUbicacionCliente(prefijo) {
+        const marcado = document.getElementById(`${prefijo}-es-reparto`).checked;
+        document.getElementById(`${prefijo}-bloque-ubicacion`).style.display = marcado ? "" : "none";
+    }
+    document.getElementById("natural-es-reparto").addEventListener("change", () => alternarBloqueUbicacionCliente("natural"));
+    document.getElementById("empresa-es-reparto").addEventListener("change", () => alternarBloqueUbicacionCliente("empresa"));
+
     // ----- Modal Persona natural -----
     const overlayNatural = document.getElementById("overlay-cliente-natural");
 
@@ -1980,6 +2075,8 @@
         llenarSelectZona("natural-zona", cliente ? cliente.zona : "");
         document.getElementById("natural-direccion").value = cliente ? cliente.direccion : "";
         document.getElementById("natural-referencia").value = cliente ? cliente.referencia || "" : "";
+        alternarBloqueUbicacionCliente("natural");
+        document.getElementById("error-cliente-natural").style.display = "none";
 
         overlayNatural.classList.add("abierto");
     }
@@ -1987,9 +2084,24 @@
     overlayNatural.addEventListener("click", (e) => { if (e.target === overlayNatural) cerrarModalNatural(); });
 
     document.getElementById("btn-guardar-cliente-natural").addEventListener("click", () => {
+        const errorEl = document.getElementById("error-cliente-natural");
+        errorEl.style.display = "none";
+
         const nombre = document.getElementById("natural-nombre").value.trim();
         const identificacion = document.getElementById("natural-identificacion").value.trim();
-        if (!nombre || !identificacion) return;
+        const esReparto = document.getElementById("natural-es-reparto").checked;
+        const direccion = document.getElementById("natural-direccion").value.trim();
+
+        if (!nombre || !identificacion) {
+            errorEl.textContent = "El nombre y el número de documento son obligatorios.";
+            errorEl.style.display = "block";
+            return;
+        }
+        if (esReparto && !direccion) {
+            errorEl.textContent = "Un cliente de reparto necesita al menos una dirección para entregarle.";
+            errorEl.style.display = "block";
+            return;
+        }
 
         const datos = {
             tipo: "natural",
@@ -1998,14 +2110,14 @@
             identificacion,
             telefono: document.getElementById("natural-telefono").value.trim(),
             telefono_alterno: document.getElementById("natural-telefono-alterno").value.trim(),
-            es_reparto: document.getElementById("natural-es-reparto").checked,
+            es_reparto: esReparto,
             departamento: document.getElementById("natural-departamento").value,
             municipio: document.getElementById("natural-municipio").value,
             centro_poblado: document.getElementById("natural-centro-poblado").value.trim(),
             corregimiento: document.getElementById("natural-corregimiento").value.trim(),
             barrio: document.getElementById("natural-barrio").value.trim(),
             zona: document.getElementById("natural-zona").value.trim(),
-            direccion: document.getElementById("natural-direccion").value.trim(),
+            direccion,
             referencia: document.getElementById("natural-referencia").value.trim(),
         };
 
@@ -2013,11 +2125,24 @@
             cerrarModalNatural();
             cargarClientes();
         };
+        const alFallar = (json) => {
+            const res = JSON.parse(json || "{}");
+            errorEl.textContent = res.error || "No se pudo guardar el cliente.";
+            errorEl.style.display = "block";
+        };
 
         if (clienteEditandoId !== null) {
-            bridge.editarCliente(clienteEditandoId, JSON.stringify(datos), alTerminar);
+            bridge.editarCliente(clienteEditandoId, JSON.stringify(datos), (json) => {
+                const res = JSON.parse(json || "{}");
+                if (res && res.ok === false) return alFallar(json);
+                alTerminar();
+            });
         } else {
-            bridge.crearCliente(JSON.stringify(datos), alTerminar);
+            bridge.crearCliente(JSON.stringify(datos), (json) => {
+                const res = JSON.parse(json || "{}");
+                if (res && res.ok === false) return alFallar(json);
+                alTerminar();
+            });
         }
     });
 
@@ -2055,6 +2180,8 @@
         llenarSelectZona("empresa-zona", cliente ? cliente.zona : "");
         document.getElementById("empresa-direccion").value = cliente ? cliente.direccion : "";
         document.getElementById("empresa-referencia").value = cliente ? cliente.referencia || "" : "";
+        alternarBloqueUbicacionCliente("empresa");
+        document.getElementById("error-cliente-empresa").style.display = "none";
 
         overlayEmpresa.classList.add("abierto");
     }
@@ -2062,9 +2189,24 @@
     overlayEmpresa.addEventListener("click", (e) => { if (e.target === overlayEmpresa) cerrarModalEmpresa(); });
 
     document.getElementById("btn-guardar-cliente-empresa").addEventListener("click", () => {
+        const errorEl = document.getElementById("error-cliente-empresa");
+        errorEl.style.display = "none";
+
         const nombre = document.getElementById("empresa-nombre").value.trim();
         const nit = document.getElementById("empresa-nit").value.trim();
-        if (!nombre || !nit) return;
+        const esReparto = document.getElementById("empresa-es-reparto").checked;
+        const direccion = document.getElementById("empresa-direccion").value.trim();
+
+        if (!nombre || !nit) {
+            errorEl.textContent = "El nombre de la empresa y el NIT son obligatorios.";
+            errorEl.style.display = "block";
+            return;
+        }
+        if (esReparto && !direccion) {
+            errorEl.textContent = "Un cliente de reparto necesita al menos una dirección para entregarle.";
+            errorEl.style.display = "block";
+            return;
+        }
 
         const datos = {
             tipo: "empresa",
@@ -2090,11 +2232,24 @@
             cerrarModalEmpresa();
             cargarClientes();
         };
+        const alFallar = (json) => {
+            const res = JSON.parse(json || "{}");
+            errorEl.textContent = res.error || "No se pudo guardar el cliente.";
+            errorEl.style.display = "block";
+        };
 
         if (clienteEditandoId !== null) {
-            bridge.editarCliente(clienteEditandoId, JSON.stringify(datos), alTerminar);
+            bridge.editarCliente(clienteEditandoId, JSON.stringify(datos), (json) => {
+                const res = JSON.parse(json || "{}");
+                if (res && res.ok === false) return alFallar(json);
+                alTerminar();
+            });
         } else {
-            bridge.crearCliente(JSON.stringify(datos), alTerminar);
+            bridge.crearCliente(JSON.stringify(datos), (json) => {
+                const res = JSON.parse(json || "{}");
+                if (res && res.ok === false) return alFallar(json);
+                alTerminar();
+            });
         }
     });
 

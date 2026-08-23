@@ -42,13 +42,15 @@ class Cliente(Base):
     representante: Mapped[str | None] = mapped_column(String(150), nullable=True)
     correo: Mapped[str | None] = mapped_column(String(150), nullable=True)
 
-    # Ubicacion
-    departamento: Mapped[str] = mapped_column(String(100), nullable=False)
-    municipio: Mapped[str] = mapped_column(String(100), nullable=False)
+    # Ubicacion. Solo obligatoria para reparto a domicilio: un cliente de
+    # mostrador (la mayoria en una tienda de barrio) no tiene por que traer
+    # direccion registrada solo para poder venderle.
+    departamento: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    municipio: Mapped[str | None] = mapped_column(String(100), nullable=True)
     centro_poblado: Mapped[str | None] = mapped_column(String(150), nullable=True)
     corregimiento: Mapped[str | None] = mapped_column(String(150), nullable=True)
     barrio: Mapped[str | None] = mapped_column(String(150), nullable=True)
-    direccion: Mapped[str] = mapped_column(String(200), nullable=False)
+    direccion: Mapped[str | None] = mapped_column(String(200), nullable=True)
     referencia: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # Opcional: un cliente de mostrador sin reparto no necesita zona.
     zona_id: Mapped[int | None] = mapped_column(ForeignKey("zonas.id"), nullable=True)

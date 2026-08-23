@@ -49,6 +49,7 @@ def init_db():
     _migrar_columnas_nuevas()
     _migrar_asignaciones_sin_unique()
     _migrar_ventas_sin_vendedor()
+    _migrar_clientes_ubicacion_opcional()
 
 
 def _migrar_columnas_nuevas():
@@ -433,6 +434,60 @@ def _migrar_ventas_sin_vendedor():
             conn.exec_driver_sql("DROP TABLE deudas")
             conn.exec_driver_sql("ALTER TABLE deudas_nueva RENAME TO deudas")
 
+        conn.commit()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+
+def _migrar_clientes_ubicacion_opcional():
+    """Un cliente de mostrador (la mayoria en una tienda de barrio) no tiene por
+    que traer departamento/municipio/direccion para poder registrarlo: esos tres
+    campos venian NOT NULL heredados del reparto por rutas, donde toda entrega
+    necesitaba una direccion. SQLite no permite quitar NOT NULL con ALTER TABLE,
+    asi que la tabla se reconstruye conservando ids para no romper las FK de
+    ventas/deudas/abonos que apuntan a clientes."""
+    with engine.connect() as conn:
+        definicion = conn.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='clientes'"
+        ).fetchone()
+        if definicion is None or "departamento VARCHAR(100) NOT NULL" not in definicion[0]:
+            return
+
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.exec_driver_sql(
+            """
+            CREATE TABLE clientes_nueva (
+                id INTEGER NOT NULL,
+                tipo VARCHAR(7) NOT NULL,
+                nombre VARCHAR(150) NOT NULL,
+                tipo_documento VARCHAR(3) NOT NULL,
+                identificacion VARCHAR(30) NOT NULL,
+                telefono VARCHAR(30) NOT NULL,
+                telefono_alterno VARCHAR(30),
+                es_reparto BOOLEAN NOT NULL,
+                representante VARCHAR(150),
+                correo VARCHAR(150),
+                departamento VARCHAR(100),
+                municipio VARCHAR(100),
+                centro_poblado VARCHAR(150),
+                corregimiento VARCHAR(150),
+                barrio VARCHAR(150),
+                direccion VARCHAR(200),
+                referencia VARCHAR(200),
+                zona_id INTEGER,
+                PRIMARY KEY (id),
+                UNIQUE (identificacion),
+                FOREIGN KEY(zona_id) REFERENCES zonas (id)
+            )
+            """
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO clientes_nueva SELECT id, tipo, nombre, tipo_documento, identificacion, "
+            "telefono, telefono_alterno, es_reparto, representante, correo, departamento, "
+            "municipio, centro_poblado, corregimiento, barrio, direccion, referencia, zona_id "
+            "FROM clientes"
+        )
+        conn.exec_driver_sql("DROP TABLE clientes")
+        conn.exec_driver_sql("ALTER TABLE clientes_nueva RENAME TO clientes")
         conn.commit()
         conn.exec_driver_sql("PRAGMA foreign_keys=ON")
 

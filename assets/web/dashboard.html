@@ -47,6 +47,10 @@
                     <div class="menu-usuario-nombre" id="menu-nombre-usuario">Administrador</div>
                     <div class="menu-usuario-rol" id="menu-rol-usuario">Usuario principal</div>
                 </div>
+                <button class="menu-usuario-item menu-item-neutro" id="btn-gestionar-usuarios">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                    Usuarios de la aplicación
+                </button>
             </div>
         </div>
     </div>
@@ -1806,6 +1810,32 @@
     </div>
 </div>
 
+<div class="overlay-modal" id="overlay-usuarios">
+    <div class="modal">
+        <h3>Usuarios de la aplicación</h3>
+        <p class="ayuda-modal">Quien tenga documento y contraseña aquí puede entrar a Stith con acceso completo.</p>
+
+        <div id="lista-usuarios"></div>
+
+        <p class="modal-subtitulo">Agregar usuario</p>
+        <div class="fila-dos-campos">
+            <div class="campo-modal">
+                <label>Documento</label>
+                <input type="text" id="usuario-nuevo-documento" placeholder="Ej. 1005342152" autocomplete="off" />
+            </div>
+            <div class="campo-modal">
+                <label>Contraseña</label>
+                <input type="password" id="usuario-nuevo-password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" />
+            </div>
+        </div>
+        <p class="texto-error" id="error-usuarios" style="display: none"></p>
+        <div class="modal-acciones">
+            <button class="boton-secundario" id="btn-cerrar-usuarios">Cerrar</button>
+            <button class="boton-primario" id="btn-crear-usuario">Agregar usuario</button>
+        </div>
+    </div>
+</div>
+
 <div class="overlay-modal" id="overlay-escaneo">
     <div class="modal">
         <h3>Escanear producto a mano</h3>
@@ -1959,51 +1989,55 @@
             Es cliente de reparto a domicilio (no solo mostrador)
         </label>
 
-        <p class="modal-subtitulo">Ubicación</p>
-        <p class="modal-nota" id="natural-sin-ubicaciones">
-            Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
-        </p>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Departamento</label>
-                <select id="natural-departamento"></select>
+        <div id="natural-bloque-ubicacion" style="display: none">
+            <p class="modal-subtitulo">Ubicación</p>
+            <p class="ayuda-modal">Para poder entregarle el pedido a domicilio.</p>
+            <p class="modal-nota" id="natural-sin-ubicaciones">
+                Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
+            </p>
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Departamento</label>
+                    <select id="natural-departamento"></select>
+                </div>
+                <div class="campo-modal">
+                    <label>Municipio</label>
+                    <select id="natural-municipio"></select>
+                </div>
             </div>
-            <div class="campo-modal">
-                <label>Municipio</label>
-                <select id="natural-municipio"></select>
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Centro poblado</label>
+                    <select id="natural-centro-poblado"></select>
+                </div>
+                <div class="campo-modal">
+                    <label>Corregimiento</label>
+                    <select id="natural-corregimiento"></select>
+                </div>
             </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Centro poblado</label>
-                <select id="natural-centro-poblado"></select>
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Barrio</label>
+                    <select id="natural-barrio"></select>
+                </div>
+                <div class="campo-modal">
+                    <label>Zona</label>
+                    <select id="natural-zona"></select>
+                </div>
             </div>
-            <div class="campo-modal">
-                <label>Corregimiento</label>
-                <select id="natural-corregimiento"></select>
-            </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Barrio</label>
-                <select id="natural-barrio"></select>
-            </div>
-            <div class="campo-modal">
-                <label>Zona</label>
-                <select id="natural-zona"></select>
-            </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Dirección</label>
-                <input type="text" id="natural-direccion" />
-            </div>
-            <div class="campo-modal">
-                <label>Referencia (opcional)</label>
-                <input type="text" id="natural-referencia" />
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Dirección</label>
+                    <input type="text" id="natural-direccion" />
+                </div>
+                <div class="campo-modal">
+                    <label>Referencia (opcional)</label>
+                    <input type="text" id="natural-referencia" />
+                </div>
             </div>
         </div>
 
+        <p class="texto-error" id="error-cliente-natural" style="display: none"></p>
         <div class="modal-acciones">
             <button class="boton-secundario btn-cancelar-cliente">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-cliente-natural">Guardar</button>
@@ -2046,51 +2080,55 @@
             Es cliente de reparto a domicilio (no solo mostrador)
         </label>
 
-        <p class="modal-subtitulo">Ubicación</p>
-        <p class="modal-nota" id="empresa-sin-ubicaciones">
-            Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
-        </p>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Departamento</label>
-                <select id="empresa-departamento"></select>
+        <div id="empresa-bloque-ubicacion" style="display: none">
+            <p class="modal-subtitulo">Ubicación</p>
+            <p class="ayuda-modal">Para poder entregarle el pedido a domicilio.</p>
+            <p class="modal-nota" id="empresa-sin-ubicaciones">
+                Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
+            </p>
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Departamento</label>
+                    <select id="empresa-departamento"></select>
+                </div>
+                <div class="campo-modal">
+                    <label>Municipio</label>
+                    <select id="empresa-municipio"></select>
+                </div>
             </div>
-            <div class="campo-modal">
-                <label>Municipio</label>
-                <select id="empresa-municipio"></select>
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Centro poblado</label>
+                    <select id="empresa-centro-poblado"></select>
+                </div>
+                <div class="campo-modal">
+                    <label>Corregimiento</label>
+                    <select id="empresa-corregimiento"></select>
+                </div>
             </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Centro poblado</label>
-                <select id="empresa-centro-poblado"></select>
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Barrio</label>
+                    <select id="empresa-barrio"></select>
+                </div>
+                <div class="campo-modal">
+                    <label>Zona</label>
+                    <select id="empresa-zona"></select>
+                </div>
             </div>
-            <div class="campo-modal">
-                <label>Corregimiento</label>
-                <select id="empresa-corregimiento"></select>
-            </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Barrio</label>
-                <select id="empresa-barrio"></select>
-            </div>
-            <div class="campo-modal">
-                <label>Zona</label>
-                <select id="empresa-zona"></select>
-            </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Dirección</label>
-                <input type="text" id="empresa-direccion" />
-            </div>
-            <div class="campo-modal">
-                <label>Referencia (opcional)</label>
-                <input type="text" id="empresa-referencia" />
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Dirección</label>
+                    <input type="text" id="empresa-direccion" />
+                </div>
+                <div class="campo-modal">
+                    <label>Referencia (opcional)</label>
+                    <input type="text" id="empresa-referencia" />
+                </div>
             </div>
         </div>
 
+        <p class="texto-error" id="error-cliente-empresa" style="display: none"></p>
         <div class="modal-acciones">
             <button class="boton-secundario btn-cancelar-cliente">Cancelar</button>
             <button class="boton-primario" id="btn-guardar-cliente-empresa">Guardar</button>

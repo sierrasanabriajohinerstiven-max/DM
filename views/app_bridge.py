@@ -25,6 +25,7 @@ from controllers.cierre_controller import CierreController
 from controllers.calendario_controller import CalendarioController
 from controllers.backup_controller import BackupController
 from controllers.inventario_controller import InventarioController
+from controllers.auth_controller import AuthController
 from utils.registro import RUTA_REGISTRO
 
 log = logging.getLogger("stith.impresion")
@@ -58,6 +59,7 @@ class AppBridge(QObject):
         self.calendario_controller = CalendarioController()
         self.backup_controller = BackupController()
         self.inventario_controller = InventarioController()
+        self.auth_controller = AuthController()
 
     def set_view(self, view):
         self.view = view
@@ -75,6 +77,18 @@ class AppBridge(QObject):
                 "rol": self.usuario.rol.value,
             }
         )
+
+    @Slot(result=str)
+    def listarUsuarios(self):
+        return json.dumps(self.auth_controller.listar())
+
+    @Slot(str, str, result=str)
+    def crearUsuario(self, identificacion, password):
+        return json.dumps(self.auth_controller.crear(identificacion, password))
+
+    @Slot(int, result=str)
+    def eliminarUsuario(self, usuario_id):
+        return json.dumps(self.auth_controller.eliminar(usuario_id, self.usuario.identificacion))
 
     @Slot(result=str)
     def obtenerResumenDashboard(self):
@@ -267,13 +281,13 @@ class AppBridge(QObject):
             ]
         )
 
-    @Slot(str)
+    @Slot(str, result=str)
     def crearCliente(self, datos_json):
-        self.cliente_controller.crear(json.loads(datos_json))
+        return json.dumps(self.cliente_controller.crear(json.loads(datos_json)))
 
-    @Slot(int, str)
+    @Slot(int, str, result=str)
     def editarCliente(self, cliente_id, datos_json):
-        self.cliente_controller.editar(cliente_id, json.loads(datos_json))
+        return json.dumps(self.cliente_controller.editar(cliente_id, json.loads(datos_json)))
 
     @Slot(int, result=str)
     def eliminarCliente(self, cliente_id):
