@@ -1042,6 +1042,38 @@
         let cuadrosProbados = 0;
         let ultimoAviso = 0;
 
+        // Una foto de producto real trae menos contraste del que parece a
+        // simple vista (luz pareja, reflejo del empaque, ruido de la camara):
+        // el negro de las barras nunca es negro puro ni el blanco del fondo es
+        // blanco puro, y esa diferencia de un par de docenas de niveles de
+        // gris es justo lo que separa un codigo que se lee de uno que no.
+        // Estirar el contraste (el gris mas oscuro del recorte pasa a negro,
+        // el mas claro a blanco, y todo lo demas se reparte en el medio) no
+        // inventa informacion nueva, solo aprovecha mejor la que ya hay.
+        function estirarContraste(imageData) {
+            const datos = imageData.data;
+            let minimo = 255;
+            let maximo = 0;
+            for (let i = 0; i < datos.length; i += 4) {
+                // Gris por promedio simple: alcanza para esto y es mas barato
+                // que una conversion de luminancia con pesos por canal.
+                const gris = (datos[i] + datos[i + 1] + datos[i + 2]) / 3;
+                if (gris < minimo) minimo = gris;
+                if (gris > maximo) maximo = gris;
+            }
+            const rango = maximo - minimo;
+            // Si ya casi no hay rango (imagen practicamente de un solo tono,
+            // ej. mientras la camara todavia esta enfocando) estirar dividiria
+            // por casi cero y exagerarian el ruido en vez de ayudar.
+            if (rango < 10) return;
+            const escala = 255 / rango;
+            for (let i = 0; i < datos.length; i += 4) {
+                for (let c = 0; c < 3; c++) {
+                    datos[i + c] = Math.max(0, Math.min(255, (datos[i + c] - minimo) * escala));
+                }
+            }
+        }
+
         const intentar = () => {
             if (!camaraEscuchando) return;
 
@@ -1050,6 +1082,10 @@
                 canvas.width = Math.round(r.sw);
                 canvas.height = Math.round(r.sh);
                 ctx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, canvas.width, canvas.height);
+
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                estirarContraste(imageData);
+                ctx.putImageData(imageData, 0, 0);
 
                 try {
                     const luminancia = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
