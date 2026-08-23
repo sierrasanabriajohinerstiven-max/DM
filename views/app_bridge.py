@@ -308,6 +308,10 @@ class AppBridge(QObject):
         return json.dumps(self.cliente_controller.datos_listado())
 
     @Slot(result=str)
+    def obtenerCabeceraListadoInventario(self):
+        return json.dumps(self.producto_controller.datos_listado())
+
+    @Slot(result=str)
     def listarUbicacionesConZona(self):
         return json.dumps(self.ubicacion_controller.listar_con_zona())
 

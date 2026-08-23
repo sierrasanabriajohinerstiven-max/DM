@@ -1,10 +1,14 @@
+from datetime import date
+
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
+from config import EMPRESA
 from database.db import SessionLocal
 from models.producto import Producto, UnidadBase
 from models.presentacion_producto import PresentacionProducto
 from models.movimiento_inventario import TipoMovimiento
+from models.consecutivo import siguiente_numero_listado
 from controllers.inventario_controller import registrar_movimiento
 from utils.similitud import posibles_duplicados
 from utils.codigo_barras_externo import buscar_producto_externo
@@ -266,3 +270,26 @@ class ProductoController:
         with SessionLocal() as session:
             productos = session.query(Producto).all()
             return sum(p.precio * p.stock for p in productos)
+
+    def datos_listado(self) -> dict:
+        """Cabecera del listado de inventario imprimible: numero, membrete y fecha.
+
+        Mismo patron que ClienteController.datos_listado: las filas las arma la
+        pantalla (que sabe con que filtro se esta mirando), esto solo numera
+        y le pone fecha al papel."""
+        with SessionLocal() as session:
+            numero = siguiente_numero_listado(session)
+            session.commit()
+
+        hoy = date.today()
+        return {
+            "ok": True,
+            "empresa": EMPRESA,
+            "titulo": "LISTADO DE INVENTARIO",
+            "consecutivo": f"{numero:04d}",
+            "fecha": {
+                "dia": f"{hoy.day:02d}",
+                "mes": f"{hoy.month:02d}",
+                "anio": str(hoy.year),
+            },
+        }
