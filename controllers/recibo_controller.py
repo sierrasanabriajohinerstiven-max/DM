@@ -18,7 +18,7 @@ from models.deuda import Deuda
 from models.entrega_dinero import EntregaDinero
 from models.asignacion_detalle import AsignacionDetalle
 from models.asignacion_movimiento import AsignacionMovimiento
-from models.consecutivo import siguiente_numero
+from models.consecutivo import siguiente_numero, siguiente_numero_listado
 from models.entrega_mercancia import EntregaMercancia
 from models.recibo import Recibo, TipoRecibo
 from models.venta import Venta, TipoPago
@@ -62,6 +62,28 @@ class ReciboController:
         self.venta_controller = VentaController()
 
     # ------------------------------------------------------------------ listado
+
+    def datos_listado(self) -> dict:
+        """Cabecera del listado de ventas/facturas imprimible: numero, membrete
+        y fecha. Mismo patron que ClienteController/ProductoController.datos_listado:
+        las filas las arma la pantalla, que es la que sabe con que filtro se
+        esta mirando."""
+        with SessionLocal() as session:
+            numero = siguiente_numero_listado(session)
+            session.commit()
+
+        hoy = datetime.now().date()
+        return {
+            "ok": True,
+            "empresa": EMPRESA,
+            "titulo": "LISTADO DE VENTAS",
+            "consecutivo": f"{numero:04d}",
+            "fecha": {
+                "dia": f"{hoy.day:02d}",
+                "mes": f"{hoy.month:02d}",
+                "anio": str(hoy.year),
+            },
+        }
 
     def listar(self, filtros: dict | None = None) -> list[dict]:
         """Todos los recibos emitidos, del mas reciente al mas antiguo.

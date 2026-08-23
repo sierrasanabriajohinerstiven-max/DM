@@ -835,19 +835,22 @@
     // ---------- Escaner de camara (compartido: Inventario y Venta directa) ----------
     // ZXing va vendorizado (assets/web/vendor/zxing.min.js) porque la app tiene
     // que poder abrir y leer la camara sin internet.
-    let lectorCamara = null;
     let camaraEscuchando = false;
+    let animacionCamaraId = null;
+    let streamCamara = null;
 
-    // Restringir a los formatos que de verdad se usan en empaques de tienda
-    // (en vez de dejar que ZXing pruebe TODOS los que sabe leer, incluidos QR
-    // y formatos 2D) lo hace mas rapido Y mas certero: menos posibilidades
-    // entre las que confundirse en un cuadro borroso o mal iluminado. Esto es
-    // lo que de verdad importa para la velocidad; TRY_HARDER se deja apagado
-    // a proposito porque cada cuadro adicional que busca "con mas cuidado"
-    // es tiempo que no se usa en probar el siguiente cuadro de video, y en la
-    // practica se siente como que "se demora" mucho mas de lo que ayuda.
-    function crearLectorCamara() {
+    const FORMATOS_NATIVOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"];
+
+    // Mismo recorte que dibuja .camara-scanner-mira (ver CSS), para que el
+    // lector busque justo donde el usuario ve la mira y no en toda la imagen.
+    const RECORTE_X = 0.1;
+    const RECORTE_Y = 0.15;
+    const RECORTE_ANCHO = 0.8;
+    const RECORTE_ALTO = 0.7;
+
+    function crearLectorZXing() {
         const hints = new Map();
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
             ZXing.BarcodeFormat.EAN_13,
             ZXing.BarcodeFormat.EAN_8,
@@ -857,7 +860,9 @@
             ZXing.BarcodeFormat.CODE_39,
             ZXing.BarcodeFormat.ITF,
         ]);
-        return new ZXing.BrowserMultiFormatReader(hints);
+        const lector = new ZXing.MultiFormatReader();
+        lector.setHints(hints);
+        return lector;
     }
 
     // alEscribirAMano es opcional: solo Inventario ofrece ese respaldo (dar de
@@ -878,22 +883,6 @@
             : null;
         overlay.classList.add("abierto");
 
-        if (typeof ZXing === "undefined") {
-            error.textContent = "El lector de códigos no está disponible en esta instalación.";
-            error.style.display = "block";
-            return;
-        }
-
-        lectorCamara = crearLectorCamara();
-        camaraEscuchando = true;
-
-        // 1280x720 y no 1920x1080: en Full HD cada cuadro tiene mas del doble
-        // de pixeles que revisar, y esa demora de procesar se nota mucho mas
-        // de lo que aporta el detalle extra. 720p ya es bastante mas nitido
-        // que el 640x480 por defecto (donde un codigo chico es apenas unos
-        // pixeles de ancho por barra) sin volverse lento cuadro a cuadro.
-        // "ideal" y no "exact": si la camara no da esa resolucion, sigue con
-        // la que tenga en vez de fallar.
         const restricciones = {
             video: {
                 facingMode: "environment",
@@ -902,16 +891,20 @@
             },
         };
 
-        lectorCamara
-            .decodeFromConstraints(restricciones, video, (resultado) => {
-                if (resultado && camaraEscuchando) {
-                    const texto = resultado.getText();
-                    cerrarEscanerCamara();
-                    alDetectar(texto);
+        camaraEscuchando = true;
+        navigator.mediaDevices
+            .getUserMedia(restricciones)
+            .then((stream) => {
+                if (!camaraEscuchando) {
+                    // El modal se cerro mientras Windows todavia preguntaba el
+                    // permiso: no dejar la camara prendida sin que se use.
+                    stream.getTracks().forEach((t) => t.stop());
+                    return;
                 }
-                // Los "no encontrado en este frame" son constantes mientras se
-                // busca y no son un error real: ZXing los manda a cada cuadro
-                // que no trae codigo, asi que se ignoran a proposito.
+                streamCamara = stream;
+                video.srcObject = stream;
+                video.play();
+                video.onloadedmetadata = () => iniciarDeteccion(video, alDetectar);
             })
             .catch((e) => {
                 error.textContent =
@@ -920,16 +913,111 @@
             });
     }
 
+    function iniciarDeteccion(video, alDetectar) {
+        // El detector de codigo de barras integrado en Chromium (cuando esta
+        // disponible: depende de si el paquete de deteccion se pudo descargar
+        // alguna vez con internet) es una implementacion nativa en C++, mucho
+        // mas rapida y certera que cualquier lector hecho en JavaScript puro.
+        // Si no esta, se sigue con ZXing sin que el usuario note la diferencia
+        // salvo en que uno lee mejor que el otro.
+        if (typeof BarcodeDetector !== "undefined") {
+            iniciarDeteccionNativa(video, alDetectar);
+        } else {
+            iniciarDeteccionZXing(video, alDetectar);
+        }
+    }
+
+    function iniciarDeteccionNativa(video, alDetectar) {
+        let detector;
+        try {
+            detector = new BarcodeDetector({ formats: FORMATOS_NATIVOS });
+        } catch (e) {
+            iniciarDeteccionZXing(video, alDetectar);
+            return;
+        }
+
+        const intentar = () => {
+            if (!camaraEscuchando) return;
+            detector
+                .detect(video)
+                .then((codigos) => {
+                    if (codigos.length && camaraEscuchando) {
+                        const texto = codigos[0].rawValue;
+                        cerrarEscanerCamara();
+                        alDetectar(texto);
+                        return;
+                    }
+                    animacionCamaraId = requestAnimationFrame(intentar);
+                })
+                .catch(() => {
+                    // Un cuadro que el detector no pudo procesar no es un error
+                    // real (pasa con camaras que entregan cuadros a medio
+                    // escribir); se sigue con el siguiente.
+                    animacionCamaraId = requestAnimationFrame(intentar);
+                });
+        };
+        intentar();
+    }
+
+    function iniciarDeteccionZXing(video, alDetectar) {
+        if (typeof ZXing === "undefined") {
+            const error = document.getElementById("error-camara-scanner");
+            error.textContent = "El lector de códigos no está disponible en esta instalación.";
+            error.style.display = "block";
+            return;
+        }
+
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const lector = crearLectorZXing();
+
+        const intentar = () => {
+            if (!camaraEscuchando) return;
+
+            if (video.videoWidth > 0) {
+                // Recortar al centro (donde esta la mira) en vez de leer el
+                // cuadro completo: en un lector hecho en JS puro, buscar en
+                // toda la imagen -- con todo el fondo que no es codigo -- es
+                // lo que mas pesa tanto en velocidad como en aciertos.
+                const sx = video.videoWidth * RECORTE_X;
+                const sy = video.videoHeight * RECORTE_Y;
+                const sw = video.videoWidth * RECORTE_ANCHO;
+                const sh = video.videoHeight * RECORTE_ALTO;
+                canvas.width = sw;
+                canvas.height = sh;
+                ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+
+                try {
+                    const luminancia = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+                    const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(luminancia));
+                    const resultado = lector.decode(bitmap);
+                    if (resultado && camaraEscuchando) {
+                        cerrarEscanerCamara();
+                        alDetectar(resultado.getText());
+                        return;
+                    }
+                } catch (e) {
+                    // NotFoundException: no hay codigo en este recorte todavia.
+                    // Es el caso normal en la mayoria de los cuadros, no un error.
+                }
+            }
+            animacionCamaraId = requestAnimationFrame(intentar);
+        };
+        intentar();
+    }
+
     function cerrarEscanerCamara() {
         camaraEscuchando = false;
-        if (lectorCamara) {
-            try {
-                lectorCamara.reset();
-            } catch (e) {
-                // Si la camara ya se solto (o nunca abrio), no hay nada que deshacer.
-            }
-            lectorCamara = null;
+        if (animacionCamaraId) {
+            cancelAnimationFrame(animacionCamaraId);
+            animacionCamaraId = null;
         }
+        if (streamCamara) {
+            streamCamara.getTracks().forEach((t) => t.stop());
+            streamCamara = null;
+        }
+        const video = document.getElementById("camara-scanner-video");
+        video.srcObject = null;
         document.getElementById("overlay-camara-scanner").classList.remove("abierto");
     }
 
@@ -4752,6 +4840,150 @@
             const datos = JSON.parse(json);
             if (!datos.ok) return;
             prepararListadoInventario(datos, productos);
+            bridge.imprimirFactura();
+        });
+    });
+
+    // ---------- Listado de ventas / facturas (imprimible) ----------
+    // Mismo patron que inventario y clientes: numeracion propia, membrete de
+    // la empresa, y sale exactamente lo que esta filtrado en pantalla en ese
+    // momento (registroVentas ya viene filtrado por cargarRegistroVentas).
+    const VENTAS_FILAS_POR_HOJA = 20;
+
+    function filasListadoVentas(filas, desde) {
+        let html = "";
+        for (let i = 0; i < VENTAS_FILAS_POR_HOJA; i += 1) {
+            const r = filas[i];
+            const numero = String(desde + i + 1).padStart(2, "0");
+            html += r
+                ? `<tr>
+                       <td class="num">${numero}</td>
+                       <td>${r.numero}</td>
+                       <td>${esc(r.tipo_etiqueta)}</td>
+                       <td>${esc(r.fecha)}</td>
+                       <td class="izq">${esc(r.descripcion)}</td>
+                       <td>${esc(r.forma_pago)}</td>
+                       <td>${formatoMoneda(r.recibido)}</td>
+                       <td class="${r.pendiente ? "saldo-pendiente" : ""}">${r.pendiente ? formatoMoneda(r.pendiente) : "—"}</td>
+                       <td>${formatoMoneda(r.total)}</td>
+                   </tr>`
+                : `<tr><td class="num">${numero}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+        }
+        return html;
+    }
+
+    function hojaListadoVentas(datos, filas, indice, totalHojas) {
+        const e = datos.empresa;
+        const total = filas.reduce((s, r) => s + (r ? r.total : 0), 0);
+        return `
+        <div class="factura-hoja listado-hoja">
+            <svg class="factura-adorno factura-adorno-sup" viewBox="0 0 470 200" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 0 H470 C296 16 138 58 68 136 C42 168 24 190 0 200 Z" fill="#1226a8" />
+                <path d="M0 0 H286 C178 24 88 68 40 130 C24 154 12 172 0 182 Z" fill="#2f4fd0" opacity=".5" />
+            </svg>
+            <svg class="factura-adorno factura-adorno-inf" viewBox="0 0 1024 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 120 V54 C210 8 470 96 1024 30 V120 Z" fill="#2f4fd0" opacity=".5" />
+                <path d="M0 120 V78 C240 34 500 116 1024 56 V120 Z" fill="#1226a8" />
+            </svg>
+
+            <div class="factura-contenido">
+                <div class="factura-enc">
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Stith" /></div>
+
+                    <div class="factura-datos">
+                        <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
+                        <div class="factura-lema">${esc(e.lema)}</div>
+                        <div class="factura-contacto">
+                            <svg width="9" height="12" viewBox="0 0 24 32" fill="#1226a8"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12zm0 16.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9z"/></svg>
+                            <div>${esc(e.ciudad)}<br />${esc(e.direccion)}</div>
+                        </div>
+                        <div class="factura-contacto">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="#1226a8"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.3 0 .7-.2 1l-2.3 2z"/></svg>
+                            <div>${e.telefonos.map(esc).join("<br />")}</div>
+                        </div>
+                        <div class="factura-nit">NIT: <span class="factura-campo">${esc(e.nit)}</span></div>
+                    </div>
+
+                    <div>
+                        <div class="factura-caja-numero listado-caja-numero">
+                            <div class="rotulo">${esc(datos.titulo)}</div>
+                            <div class="numero-linea">
+                                <span class="pre">No.</span>
+                                <span class="numero">${esc(datos.consecutivo)}</span>
+                            </div>
+                        </div>
+                        <div class="factura-fecha">
+                            <div class="rotulo">FECHA DE EMISIÓN:</div>
+                            <div class="factura-fecha-campos">
+                                <span class="factura-campo">${esc(datos.fecha.dia)}</span>/
+                                <span class="factura-campo">${esc(datos.fecha.mes)}</span>/
+                                <span class="factura-campo anio">${esc(datos.fecha.anio)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="factura-separador" />
+
+                <div class="listado-titulo">
+                    <span class="adorno"></span>
+                    <h2>${esc(datos.titulo)}</h2>
+                    <span class="adorno"></span>
+                </div>
+
+                <table class="factura-productos tabla-clientes">
+                    <colgroup>
+                        <col style="width: 5%" /><col style="width: 7%" /><col style="width: 11%" />
+                        <col style="width: 10%" /><col style="width: 24%" /><col style="width: 10%" />
+                        <col style="width: 11%" /><col style="width: 11%" /><col style="width: 11%" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>No.</th><th>Recibo</th><th>Tipo</th><th>Fecha</th>
+                            <th>Descripción</th><th>Pago</th><th>Recibido</th><th>Pendiente</th><th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>${filasListadoVentas(filas, indice * VENTAS_FILAS_POR_HOJA)}</tbody>
+                </table>
+
+                ${
+                    indice === totalHojas - 1
+                        ? `<div class="listado-observaciones"><label>TOTAL DEL LISTADO: ${formatoMoneda(
+                              total
+                          )}</label></div>`
+                        : ""
+                }
+
+                <div class="listado-firmas">
+                    <div><div class="linea"></div><div class="rotulo">Elaborado por</div></div>
+                    <div><div class="linea"></div><div class="rotulo">Aprobado por</div></div>
+                </div>
+                ${totalHojas > 1 ? `<div class="factura-paginacion">Página ${indice + 1} de ${totalHojas}</div>` : ""}
+            </div>
+        </div>`;
+    }
+
+    function prepararListadoVentas(datos, filas) {
+        const total = Math.max(1, Math.ceil(filas.length / VENTAS_FILAS_POR_HOJA));
+        const hojas = [];
+        for (let i = 0; i < total; i += 1) {
+            hojas.push(filas.slice(i * VENTAS_FILAS_POR_HOJA, (i + 1) * VENTAS_FILAS_POR_HOJA));
+        }
+        document.getElementById("area-imprimible-ventas").innerHTML = hojas
+            .map((f, i) => hojaListadoVentas(datos, f, i, total))
+            .join("");
+        activarAreaImprimible("area-imprimible-ventas");
+    }
+
+    document.getElementById("btn-imprimir-ventas").addEventListener("click", () => {
+        if (!registroVentas.length) {
+            alert("No hay facturas que coincidan con los filtros.");
+            return;
+        }
+        bridge.obtenerCabeceraListadoVentas((json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) return;
+            prepararListadoVentas(datos, registroVentas);
             bridge.imprimirFactura();
         });
     });
