@@ -1410,7 +1410,10 @@
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${p.nombre}${marcaBloqueo}</td>
-                <td><span class="badge-rol ${p.rol}">${esCliente ? "Cliente" : "Vendedor"}</span></td>
+                <td>
+                    <span class="badge-rol ${p.rol}">${esCliente ? "Cliente" : "Vendedor"}</span>
+                    ${esCliente ? `<span class="badge-zona">${p.es_reparto ? "Reparto" : "Mostrador"}</span>` : ""}
+                </td>
                 <td>${tipo}</td>
                 <td>${documento}</td>
                 <td>${p.telefono || "-"}</td>
@@ -1422,7 +1425,9 @@
                 }</td>
                 <td>
                     <div class="acciones-fila-tabla">
-                        ${esCliente ? "" : `<button class="btn-icono-ver" data-rol="vendedor" data-id="${p.id}" title="Ver informacion">${ojo}</button>`}
+                        ${esCliente
+                            ? `<button class="btn-icono-ver btn-historial-cliente" data-rol="cliente" data-id="${p.id}" title="Ver historial de compras">${ojo}</button>`
+                            : `<button class="btn-icono-ver" data-rol="vendedor" data-id="${p.id}" title="Ver informacion">${ojo}</button>`}
                         <button class="btn-icono-editar" data-rol="${p.rol}" data-id="${p.id}" title="Editar">${lapiz}</button>
                         <button class="btn-icono-eliminar" data-rol="${p.rol}" data-id="${p.id}" title="Eliminar">${tacho}</button>
                     </div>
@@ -1439,7 +1444,9 @@
         tbody.querySelectorAll(".btn-icono-ver").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const v = buscar(btn);
-                if (v) abrirDashboardVendedor(v);
+                if (!v) return;
+                if (btn.dataset.rol === "cliente") abrirHistorialCliente(v);
+                else abrirDashboardVendedor(v);
             });
         });
 
@@ -1473,6 +1480,46 @@
             });
         });
     }
+
+    // ---------- Historial de compras de un cliente ----------
+    const overlayHistorialCliente = document.getElementById("overlay-historial-cliente");
+
+    function abrirHistorialCliente(cliente) {
+        document.getElementById("historial-cliente-nombre").textContent = cliente.nombre;
+        document.getElementById("historial-cliente-cuerpo").innerHTML = `<p class="ayuda-modal">Cargando...</p>`;
+        overlayHistorialCliente.classList.add("abierto");
+
+        bridge.obtenerHistorialCliente(cliente.id, (json) => {
+            const ventas = JSON.parse(json);
+            const cuerpo = document.getElementById("historial-cliente-cuerpo");
+            if (ventas.length === 0) {
+                cuerpo.innerHTML = `<p class="ayuda-modal">Este cliente todavía no tiene compras registradas.</p>`;
+                return;
+            }
+            cuerpo.innerHTML = ventas
+                .map(
+                    (v) => `
+                    <div class="fila-historial-compra">
+                        <div class="fila-historial-compra-cabecera">
+                            <strong>Factura ${v.consecutivo}</strong>
+                            <span>${v.fecha}</span>
+                            <span>${formatoMoneda(v.total)}</span>
+                        </div>
+                        <div class="fila-historial-compra-items">
+                            ${v.items.map((it) => `${it.cantidad}× ${esc(it.producto)}`).join(", ")}
+                        </div>
+                    </div>`
+                )
+                .join("");
+        });
+    }
+
+    document.getElementById("btn-cerrar-historial-cliente").addEventListener("click", () => {
+        overlayHistorialCliente.classList.remove("abierto");
+    });
+    overlayHistorialCliente.addEventListener("click", (e) => {
+        if (e.target === overlayHistorialCliente) overlayHistorialCliente.classList.remove("abierto");
+    });
 
     // Los dos cargadores siguen existiendo porque medio codigo los llama despues
     // de guardar; ahora los dos terminan pintando la misma tabla.
@@ -1538,6 +1585,7 @@
         document.getElementById("natural-identificacion").value = cliente ? cliente.identificacion : "";
         document.getElementById("natural-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("natural-telefono-alterno").value = cliente ? cliente.telefono_alterno || "" : "";
+        document.getElementById("natural-es-reparto").checked = cliente ? !!cliente.es_reparto : false;
         // Los tres niveles finos se pasan aqui para que el desplegable ya se
         // abra con lo que tenia el registro, aunque esa combinacion ya no este
         // en el catalogo de Ubicaciones.
@@ -1574,6 +1622,7 @@
             identificacion,
             telefono: document.getElementById("natural-telefono").value.trim(),
             telefono_alterno: document.getElementById("natural-telefono-alterno").value.trim(),
+            es_reparto: document.getElementById("natural-es-reparto").checked,
             departamento: document.getElementById("natural-departamento").value,
             municipio: document.getElementById("natural-municipio").value,
             centro_poblado: document.getElementById("natural-centro-poblado").value.trim(),
@@ -1611,6 +1660,7 @@
         document.getElementById("empresa-representante").value = cliente ? cliente.representante || "" : "";
         document.getElementById("empresa-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("empresa-correo").value = cliente ? cliente.correo || "" : "";
+        document.getElementById("empresa-es-reparto").checked = cliente ? !!cliente.es_reparto : false;
         // Los tres niveles finos se pasan aqui para que el desplegable ya se
         // abra con lo que tenia el registro, aunque esa combinacion ya no este
         // en el catalogo de Ubicaciones.
@@ -1647,6 +1697,7 @@
             identificacion: nit,
             telefono: document.getElementById("empresa-telefono").value.trim(),
             telefono_alterno: "",
+            es_reparto: document.getElementById("empresa-es-reparto").checked,
             representante: document.getElementById("empresa-representante").value.trim(),
             correo: document.getElementById("empresa-correo").value.trim(),
             departamento: document.getElementById("empresa-departamento").value,

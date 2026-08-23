@@ -67,6 +67,38 @@ class VentaController:
     def __init__(self):
         self.historial = HistorialController()
 
+    def historial_cliente(self, cliente_id: int) -> list[dict]:
+        """Todo lo que un cliente ha comprado, de lo mas reciente a lo mas viejo.
+
+        Para el modulo de clientes: ver que le ha vendido la tienda a alguien sin
+        tener que ir a buscarlo en el listado general de ventas."""
+        with SessionLocal() as session:
+            ventas = (
+                session.query(Venta)
+                .options(joinedload(Venta.detalles).joinedload(VentaDetalle.producto))
+                .filter(Venta.cliente_id == cliente_id)
+                .order_by(Venta.fecha.desc())
+                .all()
+            )
+            return [
+                {
+                    "id": v.id,
+                    "consecutivo": f"{v.consecutivo:04d}",
+                    "fecha": v.fecha.strftime("%d/%m/%Y %H:%M"),
+                    "tipo_pago": v.tipo_pago.value,
+                    "total": sum(d.cantidad * d.precio_unitario for d in v.detalles),
+                    "items": [
+                        {
+                            "producto": d.producto.nombre if d.producto else "",
+                            "cantidad": d.cantidad,
+                            "precio_unitario": d.precio_unitario,
+                        }
+                        for d in v.detalles
+                    ],
+                }
+                for v in ventas
+            ]
+
     def asignaciones_del_vendedor(self, empleado_id: int) -> list[dict]:
         """Ciclos de mercancia a los que se le puede afiliar una venta. Sirve para
         registrar recibos que el vendedor entrega dias despues, contra el mes correcto."""

@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Integer, String, ForeignKey, Enum
+from sqlalchemy import Integer, String, ForeignKey, Enum, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -33,6 +33,11 @@ class Cliente(Base):
     telefono: Mapped[str] = mapped_column(String(30), nullable=False)
     telefono_alterno: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
+    # Distingue al cliente que compra en el local del que recibe mercancia a
+    # domicilio. No se infiere de la zona: un cliente de mostrador tambien
+    # puede tener una direccion guardada sin que eso signifique que se le reparte.
+    es_reparto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
     # Solo para empresa
     representante: Mapped[str | None] = mapped_column(String(150), nullable=True)
     correo: Mapped[str | None] = mapped_column(String(150), nullable=True)
@@ -45,7 +50,8 @@ class Cliente(Base):
     barrio: Mapped[str | None] = mapped_column(String(150), nullable=True)
     direccion: Mapped[str] = mapped_column(String(200), nullable=False)
     referencia: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    zona_id: Mapped[int] = mapped_column(ForeignKey("zonas.id"), nullable=False)
+    # Opcional: un cliente de mostrador sin reparto no necesita zona.
+    zona_id: Mapped[int | None] = mapped_column(ForeignKey("zonas.id"), nullable=True)
 
     zona: Mapped["Zona"] = relationship(back_populates="clientes")
     deudas: Mapped[list["Deuda"]] = relationship(back_populates="cliente")
