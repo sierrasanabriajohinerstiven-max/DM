@@ -1,15 +1,15 @@
 :root {
-    --azul-oscuro: #1e3a8a;
-    --azul-medio: #1d4ed8;
-    --azul-claro: #3b82f6;
-    --azul-acento: #93c5fd;
+    --azul-oscuro: #1e0a3c;
+    --azul-medio: #6d28d9;
+    --azul-claro: #a855f7;
+    --azul-acento: #d8b4fe;
     --texto-oscuro: #111827;
     --texto-gris: #6b7280;
     --borde: #e5e7eb;
     --fondo-input: #f9fafb;
     --rojo-error: #dc2626;
-    --brillo-suave: rgba(59, 130, 246, 0.35);
-    --brillo-fuerte: rgba(59, 130, 246, 0.6);
+    --brillo-suave: rgba(168, 85, 247, 0.35);
+    --brillo-fuerte: rgba(168, 85, 247, 0.6);
 }
 
 * {
