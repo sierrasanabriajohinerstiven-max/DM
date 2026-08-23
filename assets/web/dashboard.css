@@ -1609,6 +1609,23 @@ table.tabla-inventario tr:last-child td {
 .fila-presentacion input[type="text"],
 .fila-presentacion input[type="number"] {
     width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--borde);
+    border-radius: 8px;
+    font-size: 13px;
+    outline: none;
+    background: var(--bg-panel);
+    color: var(--texto-principal);
+    font-family: inherit;
+}
+
+.fila-presentacion input[type="text"]:focus,
+.fila-presentacion input[type="number"]:focus {
+    border-color: var(--azul-claro);
+}
+
+.fila-presentacion input::placeholder {
+    color: var(--texto-terciario);
 }
 
 .fila-presentacion .btn-quitar-presentacion {
@@ -1643,6 +1660,23 @@ table.tabla-inventario tr:last-child td {
 .campo-modal input:focus,
 .campo-modal select:focus {
     border-color: var(--azul-claro);
+}
+
+/* Las flechitas nativas de los campos numericos vienen con el estilo claro
+   del sistema operativo, sin importar el fondo oscuro del campo: se veian
+   como una cajita blanca pegada al borde. Se quitan; escribir el numero
+   directo ya alcanza en todos los formularios de la app. */
+.campo-modal input[type="number"]::-webkit-inner-spin-button,
+.campo-modal input[type="number"]::-webkit-outer-spin-button,
+.fila-presentacion input[type="number"]::-webkit-inner-spin-button,
+.fila-presentacion input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.campo-modal input[type="number"],
+.fila-presentacion input[type="number"] {
+    -moz-appearance: textfield;
 }
 
 .fila-dos-campos {

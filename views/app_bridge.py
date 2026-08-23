@@ -750,7 +750,7 @@ class AppBridge(QObject):
                     "categoria": p.categoria.nombre if p.categoria else "",
                     "precio": p.precio,
                     "disponible": p.stock,
-                    "unidad_base": p.unidad_base.value,
+                    "unidad_base": p.unidad_base,
                     "unidad_texto": p.unidad_texto,
                     "presentaciones": [
                         {
