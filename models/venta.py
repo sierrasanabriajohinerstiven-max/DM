@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Integer, Float, ForeignKey, DateTime, Enum
+from sqlalchemy import Integer, Float, String, ForeignKey, DateTime, Enum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -50,8 +50,27 @@ class VentaDetalle(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     venta_id: Mapped[int] = mapped_column(ForeignKey("ventas.id"), nullable=False)
     producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), nullable=False)
-    cantidad: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Cantidad en la PRESENTACION elegida (ej. "2" canastillas), no en unidad
+    # base. Para saber cuanto se descuento del stock real, multiplicar por
+    # factor_presentacion.
+    cantidad: Mapped[float] = mapped_column(Float, nullable=False)
     precio_unitario: Mapped[float] = mapped_column(Float, nullable=False)
+
+    # Que presentacion se vendio (canastilla, paquete...). Vacio si se vendio
+    # en la unidad base del producto (unidad, litro, etc.) directamente.
+    presentacion_id: Mapped[int | None] = mapped_column(
+        ForeignKey("presentaciones_producto.id"), nullable=True
+    )
+    # Copia del factor al momento de la venta: si despues se edita o se borra
+    # la presentacion, esta factura sigue explicando cuanto stock salio.
+    factor_presentacion: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    presentacion_nombre: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     venta: Mapped["Venta"] = relationship(back_populates="detalles")
     producto: Mapped["Producto"] = relationship()
+    presentacion: Mapped["PresentacionProducto"] = relationship()
+
+    @property
+    def cantidad_base(self) -> float:
+        """Cuanto se descontó del stock real (siempre en unidad base)."""
+        return self.cantidad * self.factor_presentacion
