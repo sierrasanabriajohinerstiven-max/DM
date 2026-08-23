@@ -5,12 +5,12 @@ DWMWA_CAPTION_COLOR = 35
 DWMWA_TEXT_COLOR = 36
 
 # COLORREF es formato 0x00BBGGRR (no RGB)
-AZUL_BARRA_TITULO = 0x008A3A1E  # #1e3a8a
+MORADO_BARRA_TITULO = 0x00951D4C  # #4c1d95
 BLANCO_TEXTO = 0x00FFFFFF
 
 
 def aplicar_barra_titulo_azul(ventana) -> bool:
-    """Colorea la barra de titulo nativa de Windows con el azul de marca.
+    """Colorea la barra de titulo nativa de Windows con el morado de marca.
 
     IMPORTANTE: hay que llamarla con la ventana ya visible, desde `showEvent`.
     Qt recrea la ventana nativa al mostrarla, asi que el HWND que existe en
@@ -25,7 +25,7 @@ def aplicar_barra_titulo_azul(ventana) -> bool:
     try:
         hwnd = int(ventana.winId())
         dwmapi = ctypes.windll.dwmapi
-        color = ctypes.c_int(AZUL_BARRA_TITULO)
+        color = ctypes.c_int(MORADO_BARRA_TITULO)
         resultado = dwmapi.DwmSetWindowAttribute(
             hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(color), ctypes.sizeof(color)
         )

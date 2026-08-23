@@ -9,13 +9,15 @@
     --bg-card: #241d33;
     --bg-card-hover: #2d2543;
     --borde: #3a3050;
-    --texto-principal: #ede9f6;
-    --texto-secundario: #b3a8c9;
-    --texto-terciario: #8a7ea3;
+    /* El usuario pidio mas visibilidad que matiz: texto principal en blanco
+       puro y los secundarios bastante mas claros que la primera pasada. */
+    --texto-principal: #ffffff;
+    --texto-secundario: #d9d2ea;
+    --texto-terciario: #b3a8c9;
 
     --sidebar-bg-oscuro: #120e1a;
     --sidebar-bg-claro: #241a3a;
-    --sidebar-texto: #c9b8ea;
+    --sidebar-texto: #d9d2ea;
     --sidebar-texto-activo: #ffffff;
     --sidebar-activo-bg: rgba(168, 85, 247, 0.22);
     --sidebar-hover-bg: rgba(168, 85, 247, 0.1);
@@ -89,10 +91,11 @@ html, body {
 body {
     display: flex;
     flex-direction: column;
-    /* Pedido del usuario: "un poco mas grandes". La app usa px fijos por todos
-       lados (no rem), asi que subir el tamano base no se propaga solo; zoom
-       si escala todo -- letras, iconos y espaciados -- de una vez. */
-    zoom: 1.08;
+    /* Pedido del usuario: "un poco mas grandes" y despues "aumenta un poco
+       mas". La app usa px fijos por todos lados (no rem), asi que subir el
+       tamano base no se propaga solo; zoom si escala todo -- letras, iconos
+       y espaciados -- de una vez. */
+    zoom: 1.15;
 }
 
 /* ---------- Topbar (ancho completo, fijo arriba) ---------- */
@@ -1620,7 +1623,7 @@ table.tabla-inventario tr:last-child td {
     display: block;
     font-size: 12px;
     font-weight: 500;
-    color: #374151;
+    color: var(--texto-secundario);
     margin-bottom: 5px;
 }
 
