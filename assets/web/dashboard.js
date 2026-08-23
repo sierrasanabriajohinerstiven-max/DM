@@ -841,12 +841,13 @@
     // Restringir a los formatos que de verdad se usan en empaques de tienda
     // (en vez de dejar que ZXing pruebe TODOS los que sabe leer, incluidos QR
     // y formatos 2D) lo hace mas rapido Y mas certero: menos posibilidades
-    // entre las que confundirse en un cuadro borroso o mal iluminado.
-    // TRY_HARDER cuesta un poco mas de CPU por cuadro pero lee codigos
-    // pequeños o algo torcidos que la pasada rapida se salta.
+    // entre las que confundirse en un cuadro borroso o mal iluminado. Esto es
+    // lo que de verdad importa para la velocidad; TRY_HARDER se deja apagado
+    // a proposito porque cada cuadro adicional que busca "con mas cuidado"
+    // es tiempo que no se usa en probar el siguiente cuadro de video, y en la
+    // practica se siente como que "se demora" mucho mas de lo que ayuda.
     function crearLectorCamara() {
         const hints = new Map();
-        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
             ZXing.BarcodeFormat.EAN_13,
             ZXing.BarcodeFormat.EAN_8,
@@ -859,11 +860,22 @@
         return new ZXing.BrowserMultiFormatReader(hints);
     }
 
-    function abrirEscanerCamara(alDetectar) {
+    // alEscribirAMano es opcional: solo Inventario ofrece ese respaldo (dar de
+    // alta a mano cuando no hay camara util); Venta directa no lo necesita,
+    // ahi "a mano" es simplemente buscar el producto por nombre.
+    function abrirEscanerCamara(alDetectar, alEscribirAMano) {
         const overlay = document.getElementById("overlay-camara-scanner");
         const video = document.getElementById("camara-scanner-video");
         const error = document.getElementById("error-camara-scanner");
+        const btnManual = document.getElementById("btn-camara-scanner-manual");
         error.style.display = "none";
+        btnManual.style.display = alEscribirAMano ? "block" : "none";
+        btnManual.onclick = alEscribirAMano
+            ? () => {
+                  cerrarEscanerCamara();
+                  alEscribirAMano();
+              }
+            : null;
         overlay.classList.add("abierto");
 
         if (typeof ZXing === "undefined") {
@@ -875,16 +887,18 @@
         lectorCamara = crearLectorCamara();
         camaraEscuchando = true;
 
-        // Pedir mas resolucion que la que trae por defecto (suele ser 640x480):
-        // un codigo de barras pequeño en esa resolucion es apenas unos pixeles
-        // de ancho por barra, y eso es lo primero que hace fallar la lectura.
-        // "ideal" y no "exact": si la camara no da esa resolucion, sigue con la
-        // que tenga en vez de fallar.
+        // 1280x720 y no 1920x1080: en Full HD cada cuadro tiene mas del doble
+        // de pixeles que revisar, y esa demora de procesar se nota mucho mas
+        // de lo que aporta el detalle extra. 720p ya es bastante mas nitido
+        // que el 640x480 por defecto (donde un codigo chico es apenas unos
+        // pixeles de ancho por barra) sin volverse lento cuadro a cuadro.
+        // "ideal" y no "exact": si la camara no da esa resolucion, sigue con
+        // la que tenga en vez de fallar.
         const restricciones = {
             video: {
                 facingMode: "environment",
-                width: { ideal: 1920 },
-                height: { ideal: 1080 },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
             },
         };
 
@@ -1002,13 +1016,14 @@
         });
     }
 
-    document.getElementById("btn-escanear-producto").addEventListener("click", abrirModalEscaneo);
-    document.getElementById("btn-usar-camara-inventario").addEventListener("click", () => {
-        overlayEscaneo.classList.remove("abierto");
+    // El boton principal abre la camara directo: es el camino rapido que se
+    // usa siempre que hay una camara disponible. El modal para escribir el
+    // codigo a mano (abrirModalEscaneo) queda como respaldo, alcanzable desde
+    // el link "Escribir el código a mano" dentro del escaner de camara.
+    document.getElementById("btn-escanear-producto").addEventListener("click", () => {
         abrirEscanerCamara((codigo) => {
-            inputEscaneo.value = codigo;
             procesarCodigoEscaneado(codigo);
-        });
+        }, abrirModalEscaneo);
     });
     document.getElementById("btn-cancelar-escaneo").addEventListener("click", cerrarModalEscaneo);
     overlayEscaneo.addEventListener("click", (e) => { if (e.target === overlayEscaneo) cerrarModalEscaneo(); });

@@ -1802,14 +1802,10 @@
 
 <div class="overlay-modal" id="overlay-escaneo">
     <div class="modal">
-        <h3>Escanear producto</h3>
+        <h3>Escanear producto a mano</h3>
         <p class="ayuda-modal">
-            Usa la cámara, o escanea con un lector físico (o escríbelo a mano) y presiona Enter.
+            Para cuando no hay cámara a mano: escanea con un lector físico o escribe el código y presiona Enter.
         </p>
-        <button class="boton-primario boton-camara-scanner" id="btn-usar-camara-inventario" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
-            Usar cámara
-        </button>
         <div class="campo-modal">
             <label>Código de barras</label>
             <input type="text" id="input-escaneo-codigo" placeholder="Ej. 7701234567890" autocomplete="off" />
@@ -1832,6 +1828,7 @@
             <div class="camara-scanner-mira"></div>
         </div>
         <p class="texto-error" id="error-camara-scanner" style="display: none"></p>
+        <button class="boton-enlace" id="btn-camara-scanner-manual" type="button" style="margin-top: 10px; display: none;">Escribir el código a mano</button>
         <div class="modal-acciones">
             <button class="boton-secundario" id="btn-cancelar-camara-scanner">Cancelar</button>
         </div>
