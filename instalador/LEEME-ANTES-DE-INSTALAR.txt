@@ -1,5 +1,5 @@
 ===========================================================
-  BLUSS - Cómo instalar
+  STITH - Cómo instalar
 ===========================================================
 
 Windows va a mostrarte un aviso al abrir el instalador.
@@ -87,6 +87,6 @@ ENTRAR POR PRIMERA VEZ
 -----------------------------------------------------------
 
   Documento:   1005342152
-  Contraseña:  BLUSS2026
+  Contraseña:  STITH2026
 
 Cambia la contraseña en cuanto puedas.
