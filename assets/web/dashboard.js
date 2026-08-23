@@ -7500,7 +7500,7 @@
             document.getElementById("menu-nombre-usuario").textContent = u.identificacion;
             document.getElementById("menu-rol-usuario").textContent = rolCapitalizado;
 
-            document.getElementById("topbar-titulo-app").textContent = `BLUSS (${rolCapitalizado.toUpperCase()})`;
+            document.getElementById("topbar-titulo-app").textContent = `STITH (${rolCapitalizado.toUpperCase()})`;
             tituloBienvenida.textContent = `¡Bienvenido, ${rolCapitalizado}!`;
         });
         cargarDashboard();

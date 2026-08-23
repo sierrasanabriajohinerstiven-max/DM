@@ -64,7 +64,7 @@ rem 1) Que la pida por teclado (no se ve al escribirla)
 venv\Scripts\python scripts\empaquetar.py --zip
 
 rem 2) Por variable de entorno, para no teclearla cada vez
-set BLUSS_ZIP_PASSWORD=la-que-sea
+set STITH_ZIP_PASSWORD=la-que-sea
 venv\Scripts\python scripts\empaquetar.py --zip
 ```
 
