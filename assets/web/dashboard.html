@@ -231,6 +231,10 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                             Imprimir inventario
                         </button>
+                        <button class="boton-secundario" id="btn-imprimir-bajo-stock" title="Solo lo que hay que reponer, para llevar a comprar">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                            Imprimir bajo stock
+                        </button>
                         <button class="boton-secundario" id="btn-escanear-producto">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
                             Escanear código
@@ -433,6 +437,8 @@
                             <label>Hasta</label>
                             <input type="date" id="filtro-ventas-hasta" />
                         </div>
+                        <button class="boton-secundario" id="btn-filtro-ventas-semana">Esta semana</button>
+                        <button class="boton-secundario" id="btn-filtro-ventas-mes">Este mes</button>
                         <button class="boton-secundario" id="btn-limpiar-filtros-ventas">Limpiar</button>
                     </div>
 
