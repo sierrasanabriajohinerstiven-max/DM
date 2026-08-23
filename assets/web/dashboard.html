@@ -1721,14 +1721,36 @@
             </div>
             <div class="campo-modal">
                 <label>Se controla en</label>
-                <select id="input-unidad-base-producto">
-                    <option value="unidad">Unidades</option>
-                    <option value="g">Gramos</option>
-                    <option value="kg">Kilos</option>
-                    <option value="ml">Mililitros</option>
-                    <option value="l">Litros</option>
-                    <option value="gal">Galones</option>
-                </select>
+                <input type="text" id="input-unidad-base-producto" list="datalist-unidades-base" placeholder="Ej. unidad, kilogramo, docena..." />
+                <datalist id="datalist-unidades-base">
+                    <option value="unidad"></option>
+                    <option value="gramo"></option>
+                    <option value="kilogramo"></option>
+                    <option value="libra"></option>
+                    <option value="onza"></option>
+                    <option value="arroba"></option>
+                    <option value="tonelada"></option>
+                    <option value="mililitro"></option>
+                    <option value="litro"></option>
+                    <option value="galón"></option>
+                    <option value="metro"></option>
+                    <option value="docena"></option>
+                    <option value="par"></option>
+                    <option value="caja"></option>
+                    <option value="paquete"></option>
+                    <option value="bulto"></option>
+                    <option value="bolsa"></option>
+                    <option value="lata"></option>
+                    <option value="frasco"></option>
+                    <option value="botella"></option>
+                    <option value="sobre"></option>
+                    <option value="rollo"></option>
+                    <option value="atado"></option>
+                    <option value="canasta"></option>
+                    <option value="bandeja"></option>
+                    <option value="porción"></option>
+                </datalist>
+                <p class="ayuda-modal">Escribe la que necesites: no está limitado a esta lista.</p>
             </div>
         </div>
         <div class="fila-dos-campos">

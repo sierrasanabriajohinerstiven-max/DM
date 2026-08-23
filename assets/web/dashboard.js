@@ -53,8 +53,6 @@
 
     let bridge = null;
 
-    const ETIQUETAS_UNIDAD_BASE = { unidad: "unidad(es)", g: "g", kg: "kg", ml: "ml", l: "L", gal: "gal" };
-
     // Categorias disponibles para el modal de producto. Se recargan al abrir el
     // modal por si se creo una nueva desde la ultima vez.
     let categoriasParaProducto = [];

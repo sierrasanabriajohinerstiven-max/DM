@@ -1,35 +1,16 @@
-import enum
-
-from sqlalchemy import Integer, String, Float, Enum, ForeignKey
+from sqlalchemy import Integer, String, Float, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
 
-
-class UnidadBase(enum.Enum):
-    """La unidad en la que se controla el stock REAL del producto.
-
-    Las presentaciones de venta (ver PresentacionProducto) siempre convierten
-    a esta unidad: por eso una canastilla tiene sentido para un producto en
-    UNIDAD (24 unidades) y un galon tiene sentido para uno en LITROS (3.78 L).
-    """
-
-    UNIDAD = "unidad"
-    GRAMOS = "g"
-    KILOGRAMOS = "kg"
-    MILILITROS = "ml"
-    LITROS = "l"
-    GALONES = "gal"
-
-
-ETIQUETAS_UNIDAD_BASE = {
-    UnidadBase.UNIDAD: "unidad",
-    UnidadBase.GRAMOS: "g",
-    UnidadBase.KILOGRAMOS: "kg",
-    UnidadBase.MILILITROS: "ml",
-    UnidadBase.LITROS: "L",
-    UnidadBase.GALONES: "gal",
-}
+# Antes era un enum cerrado (UNIDAD/GRAMOS/KILOGRAMOS/...). Un supermercado
+# vende de mas formas de las que cualquier lista fija puede prever (docenas,
+# libras, cajas, rollos, metros...), asi que la unidad base es texto libre: la
+# pantalla ofrece sugerencias comunes pero el campo acepta cualquier cosa que
+# se escriba. No hace falta tabla de conversion entre unidades: cada producto
+# solo necesita SU propia unidad, consistente entre su stock y sus
+# presentaciones (ver PresentacionProducto).
+UNIDAD_BASE_POR_DEFECTO = "unidad"
 
 
 class Producto(Base):
@@ -57,8 +38,8 @@ class Producto(Base):
     # con el mismo margen que uno que rota cinco.
     stock_minimo: Mapped[float] = mapped_column(Float, nullable=False, default=15.0)
 
-    unidad_base: Mapped[UnidadBase] = mapped_column(
-        Enum(UnidadBase), nullable=False, default=UnidadBase.UNIDAD
+    unidad_base: Mapped[str] = mapped_column(
+        String(40), nullable=False, default=UNIDAD_BASE_POR_DEFECTO
     )
 
     categoria: Mapped["Categoria"] = relationship()
@@ -75,7 +56,7 @@ class Producto(Base):
 
     @property
     def unidad_texto(self) -> str:
-        return ETIQUETAS_UNIDAD_BASE[self.unidad_base]
+        return self.unidad_base
 
     def stock_en_presentacion(self, presentacion: "PresentacionProducto") -> float:
         """Cuantas unidades de esa presentacion caben en el stock actual (para

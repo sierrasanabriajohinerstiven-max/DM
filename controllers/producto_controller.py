@@ -5,7 +5,7 @@ from sqlalchemy.orm import joinedload
 
 from config import EMPRESA
 from database.db import SessionLocal
-from models.producto import Producto, UnidadBase
+from models.producto import Producto, UNIDAD_BASE_POR_DEFECTO
 from models.presentacion_producto import PresentacionProducto
 from models.movimiento_inventario import TipoMovimiento
 from models.consecutivo import siguiente_numero_listado
@@ -30,7 +30,7 @@ def _productos_a_dict(productos: list[Producto]) -> list[dict]:
             "stock": p.stock,
             "stock_minimo": p.stock_minimo,
             "bajo_stock": p.stock < p.stock_minimo,
-            "unidad_base": p.unidad_base.value,
+            "unidad_base": p.unidad_base,
             "unidad_texto": p.unidad_texto,
             "descripcion": p.descripcion,
             "presentaciones": [
@@ -162,7 +162,7 @@ class ProductoController:
                 precio=float(precio),
                 stock=0.0,  # entra por el libro de movimientos, no de una asignacion directa
                 stock_minimo=max(0.0, float(stock_minimo)),
-                unidad_base=UnidadBase(unidad_base),
+                unidad_base=(unidad_base or "").strip() or UNIDAD_BASE_POR_DEFECTO,
                 categoria_id=categoria_id,
             )
             for p in presentaciones or []:
@@ -230,7 +230,7 @@ class ProductoController:
             producto.nombre = nombre
             producto.precio = float(precio)
             producto.stock_minimo = max(0.0, float(stock_minimo))
-            producto.unidad_base = UnidadBase(unidad_base)
+            producto.unidad_base = (unidad_base or "").strip() or UNIDAD_BASE_POR_DEFECTO
             producto.categoria_id = categoria_id
 
             if presentaciones is not None:
