@@ -726,7 +726,28 @@
         (producto ? producto.presentaciones : []).forEach((p) => agregarFilaPresentacion(p));
 
         cargarCategoriasParaProducto(() => {
-            document.getElementById("input-categoria-producto").value = producto && producto.categoria_id ? producto.categoria_id : "0";
+            if (producto && producto.categoria_id) {
+                document.getElementById("input-categoria-producto").value = producto.categoria_id;
+                return;
+            }
+            const sugerida = prellenado && prellenado.categoria_sugerida;
+            const existente = sugerida
+                ? categoriasParaProducto.find((c) => c.nombre.toLowerCase() === sugerida.toLowerCase())
+                : null;
+            if (existente) {
+                // Ya existe una categoria igual (o casi): se elige directo, no
+                // hace falta que el usuario confirme crear una "nueva".
+                document.getElementById("input-categoria-producto").value = existente.id;
+            } else {
+                document.getElementById("input-categoria-producto").value = "0";
+                if (sugerida) {
+                    // Se deja lista para crear con un clic, pero sin crearla
+                    // sola: la sugerencia viene de internet y puede no ser
+                    // exactamente como el usuario organiza su inventario.
+                    document.getElementById("fila-nueva-categoria").style.display = "flex";
+                    document.getElementById("input-nueva-categoria").value = sugerida;
+                }
+            }
         });
 
         ocultarErrorProducto();
@@ -817,6 +838,27 @@
     let lectorCamara = null;
     let camaraEscuchando = false;
 
+    // Restringir a los formatos que de verdad se usan en empaques de tienda
+    // (en vez de dejar que ZXing pruebe TODOS los que sabe leer, incluidos QR
+    // y formatos 2D) lo hace mas rapido Y mas certero: menos posibilidades
+    // entre las que confundirse en un cuadro borroso o mal iluminado.
+    // TRY_HARDER cuesta un poco mas de CPU por cuadro pero lee codigos
+    // pequeños o algo torcidos que la pasada rapida se salta.
+    function crearLectorCamara() {
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+            ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.EAN_8,
+            ZXing.BarcodeFormat.UPC_A,
+            ZXing.BarcodeFormat.UPC_E,
+            ZXing.BarcodeFormat.CODE_128,
+            ZXing.BarcodeFormat.CODE_39,
+            ZXing.BarcodeFormat.ITF,
+        ]);
+        return new ZXing.BrowserMultiFormatReader(hints);
+    }
+
     function abrirEscanerCamara(alDetectar) {
         const overlay = document.getElementById("overlay-camara-scanner");
         const video = document.getElementById("camara-scanner-video");
@@ -830,10 +872,24 @@
             return;
         }
 
-        lectorCamara = new ZXing.BrowserMultiFormatReader();
+        lectorCamara = crearLectorCamara();
         camaraEscuchando = true;
+
+        // Pedir mas resolucion que la que trae por defecto (suele ser 640x480):
+        // un codigo de barras pequeño en esa resolucion es apenas unos pixeles
+        // de ancho por barra, y eso es lo primero que hace fallar la lectura.
+        // "ideal" y no "exact": si la camara no da esa resolucion, sigue con la
+        // que tenga en vez de fallar.
+        const restricciones = {
+            video: {
+                facingMode: "environment",
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+            },
+        };
+
         lectorCamara
-            .decodeFromVideoDevice(null, video, (resultado) => {
+            .decodeFromConstraints(restricciones, video, (resultado) => {
                 if (resultado && camaraEscuchando) {
                     const texto = resultado.getText();
                     cerrarEscanerCamara();
@@ -919,9 +975,21 @@
                 const externo = JSON.parse(jsonExterno);
                 cerrarModalEscaneo();
                 if (externo.encontrado) {
+                    // El contenido neto (330 ml, 1.5 kg...) no dice en que
+                    // unidad se controla el stock -- eso lo decide la tienda,
+                    // no el empaque -- pero si ayuda a distinguir el tamaño
+                    // exacto que se escaneo, asi que se agrega al nombre.
+                    const tamano = externo.cantidad_valor
+                        ? ` (${externo.cantidad_valor % 1 === 0 ? externo.cantidad_valor : externo.cantidad_valor.toFixed(2)} ${externo.cantidad_unidad})`
+                        : "";
+                    const nombreConTamano =
+                        tamano && !externo.nombre.toLowerCase().includes(tamano.trim().toLowerCase())
+                            ? externo.nombre + tamano
+                            : externo.nombre;
                     abrirModal(null, {
                         codigo_barras: codigo,
-                        nombre: externo.nombre,
+                        nombre: nombreConTamano,
+                        categoria_sugerida: externo.categoria_sugerida,
                         aviso: "Datos traídos de internet: revísalos antes de guardar.",
                     });
                 } else {
