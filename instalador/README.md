@@ -1,4 +1,4 @@
-# Cómo generar el instalador de Bluss
+# Cómo generar el instalador de Stith
 
 ## Lo que hace falta una sola vez
 
@@ -15,9 +15,9 @@ venv\Scripts\python scripts\empaquetar.py
 
 Deja tres cosas en `dist\`:
 
-- **`Bluss\`** — la aplicación suelta. Se copia a cualquier Windows de 64 bits y
+- **`Stith\`** — la aplicación suelta. Se copia a cualquier Windows de 64 bits y
   funciona sin instalar Python.
-- **`BlussInstalador-1.0.0.exe`** — el instalador con asistente: crea accesos
+- **`StithInstalador-1.0.0.exe`** — el instalador con asistente: crea accesos
   directos en el escritorio y el menú inicio, y aparece en «Aplicaciones
   instaladas» para desinstalar.
 - **`LEEME-ANTES-DE-INSTALAR.txt`** — hay que entregarlo **junto** al instalador.
@@ -73,15 +73,15 @@ contraseña.
 
 ## Al subir la versión
 
-Cambiar `VersionApp` en `instalador\bluss.iss`. El nombre del instalador la
+Cambiar `VersionApp` en `instalador\stith.iss`. El nombre del instalador la
 lleva incorporada, así que quedan separados por versión en `dist\`.
 
 ## Qué NO toca el desinstalador
 
 Los datos del usuario, y es a propósito:
 
-- La base de datos, en `%LOCALAPPDATA%\Bluss\bluss.db`
-- Las copias de seguridad, en `Documentos\Bluss\Copias de seguridad\`
+- La base de datos, en `%LOCALAPPDATA%\Stith\stith.db`
+- Las copias de seguridad, en `Documentos\Stith\Copias de seguridad\`
 
 Quien desinstala casi siempre quiere reinstalar, y borrarle los datos de paso
 sería destruirle el trabajo.

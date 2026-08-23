@@ -1,11 +1,11 @@
-"""Empaqueta Bluss: ejecutable, instalador y (si se pide) un ZIP cifrado.
+"""Empaqueta Stith: ejecutable, instalador y (si se pide) un ZIP cifrado.
 
     python scripts\\empaquetar.py              -> ejecutable + instalador
     python scripts\\empaquetar.py --zip        -> ademas, un ZIP cifrado
     python scripts\\empaquetar.py --solo-exe   -> solo el ejecutable
 
 La contrasena del ZIP NO esta escrita aqui a proposito. Se toma de la variable
-de entorno BLUSS_ZIP_PASSWORD y, si no esta, se pide por teclado sin mostrarla.
+de entorno STITH_ZIP_PASSWORD y, si no esta, se pide por teclado sin mostrarla.
 Dejarla en el codigo la habria metido en el repositorio para siempre, y en el
 historial de git no se puede borrar de verdad.
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 DIST = RAIZ / "dist"
-APP = DIST / "Bluss"
+APP = DIST / "Stith"
 PYTHON = RAIZ / "venv" / "Scripts" / "python.exe"
 
 # Inno Setup se instala en Archivos de programa o, si se instalo "solo para mi"
@@ -39,13 +39,13 @@ def construir_ejecutable() -> None:
     paso("Compilando el ejecutable con PyInstaller")
     # --noconfirm para que no pregunte al sobrescribir una compilacion anterior.
     subprocess.run(
-        [str(PYTHON), "-m", "PyInstaller", "Bluss.spec", "--noconfirm"],
+        [str(PYTHON), "-m", "PyInstaller", "Stith.spec", "--noconfirm"],
         cwd=RAIZ,
         check=True,
     )
-    if not (APP / "Bluss.exe").exists():
-        raise SystemExit("PyInstaller termino pero no aparecio dist\\Bluss\\Bluss.exe")
-    print(f"Listo: {APP / 'Bluss.exe'}")
+    if not (APP / "Stith.exe").exists():
+        raise SystemExit("PyInstaller termino pero no aparecio dist\\Stith\\Stith.exe")
+    print(f"Listo: {APP / 'Stith.exe'}")
 
 
 def buscar_iscc() -> Path | None:
@@ -65,8 +65,8 @@ def construir_instalador() -> Path | None:
         )
         return None
 
-    subprocess.run([str(iscc), str(RAIZ / "instalador" / "bluss.iss")], check=True)
-    instaladores = sorted(DIST.glob("BlussInstalador-*.exe"))
+    subprocess.run([str(iscc), str(RAIZ / "instalador" / "stith.iss")], check=True)
+    instaladores = sorted(DIST.glob("StithInstalador-*.exe"))
     if not instaladores:
         raise SystemExit("Inno Setup termino pero no aparecio el instalador")
     print(f"Listo: {instaladores[-1]}")
@@ -93,7 +93,7 @@ def comprimir_cifrado(objetivo: Path) -> None:
             "  venv\\Scripts\\python -m pip install pyzipper"
         )
 
-    clave = os.environ.get("BLUSS_ZIP_PASSWORD") or getpass(
+    clave = os.environ.get("STITH_ZIP_PASSWORD") or getpass(
         "Contrasena para el ZIP (no se muestra): "
     )
     if not clave:

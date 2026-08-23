@@ -1,12 +1,12 @@
-; Instalador de Bluss para Windows (Inno Setup 6).
+; Instalador de Stith para Windows (Inno Setup 6).
 ;
 ; No se compila a mano: lo llama scripts/empaquetar.py despues de que
-; PyInstaller haya dejado la aplicacion en dist\Bluss.
+; PyInstaller haya dejado la aplicacion en dist\Stith.
 
-#define NombreApp        "Bluss"
+#define NombreApp        "Stith"
 #define VersionApp       "1.0.0"
-#define Publicador       "Distribuciones Bluss"
-#define EjecutableApp    "Bluss.exe"
+#define Publicador       "Stith"
+#define EjecutableApp    "Stith.exe"
 
 [Setup]
 AppId={{8B6F2E14-7C3A-4D59-9E21-5A0C7F3B1D88}
@@ -20,7 +20,7 @@ DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#EjecutableApp}
 UninstallDisplayName={#NombreApp}
 OutputDir=..\dist
-OutputBaseFilename=BlussInstalador-{#VersionApp}
+OutputBaseFilename=StithInstalador-{#VersionApp}
 SetupIconFile=..\assets\icono.ico
 Compression=lzma2/max
 SolidCompression=yes
@@ -43,8 +43,8 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "iconoescritorio"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
 
 [Files]
-; Todo lo que dejo PyInstaller en dist\Bluss.
-Source: "..\dist\Bluss\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Todo lo que dejo PyInstaller en dist\Stith.
+Source: "..\dist\Stith\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#NombreApp}"; Filename: "{app}\{#EjecutableApp}"; IconFilename: "{app}\{#EjecutableApp}"

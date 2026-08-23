@@ -25,7 +25,7 @@ TIPOS = {
     "previa": "Previa a restaurar",
 }
 
-# Tablas que debe tener un archivo para aceptarlo como base de Bluss. Sin esta
+# Tablas que debe tener un archivo para aceptarlo como base de Stith. Sin esta
 # comprobacion, importar el .db equivocado dejaria el programa en un estado roto.
 TABLAS_ESPERADAS = {"productos", "clientes", "empleados", "ventas", "asignaciones"}
 
@@ -51,7 +51,7 @@ def _ruta_libre(carpeta: Path, tipo: str) -> Path:
     La marca de tiempo llega solo al segundo, asi que dos copias seguidas
     caerian en el mismo nombre y una borraria a la otra sin avisar.
     """
-    base = f"bluss_{tipo}_{_marca_de_tiempo()}"
+    base = f"stith_{tipo}_{_marca_de_tiempo()}"
     destino = carpeta / f"{base}.db"
     intento = 2
     while destino.exists():
@@ -75,7 +75,7 @@ def _copiar_base(origen: Path, destino: Path) -> None:
 
 
 def _fecha_de_nombre(archivo: Path) -> datetime | None:
-    """Fecha a partir del nombre (bluss_tipo_AAAA-MM-DD_HHMMSS).
+    """Fecha a partir del nombre (stith_tipo_AAAA-MM-DD_HHMMSS).
 
     No se usa la fecha del sistema de archivos porque al importar se conserva la
     del archivo de origen, y la fila mostraria una fecha distinta a la de su
@@ -91,7 +91,7 @@ def _fecha_de_nombre(archivo: Path) -> datetime | None:
         return None
 
 
-def _es_base_de_bluss(ruta: Path) -> bool:
+def _es_base_de_stith(ruta: Path) -> bool:
     try:
         con = sqlite3.connect(f"file:{ruta}?mode=ro", uri=True)
         try:
@@ -120,7 +120,7 @@ class BackupController:
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
 
         copias = []
-        for archivo in BACKUPS_DIR.glob("bluss_*.db"):
+        for archivo in BACKUPS_DIR.glob("stith_*.db"):
             partes = archivo.stem.split("_")
             tipo = partes[1] if len(partes) > 1 and partes[1] in TIPOS else "manual"
             info = archivo.stat()
@@ -190,8 +190,8 @@ class BackupController:
         origen = BACKUPS_DIR / nombre
         if not origen.exists():
             return {"ok": False, "error": "Esa copia ya no existe."}
-        if not _es_base_de_bluss(origen):
-            return {"ok": False, "error": "Ese archivo no es una base de datos de Bluss."}
+        if not _es_base_de_stith(origen):
+            return {"ok": False, "error": "Ese archivo no es una base de datos de Stith."}
 
         previa = self.crear("previa")
         if not previa["ok"]:
@@ -236,10 +236,10 @@ class BackupController:
         origen = Path(ruta_origen)
         if not origen.exists():
             return {"ok": False, "error": "No se encontró el archivo."}
-        if not _es_base_de_bluss(origen):
+        if not _es_base_de_stith(origen):
             return {
                 "ok": False,
-                "error": "Ese archivo no es una base de datos de Bluss, así que no se importó.",
+                "error": "Ese archivo no es una base de datos de Stith, así que no se importó.",
             }
 
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)

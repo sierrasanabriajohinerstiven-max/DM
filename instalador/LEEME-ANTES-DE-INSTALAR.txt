@@ -9,7 +9,7 @@ Es normal y esperado. Aquí abajo está el porqué y qué hacer.
 PASOS
 -----------------------------------------------------------
 
-1. Haz doble clic en "BlussInstalador-1.0.0.exe".
+1. Haz doble clic en "StithInstalador-1.0.0.exe".
 
 2. Windows mostrará una pantalla azul que dice:
 
@@ -25,7 +25,7 @@ PASOS
 
 5. Sigue el asistente: Siguiente, Siguiente, Instalar.
 
-6. Listo. Bluss queda en el menú inicio y, si marcaste la
+6. Listo. Stith queda en el menú inicio y, si marcaste la
    casilla, también en el escritorio.
 
 
@@ -74,12 +74,12 @@ DÓNDE QUEDAN TUS DATOS
 -----------------------------------------------------------
 
   Base de datos:        C:\Usuarios\<tu usuario>\AppData\
-                        Local\Bluss\bluss.db
+                        Local\Stith\stith.db
 
-  Copias de seguridad:  Documentos\Bluss\
+  Copias de seguridad:  Documentos\Stith\
                         Copias de seguridad\
 
-Desinstalar Bluss NO borra ninguna de las dos cosas, así que
+Desinstalar Stith NO borra ninguna de las dos cosas, así que
 puedes reinstalar sin perder nada.
 
 

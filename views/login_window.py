@@ -55,7 +55,7 @@ class AuthBridge(QObject):
 class LoginWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Bluss")
+        self.setWindowTitle("Stith")
         self.setWindowIcon(QIcon(str(ICONO_PATH)))
         self.resize(980, 640)
         self.setMinimumSize(820, 560)

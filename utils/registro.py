@@ -1,6 +1,6 @@
 """Cuaderno donde la aplicacion apunta lo que hace y lo que le falla.
 
-Empaquetada con `console=False`, Bluss no tiene a donde escribir: un error dentro
+Empaquetada con `console=False`, Stith no tiene a donde escribir: un error dentro
 de un slot de Qt se pierde sin dejar rastro y quien la usa solo ve que "no pasa
 nada". Eso fue exactamente lo que escondio el fallo de impresion durante meses.
 
@@ -68,7 +68,7 @@ def instalar_captura_de_errores() -> None:
     anterior = sys.excepthook
 
     def _apuntar(tipo, valor, rastro):
-        logging.getLogger("bluss").critical(
+        logging.getLogger("stith").critical(
             "Error no atrapado", exc_info=(tipo, valor, rastro)
         )
         anterior(tipo, valor, rastro)

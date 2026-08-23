@@ -13,7 +13,7 @@ from views.login_window import LoginWindow
 
 ICONO_PATH = ruta_recurso("assets", "icono.ico")
 
-log = logging.getLogger("bluss")
+log = logging.getLogger("stith")
 
 
 def _forzar_icono_barra_tareas():
@@ -21,7 +21,7 @@ def _forzar_icono_barra_tareas():
     if sys.platform == "win32":
         import ctypes
 
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Bluss.App")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Stith.App")
 
 
 def main():
@@ -30,7 +30,7 @@ def main():
     # pierden y solo se ve un boton que no hace nada.
     registro.configurar()
     registro.instalar_captura_de_errores()
-    log.info("Iniciando Bluss. Registro en %s", registro.RUTA_REGISTRO)
+    log.info("Iniciando Stith. Registro en %s", registro.RUTA_REGISTRO)
 
     _forzar_icono_barra_tareas()
     init_db()

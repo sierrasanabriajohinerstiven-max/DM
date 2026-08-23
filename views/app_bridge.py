@@ -26,7 +26,7 @@ from controllers.backup_controller import BackupController
 from controllers.inventario_controller import InventarioController
 from utils.registro import RUTA_REGISTRO
 
-log = logging.getLogger("bluss.impresion")
+log = logging.getLogger("stith.impresion")
 
 
 class AppBridge(QObject):
@@ -760,7 +760,7 @@ class AppBridge(QObject):
         de la operacion, no un paso opcional previo."""
         if self.view is None:
             return json.dumps({"ok": False, "error": "La ventana no está lista."})
-        sugerido = f"bluss_antes_de_borrar_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+        sugerido = f"stith_antes_de_borrar_{datetime.now():%Y-%m-%d_%H%M%S}.db"
         ruta, _ = QFileDialog.getSaveFileName(
             self.view,
             "Guardar la copia obligatoria antes de borrar...",
