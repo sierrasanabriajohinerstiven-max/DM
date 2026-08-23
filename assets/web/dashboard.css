@@ -1,30 +1,34 @@
 :root {
-    --bg-app: #f1f4f9;
-    /* Blanco roto y no #fff: en pantalla, superficies grandes de blanco puro
-       sobre fondo azul deslumbran y cansan la vista. Los campos de texto si se
-       quedan en blanco, para que se lean como algo donde se escribe. */
-    --bg-panel: #f6f8fc;
-    --bg-card: #f6f8fc;
-    --bg-card-hover: #eaf0f9;
-    --borde: #e5e7eb;
-    --texto-principal: #111827;
-    --texto-secundario: #6b7280;
-    --texto-terciario: #9ca3af;
+    /* Morado-negro, pero no negro puro: un fondo #000 sobre superficies
+       grandes deslumbra igual que un blanco puro, solo que al reves (demasiado
+       contraste con el texto claro cansa la vista en sesiones largas). Estos
+       tonos son negro con una pizca de morado mezclada, varios escalones mas
+       claros que negro real. */
+    --bg-app: #191423;
+    --bg-panel: #201a2c;
+    --bg-card: #241d33;
+    --bg-card-hover: #2d2543;
+    --borde: #3a3050;
+    --texto-principal: #ede9f6;
+    --texto-secundario: #b3a8c9;
+    --texto-terciario: #8a7ea3;
 
-    --sidebar-bg-oscuro: #1e3a8a;
-    --sidebar-bg-claro: #1d4ed8;
-    --sidebar-texto: #bfdbfe;
+    --sidebar-bg-oscuro: #120e1a;
+    --sidebar-bg-claro: #241a3a;
+    --sidebar-texto: #c9b8ea;
     --sidebar-texto-activo: #ffffff;
-    --sidebar-activo-bg: rgba(255, 255, 255, 0.16);
-    --sidebar-hover-bg: rgba(255, 255, 255, 0.08);
+    --sidebar-activo-bg: rgba(168, 85, 247, 0.22);
+    --sidebar-hover-bg: rgba(168, 85, 247, 0.1);
 
-    --azul-oscuro: #1e3a8a;
-    --azul-medio: #1d4ed8;
-    --azul-claro: #3b82f6;
+    /* Los nombres se quedaron "azul" de cuando el tema era azul (los usa medio
+       archivo), pero los valores ya son la escala morada de la marca. */
+    --azul-oscuro: #4c1d95;
+    --azul-medio: #8b5cf6;
+    --azul-claro: #a855f7;
     --verde: #10b981;
-    --purpura: #8b5cf6;
+    --purpura: #c084fc;
     --naranja: #f59e0b;
-    --rojo: #ef4444;
+    --rojo: #f87171;
 }
 
 * {
@@ -174,7 +178,7 @@ body {
     top: calc(100% + 12px);
     right: 0;
     background: var(--bg-card);
-    border: 1px solid #dbe4f3;
+    border: 1px solid var(--borde);
     border-radius: 14px;
     box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(29, 78, 216, 0.06);
     padding: 0;
@@ -281,7 +285,7 @@ body {
     padding: 10px 11px 10px 12px;
     border-radius: 10px;
     border: 1px solid #eef2f9;
-    background: white;
+    background: var(--bg-card);
     position: relative;
     overflow: hidden;
     margin-bottom: 5px;
@@ -355,7 +359,7 @@ body {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: white;
+    background: var(--bg-card-hover);
     color: var(--azul-oscuro);
     border: none;
     display: flex;
@@ -620,7 +624,7 @@ body {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: white;
+    background: var(--bg-card-hover);
     color: var(--azul-oscuro);
     display: flex;
     align-items: center;
@@ -1156,7 +1160,7 @@ table.tabla-dashboard th {
 
 table.tabla-dashboard td {
     padding: 8px 6px;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--borde);
     color: var(--texto-principal);
 }
 
@@ -1288,7 +1292,7 @@ table.tabla-inventario {
 
 table.tabla-inventario th {
     text-align: left;
-    background: #f9fafb;
+    background: var(--bg-panel);
     color: var(--azul-medio);
     font-weight: 600;
     font-size: 11px;
@@ -1299,7 +1303,7 @@ table.tabla-inventario th {
 
 table.tabla-inventario td {
     padding: 12px 16px;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--borde);
     color: var(--texto-principal);
 }
 
@@ -1346,7 +1350,7 @@ table.tabla-inventario tr:last-child td {
     white-space: nowrap;
     /* Por si llega un tipo que no tiene variante de color definida abajo:
        que se note igual con un marco gris en vez de quedar invisible. */
-    background: #f3f4f6;
+    background: var(--bg-panel);
     color: var(--texto-secundario);
     border-color: var(--borde);
 }
@@ -1564,10 +1568,10 @@ table.tabla-inventario tr:last-child td {
 .modal-nota {
     margin: -4px 0 12px;
     padding: 8px 10px;
-    background: #fef3c7;
+    background: #3a2f1a;
     border-radius: 8px;
     font-size: 11.5px;
-    color: #92400e;
+    color: #fbbf7d;
     line-height: 1.4;
     display: none;
 }
@@ -1624,7 +1628,7 @@ table.tabla-inventario tr:last-child td {
     border-radius: 8px;
     font-size: 13px;
     outline: none;
-    background: white;
+    background: var(--bg-panel);
     color: var(--texto-principal);
     font-family: inherit;
 }
@@ -1684,7 +1688,7 @@ table.tabla-inventario tr:last-child td {
     font-size: 12.5px;
     font-weight: 600;
     color: var(--texto-principal);
-    background: white;
+    background: var(--bg-panel);
     outline: none;
 }
 
@@ -1749,7 +1753,7 @@ table.tabla-inventario tr:last-child td {
 }
 
 .boton-secundario {
-    background: #f3f4f6;
+    background: var(--bg-panel);
     color: var(--texto-principal);
     border: none;
     border-radius: 9px;
@@ -1766,7 +1770,7 @@ table.tabla-inventario tr:last-child td {
 }
 
 .boton-secundario:hover {
-    background: #e5e7eb;
+    background: var(--bg-card-hover);
 }
 
 .boton-enlace {
@@ -2170,7 +2174,7 @@ table.tabla-inventario tr:last-child td {
     overflow-y: auto;
     border: 1.5px solid var(--borde);
     border-radius: 9px;
-    background: white;
+    background: var(--bg-panel);
 }
 
 .factura-opcion {
@@ -2660,7 +2664,7 @@ table.tabla-inventario tr:last-child td {
 .calendario-dia.seleccionado .punto-asignacion,
 .calendario-dia.seleccionado .punto-cierre,
 .calendario-dia.seleccionado .punto-abono {
-    background: white;
+    background: var(--texto-principal);
 }
 
 .calendario-leyenda {
@@ -3080,11 +3084,11 @@ table.tabla-inventario tr:last-child td {
     position: relative;
     padding: 11px 13px 11px 40px;
     margin: 0 0 12px;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
+    background: #3a1f24;
+    border: 1px solid #5c2b32;
     border-left: 3px solid var(--rojo);
     border-radius: 9px;
-    color: #991b1b;
+    color: #fca5a5;
     font-size: 12.5px;
     font-weight: 600;
     line-height: 1.45;
@@ -3109,11 +3113,11 @@ table.tabla-inventario tr:last-child td {
     position: relative;
     padding: 11px 13px 11px 40px;
     margin: 0 0 12px;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
+    background: #3a2f1a;
+    border: 1px solid #5c4a24;
     border-left: 3px solid #d97706;
     border-radius: 9px;
-    color: #92400e;
+    color: #fbbf7d;
     font-size: 12.5px;
     font-weight: 600;
     line-height: 1.45;
@@ -3530,7 +3534,7 @@ table.tabla-inventario tr:last-child td {
     border-radius: 8px;
     font-size: 13px;
     outline: none;
-    background: white;
+    background: var(--bg-panel);
     color: var(--texto-principal);
     font-family: inherit;
 }
@@ -3542,7 +3546,7 @@ table.tabla-inventario tr:last-child td {
 /* El input queda de solo lectura una vez hay cliente elegido: se ve igual que
    los demás campos del modal, pero ya no se puede escribir encima. */
 .buscador-cliente-input[readonly] {
-    background: #f8fafc;
+    background: var(--bg-panel);
     cursor: default;
 }
 
@@ -3577,7 +3581,7 @@ table.tabla-inventario tr:last-child td {
     right: 0;
     max-height: 260px;
     overflow-y: auto;
-    background: white;
+    background: var(--bg-card);
     border: 1.5px solid var(--borde);
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
@@ -4927,16 +4931,15 @@ table.cierre-tabla td.valor {
 }
 
 /* ----- Las tablas dentro de paneles -----
-   En un modal o un panel flotante, la tabla compartia el blanco del fondo y no
-   se leia como una tabla sino como texto suelto en columnas. Un hueso apenas
-   mas oscuro, con su borde y su esquina redondeada, la separa del panel sin
-   meter una linea dura. Es un tono calido: el panel tira a azul, asi que la
-   diferencia se nota aunque el salto de claridad sea pequeño. */
+   En un modal o un panel flotante, la tabla compartia el fondo del panel y no
+   se leia como una tabla sino como texto suelto en columnas. Un tono apenas
+   distinto, con su borde y su esquina redondeada, la separa del panel sin
+   meter una linea dura. */
 :root {
-    --tabla-hueso: #f2eee3;
-    --tabla-hueso-borde: #e0d9c7;
-    --tabla-hueso-encabezado: #ebe5d6;
-    --tabla-hueso-hover: #e8e1cf;
+    --tabla-hueso: #26203a;
+    --tabla-hueso-borde: #3d3355;
+    --tabla-hueso-encabezado: #2d2645;
+    --tabla-hueso-hover: #332b4d;
 }
 
 .tabla-scroll,
