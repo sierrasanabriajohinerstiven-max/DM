@@ -298,29 +298,16 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                         Imprimir clientes
                     </button>
-                    <div class="topbar-notificaciones-contenedor filtro-cliente-nuevo" id="nueva-persona-contenedor">
-                        <button class="boton-primario" id="btn-nuevo-cliente">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                            Agregar
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                        </button>
-                        <div class="menu-notificaciones menu-nuevo-cliente" id="menu-nuevo-cliente">
-                            <button class="menu-usuario-item menu-item-neutro" id="btn-nuevo-cliente-natural">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                Persona natural
-                            </button>
-                            <button class="menu-usuario-item menu-item-neutro" id="btn-nuevo-cliente-empresa">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="1.5"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
-                                Empresa
-                            </button>
-                        </div>
-                    </div>
+                    <button class="boton-primario" id="btn-nuevo-cliente">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Agregar
+                    </button>
                 </div>
                 <div class="tabla-inventario-contenedor">
                     <table class="tabla-inventario">
                         <thead>
                             <tr>
-                                <th>Nombre</th><th>Entrega</th><th>Tipo</th><th>Documento</th><th>Teléfono</th><th>Ubicación</th><th>Zona</th><th></th>
+                                <th>Nombre</th><th>Entrega</th><th>Documento</th><th>Teléfono</th><th>Ubicación</th><th>Zona</th><th></th>
                             </tr>
                         </thead>
                         <tbody id="tabla-personas-body"></tbody>
@@ -975,10 +962,10 @@
     </div>
 </div>
 
-<!-- ---------- Modal cliente: Persona natural ---------- -->
+<!-- ---------- Modal cliente ---------- -->
 <div class="overlay-modal" id="overlay-cliente-natural">
     <div class="modal">
-        <h3 id="titulo-modal-cliente-natural">Nuevo cliente · Persona natural</h3>
+        <h3 id="titulo-modal-cliente-natural">Nuevo cliente</h3>
 
         <p class="modal-subtitulo">Información básica</p>
         <div class="campo-modal">
@@ -1072,96 +1059,6 @@
 </div>
 
 <!-- ---------- Modal cliente: Empresa ---------- -->
-<div class="overlay-modal" id="overlay-cliente-empresa">
-    <div class="modal">
-        <h3 id="titulo-modal-cliente-empresa">Nuevo cliente · Empresa</h3>
-
-        <p class="modal-subtitulo">Información básica</p>
-        <div class="campo-modal">
-            <label>Nombre de la empresa</label>
-            <input type="text" id="empresa-nombre" placeholder="Ej. Distribuciones ABC S.A.S." />
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>NIT</label>
-                <input type="text" id="empresa-nit" />
-            </div>
-            <div class="campo-modal">
-                <label>Representante o encargado</label>
-                <input type="text" id="empresa-representante" />
-            </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Teléfono</label>
-                <input type="text" id="empresa-telefono" />
-            </div>
-            <div class="campo-modal">
-                <label>Correo electrónico (opcional)</label>
-                <input type="email" id="empresa-correo" />
-            </div>
-        </div>
-        <label class="campo-checkbox">
-            <input type="checkbox" id="empresa-es-reparto" />
-            Es cliente de reparto a domicilio (no solo mostrador)
-        </label>
-
-        <div id="empresa-bloque-ubicacion" style="display: none">
-            <p class="modal-subtitulo">Ubicación</p>
-            <p class="ayuda-modal">Para poder entregarle el pedido a domicilio.</p>
-            <p class="modal-nota" id="empresa-sin-ubicaciones">
-                Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
-            </p>
-            <div class="fila-dos-campos">
-                <div class="campo-modal">
-                    <label>Departamento</label>
-                    <select id="empresa-departamento"></select>
-                </div>
-                <div class="campo-modal">
-                    <label>Municipio</label>
-                    <select id="empresa-municipio"></select>
-                </div>
-            </div>
-            <div class="fila-dos-campos">
-                <div class="campo-modal">
-                    <label>Centro poblado</label>
-                    <select id="empresa-centro-poblado"></select>
-                </div>
-                <div class="campo-modal">
-                    <label>Corregimiento</label>
-                    <select id="empresa-corregimiento"></select>
-                </div>
-            </div>
-            <div class="fila-dos-campos">
-                <div class="campo-modal">
-                    <label>Barrio</label>
-                    <select id="empresa-barrio"></select>
-                </div>
-                <div class="campo-modal">
-                    <label>Zona</label>
-                    <select id="empresa-zona"></select>
-                </div>
-            </div>
-            <div class="fila-dos-campos">
-                <div class="campo-modal">
-                    <label>Dirección</label>
-                    <input type="text" id="empresa-direccion" />
-                </div>
-                <div class="campo-modal">
-                    <label>Referencia (opcional)</label>
-                    <input type="text" id="empresa-referencia" />
-                </div>
-            </div>
-        </div>
-
-        <p class="texto-error" id="error-cliente-empresa" style="display: none"></p>
-        <div class="modal-acciones">
-            <button class="boton-secundario btn-cancelar-cliente">Cancelar</button>
-            <button class="boton-primario" id="btn-guardar-cliente-empresa">Guardar</button>
-        </div>
-    </div>
-</div>
-
 <!-- ---------- Modal nueva ubicación ---------- -->
 <!-- ---------- Modal: crear o renombrar una zona ---------- -->
 <div class="overlay-modal" id="overlay-zona">
