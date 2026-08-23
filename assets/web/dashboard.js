@@ -4420,10 +4420,21 @@
     document.getElementById("btn-guardar-venta-directa").addEventListener("click", () => {
         ocultarErrorDirecta();
         const clienteId = buscadorClienteDirecta.obtenerId();
-        if (!clienteId) return mostrarErrorDirecta("Selecciona un cliente.");
 
         if (directaBorrador.length === 0) {
             return mostrarErrorDirecta("Agrega al menos un producto a la venta.");
+        }
+
+        // Sin cliente elegido es venta de mostrador, como en un supermercado:
+        // no todo el que compra se registra. Pero si va a quedar debiendo,
+        // alguien tiene que responder por eso.
+        if (!clienteId) {
+            const total = directaBorrador.reduce((s, i) => s + i.cantidad * i.precio, 0);
+            const efectivo = parseFloat(document.getElementById("directa-monto-efectivo").value) || 0;
+            const electronico = parseFloat(document.getElementById("directa-monto-electronico").value) || 0;
+            if (total - efectivo - electronico > 0.01) {
+                return mostrarErrorDirecta("Si el cliente va a quedar debiendo, primero selecciona o registra un cliente.");
+            }
         }
 
         const items = directaBorrador.map((i) => ({
@@ -4436,7 +4447,7 @@
         }));
 
         bridge.crearVentaDirecta(
-            clienteId,
+            clienteId || 0,
             parseFloat(document.getElementById("directa-monto-efectivo").value) || 0,
             parseFloat(document.getElementById("directa-monto-electronico").value) || 0,
             JSON.stringify(items),

@@ -381,14 +381,15 @@
                     <div class="acciones-encabezado-seccion">
                         <button class="boton-primario" id="btn-venta-directa">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                            Venta directa al cliente
+                            Nueva venta
                         </button>
                     </div>
                 </div>
 
                 <p class="ayuda-modal">
-                    Registra aquí la venta al cliente. El producto sale del inventario
-                    general. Para ver el registro de ventas ya hechas, entra a Facturas.
+                    Registra aquí la venta: a cualquier persona que compre de una, a un
+                    cliente registrado, o a otra tienda a la que le llevas mercancía. Para
+                    ver el registro de ventas ya hechas, entra a Facturas.
                 </p>
             </section>
 
@@ -1135,18 +1136,19 @@
 <!-- ---------- Modal: venta directa de la empresa al cliente ---------- -->
 <div class="overlay-modal" id="overlay-venta-directa">
     <div class="modal modal-ancho">
-        <h3>Venta directa de la empresa</h3>
+        <h3>Venta</h3>
         <p class="ayuda-modal">
-            La mercancía sale del inventario general. Si el cliente queda debiendo,
-            queda como fiado pendiente de cobrar.
+            Si el cliente compra corriendo y paga todo, no hace falta buscarlo: déjalo
+            vacío y queda como venta de mostrador. Solo se necesita un cliente elegido
+            cuando algo va a quedar fiado, para saber a quién cobrarle.
         </p>
 
         <div class="fila-dos-campos">
             <div class="campo-modal buscador-cliente-campo">
-                <label>Cliente</label>
+                <label>Cliente <span class="ayuda-modal" style="display:inline">(opcional si paga todo)</span></label>
                 <div class="buscador-cliente" id="buscador-cliente-directa">
                     <input type="text" class="buscador-cliente-input" id="directa-cliente-input"
-                           placeholder="Nombre, documento, teléfono, zona..." autocomplete="off" />
+                           placeholder="Vacío = venta de mostrador. O busca por nombre, documento, teléfono..." autocomplete="off" />
                     <button type="button" class="buscador-cliente-limpiar" id="directa-cliente-limpiar" title="Quitar cliente" style="display:none;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>
