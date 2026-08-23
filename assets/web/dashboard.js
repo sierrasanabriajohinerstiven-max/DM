@@ -153,6 +153,7 @@
             if (nombre === "inventario") cargarInventario();
             if (nombre === "personas") cargarPersonas();
             if (nombre === "ubicaciones") cargarUbicaciones();
+            if (nombre === "ventas") cargarResumenVentasHoy();
             if (nombre === "facturas") cargarFacturas();
             if (nombre === "cartera") cargarCartera();
             if (nombre === "historial") cargarHistorial();
@@ -400,6 +401,19 @@
             <svg viewBox="0 0 ${CHISPA_ANCHO} ${CHISPA_ALTO}" preserveAspectRatio="none">
                 ${barras.join("")}
             </svg>`;
+    }
+
+    // Mismos numeros que ya calcula el dashboard general (ventas_hoy/ventas_mes),
+    // solo que aqui, en Ventas, para que la pantalla no se vea en blanco antes
+    // de abrir el modal de cobro.
+    function cargarResumenVentasHoy() {
+        bridge.obtenerResumenDashboard((json) => {
+            const r = JSON.parse(json);
+            document.getElementById("ventas-stat-hoy-monto").textContent = formatoMoneda(r.ventas_hoy.monto);
+            document.getElementById("ventas-stat-hoy-sub").textContent = `${r.ventas_hoy.cantidad} ventas`;
+            document.getElementById("ventas-stat-mes-monto").textContent = formatoMoneda(r.ventas_mes.monto);
+            document.getElementById("ventas-stat-mes-sub").textContent = `${r.ventas_mes.cantidad} ventas`;
+        });
     }
 
     function cargarDashboard() {
@@ -1787,9 +1801,11 @@
         // hasta ahora sin el acento no aparecia.
         const filtro = normalizarBusqueda(document.getElementById("input-buscar-persona").value.trim());
         const zona = document.getElementById("filtro-persona-zona").value;
+        const tipoTienda = document.getElementById("filtro-persona-tienda").value;
         const filtroUbicacion = leerFiltroUbicacion("persona");
         return personasUnificadas()
             .filter((p) => !zona || (p.zona || "") === zona)
+            .filter((p) => !tipoTienda || (tipoTienda === "tienda" ? p.es_tienda : !p.es_tienda))
             .filter(
                 (p) =>
                     !filtro ||
@@ -1833,9 +1849,12 @@
             const marcaBloqueo = p.bloqueado
                 ? ` <span class="badge-bloqueado" title="No se le pueden hacer ventas hasta que abone lo vencido">Bloqueado</span>`
                 : "";
+            const marcaTienda = p.es_tienda
+                ? ` <span class="badge-tienda" title="Otra tienda a la que le vendes al por mayor">Tienda</span>`
+                : "";
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${p.nombre}${marcaBloqueo}</td>
+                <td>${p.nombre}${marcaTienda}${marcaBloqueo}</td>
                 <td>
                     <span class="badge-zona">${p.es_reparto ? "Reparto" : "Mostrador"}</span>
                 </td>
@@ -1956,6 +1975,7 @@
 
     document.getElementById("input-buscar-persona").addEventListener("input", alDejarDeEscribir(renderizarPersonas));
     document.getElementById("filtro-persona-zona").addEventListener("change", renderizarPersonas);
+    document.getElementById("filtro-persona-tienda").addEventListener("change", renderizarPersonas);
 
     // Las zonas del filtro salen de la gente que hay, no de un listado aparte:
     // asi el filtro nunca ofrece una zona en la que no hay nadie.
@@ -1999,6 +2019,7 @@
         document.getElementById("natural-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("natural-telefono-alterno").value = cliente ? cliente.telefono_alterno || "" : "";
         document.getElementById("natural-es-reparto").checked = cliente ? !!cliente.es_reparto : false;
+        document.getElementById("natural-es-tienda").checked = cliente ? !!cliente.es_tienda : false;
         // Los tres niveles finos se pasan aqui para que el desplegable ya se
         // abra con lo que tenia el registro, aunque esa combinacion ya no este
         // en el catalogo de Ubicaciones.
@@ -2053,6 +2074,7 @@
             telefono: document.getElementById("natural-telefono").value.trim(),
             telefono_alterno: document.getElementById("natural-telefono-alterno").value.trim(),
             es_reparto: esReparto,
+            es_tienda: document.getElementById("natural-es-tienda").checked,
             departamento: document.getElementById("natural-departamento").value,
             municipio: document.getElementById("natural-municipio").value,
             centro_poblado: document.getElementById("natural-centro-poblado").value.trim(),
@@ -2167,6 +2189,10 @@
             CAMPOS_UBICACION.forEach((campo) => {
                 document.getElementById(`filtro-${prefix}-${campo}`).value = "";
             });
+            const filtroZona = document.getElementById(`filtro-${prefix}-zona`);
+            if (filtroZona) filtroZona.value = "";
+            const filtroTienda = document.getElementById(`filtro-${prefix}-tienda`);
+            if (filtroTienda) filtroTienda.value = "";
             poblarFiltroUbicacion(prefix);
             renderizar();
         });
@@ -4344,6 +4370,9 @@
         const el = document.getElementById("directa-monto-pendiente");
         el.textContent = formatoMoneda(pendiente);
         el.classList.toggle("texto-pendiente-resaltado", pendiente > 0);
+        document
+            .getElementById("pos-resumen-pendiente-caja")
+            .classList.toggle("pos-resumen-pendiente-cero", pendiente <= 0.01);
     }
 
     ["directa-monto-efectivo", "directa-monto-electronico"].forEach((id) => {
@@ -4427,6 +4456,7 @@
                 cargarInventario();
                 cargarRegistroVentas();
                 cargarNotificaciones();
+                cargarResumenVentasHoy();
                 mostrarModalFactura(res.venta_id, res.consecutivo);
             }
         );

@@ -86,6 +86,7 @@ class ClienteController:
                     telefono=datos["telefono"],
                     telefono_alterno=datos.get("telefono_alterno") or None,
                     es_reparto=bool(datos.get("es_reparto")),
+                    es_tienda=bool(datos.get("es_tienda")),
                     representante=datos.get("representante") or None,
                     correo=datos.get("correo") or None,
                     departamento=datos.get("departamento") or None,
@@ -122,6 +123,7 @@ class ClienteController:
                 cliente.telefono = datos["telefono"]
                 cliente.telefono_alterno = datos.get("telefono_alterno") or None
                 cliente.es_reparto = bool(datos.get("es_reparto"))
+                cliente.es_tienda = bool(datos.get("es_tienda"))
                 cliente.representante = datos.get("representante") or None
                 cliente.correo = datos.get("correo") or None
                 cliente.departamento = datos.get("departamento") or None
