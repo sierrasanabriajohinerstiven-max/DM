@@ -8,7 +8,6 @@ from models.abono_cliente import AbonoCliente
 from models.consecutivo import siguiente_numero_listado
 from models.deuda import Deuda, EstadoDeuda
 from models.cliente import Cliente
-from models.empleado import Empleado
 from models.historial import TipoAccionHistorial
 from controllers.configuracion_controller import dias_plazo_fiado
 from controllers.historial_controller import HistorialController
@@ -75,7 +74,6 @@ class DeudaController:
             deudas = (
                 session.query(Deuda)
                 .options(
-                    joinedload(Deuda.empleado),
                     joinedload(Deuda.producto),
                     joinedload(Deuda.venta),
                 )
@@ -96,7 +94,7 @@ class DeudaController:
                         "numero": f"{d.venta.consecutivo:04d}" if d.venta and d.venta.consecutivo else "",
                         "numero_crudo": d.venta.consecutivo if d.venta else None,
                         "fecha": d.fecha.strftime("%d/%m/%Y"),
-                        "vendedor": d.empleado.nombre if d.empleado else EMPRESA["nombre"],
+                        "vendedor": EMPRESA["nombre"],
                         "monto": 0.0,
                         "productos": [],
                     },
@@ -120,23 +118,16 @@ class DeudaController:
                 (g for g in grupos.values() if g["productos"]), key=lambda g: g["fecha"]
             )
 
-    def datos_listado_deudores(self, empleado_id: int | None = None) -> dict:
+    def datos_listado_deudores(self) -> dict:
         """Listado de cartera para salir a cobrar, con la forma que espera la plantilla.
 
         Va un renglon por factura y no por cliente: quien cobra necesita saber cual
         factura le esta cobrando, no solo cuanto suma el cliente en total."""
         with SessionLocal() as session:
-            empleado = session.get(Empleado, empleado_id) if empleado_id else None
-            if empleado_id and empleado is None:
-                return {"ok": False, "error": "No se encontró el vendedor."}
-
             consulta = (
                 session.query(Deuda)
                 .options(joinedload(Deuda.cliente), joinedload(Deuda.venta))
                 .filter(Deuda.estado == EstadoDeuda.PENDIENTE)
-            )
-            consulta = consulta.filter(
-                Deuda.empleado_id == empleado_id if empleado_id else Deuda.empleado_id.is_(None)
             )
 
             grupos: dict[str, dict] = {}
@@ -189,17 +180,6 @@ class DeudaController:
                     }
                 )
 
-            zona = ""
-            if empleado is not None:
-                nombre_zona = empleado.zona.nombre if empleado.zona else ""
-                municipio = empleado.municipio or ""
-                # Se evita "Tame (Arauca) · Tame": si el municipio ya está dicho en el
-                # nombre de la zona, repetirlo solo ensucia el renglón.
-                partes = [nombre_zona]
-                if municipio and municipio.lower() not in nombre_zona.lower():
-                    partes.append(municipio)
-                zona = " · ".join(p for p in partes if p)
-
             numero = siguiente_numero_listado(session)
             session.commit()
 
@@ -213,8 +193,8 @@ class DeudaController:
                     "mes": f"{hoy.month:02d}",
                     "anio": str(hoy.year),
                 },
-                "zona": zona,
-                "vendedor": empleado.nombre if empleado else EMPRESA["nombre"],
+                "zona": "",
+                "vendedor": EMPRESA["nombre"],
                 "total_clientes": len({g["cliente_id"] for g in grupos.values()}),
                 "total_cartera": round(sum(f["monto"] for f in filas), 2),
                 "observaciones": "Listado de clientes con saldo pendiente a la fecha.",
@@ -269,12 +249,8 @@ class DeudaController:
                     d.estado = EstadoDeuda.PAGADA
                     d.fecha_pago = hoy
 
-            # Cobra quien hizo la venta; si no hubo vendedor, la venta fue directa
-            # de la empresa y la plata entro a caja sin pasar por nadie.
-            empleado_id = lineas[0].empleado_id
             abono = AbonoCliente(
                 cliente_id=cliente_id,
-                empleado_id=empleado_id,
                 venta_id=lineas[0].venta_id,
                 fecha=datetime.now(),
                 monto=monto,
@@ -283,7 +259,7 @@ class DeudaController:
             session.add(abono)
 
             nombre_cliente = session.get(Cliente, cliente_id).nombre
-            cobrador = lineas[0].empleado.nombre if lineas[0].empleado else EMPRESA["nombre"]
+            cobrador = EMPRESA["nombre"]
             session.commit()
             abono_id = abono.id
 

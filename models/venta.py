@@ -15,9 +15,8 @@ class TipoPago(enum.Enum):
 class Venta(Base):
     """La venta de uno o mas productos a un cliente.
 
-    Normalmente la hace un vendedor con la mercancia que tiene asignada, pero la
-    empresa tambien puede venderle directo al cliente: en ese caso no hay vendedor
-    y el producto sale del inventario general."""
+    La hace la empresa directamente al cliente: el producto sale del inventario
+    general."""
 
     __tablename__ = "ventas"
 
@@ -25,21 +24,12 @@ class Venta(Base):
     # Numero impreso en la factura. Propio y correlativo: nunca se reutiliza
     # aunque se borre una venta, porque la factura ya fue entregada al cliente.
     consecutivo: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, default=0)
-    # Vacio cuando la venta la hizo la empresa directamente.
-    empleado_id: Mapped[int | None] = mapped_column(ForeignKey("empleados.id"), nullable=True)
-    # De que mercancia salio el producto. Tambien vacio en la venta directa, que
-    # sale del inventario general. Se guarda porque deducirlo despues por mes se
-    # rompe justo cuando un vendedor recibe dos mercancias en el mismo mes.
-    asignacion_id: Mapped[int | None] = mapped_column(
-        ForeignKey("asignaciones.id"), nullable=True
-    )
     cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id"), nullable=False)
     fecha: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     tipo_pago: Mapped[TipoPago] = mapped_column(Enum(TipoPago), nullable=False)
     monto_efectivo: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     monto_electronico: Mapped[float] = mapped_column(Float, nullable=False, default=0)
 
-    empleado: Mapped["Empleado"] = relationship()
     cliente: Mapped["Cliente"] = relationship()
     detalles: Mapped[list["VentaDetalle"]] = relationship(back_populates="venta")
 

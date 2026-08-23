@@ -8,8 +8,8 @@ class Zona(Base):
     """Un trozo del territorio, del tamano que la empresa decida.
 
     No es un lugar: es un grupo de lugares. Una zona puede cubrir un municipio
-    entero, tres barrios y un corregimiento, y es la unidad con la que se le
-    reparte el territorio a cada vendedor.
+    entero, tres barrios y un corregimiento, y es la unidad con la que se
+    agrupan los clientes por territorio.
     """
 
     __tablename__ = "zonas"
@@ -21,4 +21,3 @@ class Zona(Base):
         back_populates="zona", order_by="Ubicacion.municipio"
     )
     clientes: Mapped[list["Cliente"]] = relationship(back_populates="zona")
-    empleados: Mapped[list["Empleado"]] = relationship(back_populates="zona")
