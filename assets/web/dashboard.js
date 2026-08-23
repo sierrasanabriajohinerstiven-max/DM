@@ -882,6 +882,12 @@
                 facingMode: "environment",
                 width: { ideal: 1280 },
                 height: { ideal: 720 },
+                // Sin pedirlo, algunas camaras se quedan en el enfoque fijo
+                // con el que arrancaron (a veces enfocado a lo lejos), y un
+                // codigo sostenido cerca sale borroso sin que se note a simple
+                // vista en la vista previa. "ideal" y no "exact": si la camara
+                // no soporta esta capacidad, sigue conectando igual.
+                focusMode: { ideal: "continuous" },
             },
         };
 
