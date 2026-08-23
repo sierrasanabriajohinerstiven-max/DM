@@ -147,7 +147,7 @@
     function mostrarSeccion(nombre) {
         navItems.forEach((item) => item.classList.toggle("activo", item.dataset.seccion === nombre));
 
-        const info = TITULOS[nombre] || { titulo: "Bluss", subtitulo: "" };
+        const info = TITULOS[nombre] || { titulo: "Stith", subtitulo: "" };
 
         document.querySelectorAll(".seccion").forEach((s) => s.classList.remove("activa"));
 
@@ -3186,7 +3186,7 @@
 
             <div class="factura-contenido">
                 <div class="factura-enc">
-                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Stith" /></div>
 
                     <div class="factura-datos">
                         <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
@@ -3353,7 +3353,7 @@
 
             <div class="factura-contenido">
                 <div class="factura-enc">
-                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Stith" /></div>
 
                     <div class="factura-datos">
                         <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>
@@ -3509,7 +3509,7 @@
 
             <div class="factura-contenido">
                 <div class="factura-enc">
-                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Stith" /></div>
 
                     <div class="factura-datos">
                         <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
@@ -3835,7 +3835,7 @@
 
             <div class="factura-contenido">
                 <div class="factura-enc">
-                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Stith" /></div>
 
                     <div class="factura-datos">
                         <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
@@ -4128,7 +4128,7 @@
 
             <div class="factura-contenido">
                 <div class="factura-enc">
-                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Stith" /></div>
 
                     <div class="factura-datos">
                         <div class="factura-nombre-empresa">${esc(e.nombre)}</div>
@@ -4965,7 +4965,7 @@
 
             <div class="factura-contenido">
                 <div class="factura-enc">
-                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Bluss" /></div>
+                    <div><img class="factura-logo" src="${window.FACTURA_LOGO_DATAURI}" alt="Stith" /></div>
 
                     <div class="factura-datos">
                         <div class="factura-nombre-empresa">${esc(empresa.nombre)}</div>

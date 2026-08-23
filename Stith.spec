@@ -1,6 +1,6 @@
-# Receta de PyInstaller para Bluss.
+# Receta de PyInstaller para Stith.
 #
-# Se compila con:   venv\Scripts\pyinstaller Bluss.spec --noconfirm
+# Se compila con:   venv\Scripts\pyinstaller Stith.spec --noconfirm
 # o mejor con:      venv\Scripts\python scripts\empaquetar.py
 #
 # Notas del empaquetado:
@@ -46,7 +46,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="Bluss",
+    name="Stith",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -69,5 +69,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="Bluss",
+    name="Stith",
 )
