@@ -698,7 +698,11 @@
         });
     });
 
-    const abrirModal = (producto) => {
+    // `prellenado` es para el flujo de escaneo: abre el formulario de producto
+    // NUEVO (no edición) con el código de barras y, si se encontró en un
+    // servicio externo, el nombre ya escritos, para que solo falte revisar y
+    // poner precio/stock. Nunca trae id: por eso va aparte de `producto`.
+    const abrirModal = (producto, prellenado) => {
         productoEditandoId = producto ? producto.id : null;
         document.getElementById("titulo-modal-producto").textContent = producto ? "Editar producto" : "Nuevo producto";
         document.getElementById("btn-guardar-producto").textContent = producto ? "Guardar cambios" : "Guardar";
@@ -708,8 +712,12 @@
         document.getElementById("ayuda-stock-editar").style.display = producto ? "block" : "none";
 
         document.getElementById("input-codigo-producto").value = producto ? producto.codigo : "";
-        document.getElementById("input-codigo-barras-producto").value = producto ? producto.codigo_barras : "";
-        document.getElementById("input-nombre-producto").value = producto ? producto.nombre : "";
+        document.getElementById("input-codigo-barras-producto").value = producto
+            ? producto.codigo_barras
+            : (prellenado && prellenado.codigo_barras) || "";
+        document.getElementById("input-nombre-producto").value = producto
+            ? producto.nombre
+            : (prellenado && prellenado.nombre) || "";
         document.getElementById("input-precio-producto").value = producto ? producto.precio : "";
         document.getElementById("input-stock-producto").value = "";
         document.getElementById("input-stock-minimo-producto").value = producto ? producto.stock_minimo : "";
@@ -726,10 +734,15 @@
         ocultarErrorProducto();
         ocultarAvisoDuplicadoProducto();
         overlay.classList.add("abierto");
+
+        if (!producto && prellenado && prellenado.aviso) {
+            mostrarErrorProducto(prellenado.aviso, true);
+        }
     };
 
-    function mostrarErrorProducto(mensaje) {
+    function mostrarErrorProducto(mensaje, esAviso) {
         const p = document.getElementById("error-producto");
+        p.className = esAviso ? "texto-alerta" : "texto-error";
         p.textContent = mensaje;
         p.style.display = "block";
     }
@@ -791,6 +804,86 @@
                 codigo, nombre, precio, stock, unidadBase, minimo, categoriaId, codigoBarras, presentaciones, alTerminar
             );
         }
+    });
+
+    // ---------- Escaneo de código de barras ----------
+    // 1. Existe localmente -> abre "Registrar producción" para sumarle stock.
+    // 2. No existe pero hay internet y el servicio externo lo reconoce -> abre
+    //    "Nuevo producto" con nombre y código ya escritos, para revisar y
+    //    completar precio/stock.
+    // 3. No existe en ningún lado (o no hay internet) -> abre "Nuevo producto"
+    //    con solo el código de barras, para cargarlo a mano. Nunca se bloquea.
+    const overlayEscaneo = document.getElementById("overlay-escaneo");
+    const inputEscaneo = document.getElementById("input-escaneo-codigo");
+
+    function mostrarEstadoEscaneo(mensaje) {
+        const el = document.getElementById("escaneo-estado");
+        el.textContent = mensaje;
+        el.style.display = mensaje ? "block" : "none";
+    }
+
+    function mostrarErrorEscaneo(mensaje) {
+        const el = document.getElementById("error-escaneo");
+        el.textContent = mensaje;
+        el.style.display = mensaje ? "block" : "none";
+    }
+
+    function cerrarModalEscaneo() {
+        overlayEscaneo.classList.remove("abierto");
+        inputEscaneo.value = "";
+        mostrarEstadoEscaneo("");
+        mostrarErrorEscaneo("");
+    }
+
+    function abrirModalEscaneo() {
+        mostrarEstadoEscaneo("");
+        mostrarErrorEscaneo("");
+        inputEscaneo.value = "";
+        overlayEscaneo.classList.add("abierto");
+        setTimeout(() => inputEscaneo.focus(), 50);
+    }
+
+    function procesarCodigoEscaneado(codigo) {
+        codigo = codigo.trim();
+        if (!codigo) return;
+
+        mostrarErrorEscaneo("");
+        mostrarEstadoEscaneo("Buscando en el inventario...");
+
+        bridge.buscarProductoPorCodigoBarras(codigo, (json) => {
+            const res = JSON.parse(json);
+            if (res.encontrado) {
+                cerrarModalEscaneo();
+                abrirModalProduccion(res.producto);
+                document.getElementById("produccion-motivo").value = "Entrada por escaneo";
+                return;
+            }
+
+            mostrarEstadoEscaneo("No está en el inventario. Buscando información en línea...");
+            bridge.buscarInfoExternaProducto(codigo, (jsonExterno) => {
+                const externo = JSON.parse(jsonExterno);
+                cerrarModalEscaneo();
+                if (externo.encontrado) {
+                    abrirModal(null, {
+                        codigo_barras: codigo,
+                        nombre: externo.nombre,
+                        aviso: "Datos traídos de internet: revísalos antes de guardar.",
+                    });
+                } else {
+                    abrirModal(null, {
+                        codigo_barras: codigo,
+                        aviso: "Código nuevo: no se encontró en el inventario ni en línea. Complétalo a mano.",
+                    });
+                }
+            });
+        });
+    }
+
+    document.getElementById("btn-escanear-producto").addEventListener("click", abrirModalEscaneo);
+    document.getElementById("btn-cancelar-escaneo").addEventListener("click", cerrarModalEscaneo);
+    overlayEscaneo.addEventListener("click", (e) => { if (e.target === overlayEscaneo) cerrarModalEscaneo(); });
+    inputEscaneo.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") procesarCodigoEscaneado(inputEscaneo.value);
     });
 
     // ---------- Producción, ajuste y movimientos ----------

@@ -7,6 +7,7 @@ from models.presentacion_producto import PresentacionProducto
 from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
 from utils.similitud import posibles_duplicados
+from utils.codigo_barras_externo import buscar_producto_externo
 
 # Valor con el que arranca stock_minimo en los productos que no lo tengan fijado.
 STOCK_MINIMO_POR_DEFECTO = 15
@@ -94,6 +95,14 @@ class ProductoController:
                 .filter(Producto.codigo_barras == codigo_barras)
                 .first()
             )
+
+    def buscar_info_externa(self, codigo_barras: str) -> dict | None:
+        """Autocompletar para un producto nuevo que no esta en el inventario.
+
+        Solo se llama cuando ya se confirmo que el codigo NO existe localmente
+        (ver buscar_por_codigo_barras). No garantiza respuesta: sin internet o
+        sin match, devuelve None y el alta sigue siendo manual."""
+        return buscar_producto_externo(codigo_barras)
 
     def sugerir_duplicados(self, nombre: str, excluir_id: int | None = None) -> list[dict]:
         """Productos cuyo nombre se parece sospechosamente al que se va a guardar.
