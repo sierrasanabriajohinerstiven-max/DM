@@ -30,12 +30,10 @@ EMPRESA = {
     "telefonos": [],
     "nit": "",
     "legal": [
-        "Esta factura de venta se asimila en todos sus efectos legales a una letra de cambio "
-        "según el artículo 671 del Código de Comercio y demás normas concordantes.",
-        "El comprador declara haber recibido a satisfacción los bienes descritos en esta "
-        "factura y se obliga a pagarlos en la forma y condiciones pactadas.",
-        "Conserve este documento, es la prueba de su compra y puede ser requerido para "
-        "cualquier reclamación o garantía.",
+        "Gracias por su compra.",
+        "El cliente confirma haber recibido a satisfacción los productos de esta factura.",
+        "Si esta venta fue a crédito (fiado), el cliente se compromete a pagar el saldo pendiente en el plazo acordado.",
+        "Conserve este documento como soporte de su compra.",
     ],
 }
 

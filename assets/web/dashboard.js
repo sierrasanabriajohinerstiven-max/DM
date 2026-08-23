@@ -3458,6 +3458,29 @@
         });
     });
 
+    // Solo lo que esta bajo el minimo: el papel que se lleva a comprar, no el
+    // inventario completo. Sale de todo el inventario, sin importar el filtro
+    // de busqueda que haya en pantalla en ese momento.
+    document.getElementById("btn-imprimir-bajo-stock").addEventListener("click", () => {
+        const productos = productosInventario.filter((p) => p.bajo_stock);
+        if (!productos.length) {
+            alert("No hay productos bajo el stock mínimo ahora mismo.");
+            return;
+        }
+        bridge.obtenerCabeceraListadoInventario((json) => {
+            const datos = JSON.parse(json);
+            if (!datos.ok) return;
+            datos.titulo = "PRODUCTOS PARA REPONER";
+            prepararListadoInventario(datos, productos);
+            previsualizarAreaImprimible(
+                "area-imprimible-inventario",
+                "Productos para reponer",
+                `N.º ${datos.consecutivo} · ${productos.length} productos bajo stock`,
+                `Bajo_stock_${datos.consecutivo}`
+            );
+        });
+    });
+
     // ---------- Listado de ventas / facturas (imprimible) ----------
     // Mismo patron que inventario y clientes: numeracion propia, membrete de
     // la empresa, y sale exactamente lo que esta filtrado en pantalla en ese
@@ -3889,6 +3912,31 @@
     document.getElementById("btn-limpiar-filtros-ventas").addEventListener("click", () => {
         FILTROS_REGISTRO.forEach((id) => (document.getElementById(id).value = ""));
         cargarRegistroVentas();
+    });
+
+    // Atajos para el control semanal/mensual que se lleva alguien que solo
+    // quiere ver (e imprimir) lo vendido en el periodo, sin ir a escoger las
+    // dos fechas a mano cada vez.
+    function fechaISO(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function aplicarRangoFechasVentas(desde, hasta) {
+        document.getElementById("filtro-ventas-desde").value = fechaISO(desde);
+        document.getElementById("filtro-ventas-hasta").value = fechaISO(hasta);
+        cargarRegistroVentas();
+    }
+    document.getElementById("btn-filtro-ventas-semana").addEventListener("click", () => {
+        const hoy = new Date();
+        // Lunes de esta semana: getDay() da 0 para domingo, por eso el ajuste especial.
+        const diaSemana = hoy.getDay();
+        const desde = new Date(hoy);
+        desde.setDate(hoy.getDate() - (diaSemana === 0 ? 6 : diaSemana - 1));
+        aplicarRangoFechasVentas(desde, hoy);
+    });
+    document.getElementById("btn-filtro-ventas-mes").addEventListener("click", () => {
+        const hoy = new Date();
+        const desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+        aplicarRangoFechasVentas(desde, hoy);
     });
 
     // ---------- Venta directa de la empresa al cliente ----------
