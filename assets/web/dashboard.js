@@ -673,7 +673,12 @@
 
         tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
             btn.addEventListener("click", () => {
-                bridge.eliminarProducto(parseInt(btn.dataset.id, 10), () => {
+                bridge.eliminarProducto(parseInt(btn.dataset.id, 10), (json) => {
+                    const r = JSON.parse(json);
+                    if (!r.ok) {
+                        mostrarAviso(r.titulo, r.error, r.detalles);
+                        return;
+                    }
                     cargarInventario();
                     cargarNotificaciones();
                 });
