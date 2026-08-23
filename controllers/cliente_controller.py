@@ -14,7 +14,15 @@ from models.zona import Zona
 
 
 def _en_plural(cantidad: int, singular: str, plural: str) -> str:
-    return f"{cantidad} {singular if cantidad == 1 else plural}" 
+    return f"{cantidad} {singular if cantidad == 1 else plural}"
+
+
+# Cliente generico para la venta de mostrador: en un supermercado no todo el que
+# compra se registra, y obligarlo dejaria la fila parada. Se usa un documento fijo
+# para que sea siempre el mismo registro (se crea la primera vez que hace falta) y
+# nunca aparece en el listado de clientes ni en el buscador: no es una persona,
+# es donde caen las ventas de alguien que no quiso o no necesito registrarse.
+IDENTIFICACION_MOSTRADOR = "0000000000"
 
 
 class ClienteController:
@@ -23,9 +31,29 @@ class ClienteController:
             return list(
                 session.query(Cliente)
                 .options(joinedload(Cliente.zona))
+                .filter(Cliente.identificacion != IDENTIFICACION_MOSTRADOR)
                 .order_by(Cliente.nombre)
                 .all()
             )
+
+    def obtener_o_crear_mostrador(self, session) -> Cliente:
+        cliente = (
+            session.query(Cliente)
+            .filter(Cliente.identificacion == IDENTIFICACION_MOSTRADOR)
+            .first()
+        )
+        if cliente is None:
+            cliente = Cliente(
+                tipo=TipoCliente.NATURAL,
+                nombre="Cliente de mostrador",
+                tipo_documento=TipoDocumento.CC,
+                identificacion=IDENTIFICACION_MOSTRADOR,
+                telefono="",
+                es_reparto=False,
+            )
+            session.add(cliente)
+            session.flush()
+        return cliente
 
     def listar_zonas(self) -> list[Zona]:
         with SessionLocal() as session:

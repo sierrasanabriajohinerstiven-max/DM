@@ -11,6 +11,7 @@ from models.historial import TipoAccionHistorial
 from models.consecutivo import siguiente_numero
 from models.recibo import Recibo, TipoRecibo
 from controllers.historial_controller import HistorialController
+from controllers.cliente_controller import ClienteController
 from models.producto import Producto
 from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
@@ -48,6 +49,7 @@ def _error_si_bloqueado(session, cliente_id: int) -> dict | None:
 class VentaController:
     def __init__(self):
         self.historial = HistorialController()
+        self.clientes = ClienteController()
 
     def historial_cliente(self, cliente_id: int) -> list[dict]:
         """Todo lo que un cliente ha comprado, de lo mas reciente a lo mas viejo.
@@ -130,6 +132,18 @@ class VentaController:
         pendiente = max(0.0, total_venta - recibido)
 
         with SessionLocal() as session:
+            # Sin cliente elegido es una venta de mostrador (como en un
+            # supermercado: no todo el que compra se registra). Pero si va a
+            # quedar debiendo, alguien tiene que responder por eso, asi que ahi
+            # si hace falta un cliente real.
+            if not cliente_id:
+                if pendiente > 0.01:
+                    return {
+                        "ok": False,
+                        "error": "Si el cliente va a quedar debiendo, primero selecciona o registra un cliente.",
+                    }
+                cliente_id = self.clientes.obtener_o_crear_mostrador(session).id
+
             bloqueo = _error_si_bloqueado(session, cliente_id)
             if bloqueo:
                 return bloqueo
