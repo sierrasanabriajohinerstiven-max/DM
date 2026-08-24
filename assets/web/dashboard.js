@@ -319,6 +319,14 @@
         document.getElementById("menu-usuario").classList.remove("abierto");
         abrirModalUsuarios();
     });
+    document.getElementById("btn-ir-configuracion").addEventListener("click", () => {
+        document.getElementById("menu-usuario").classList.remove("abierto");
+        mostrarSeccion("configuracion");
+    });
+    document.getElementById("btn-ir-historial").addEventListener("click", () => {
+        document.getElementById("menu-usuario").classList.remove("abierto");
+        mostrarSeccion("historial");
+    });
     document.getElementById("btn-cerrar-usuarios").addEventListener("click", () => {
         overlayUsuarios.classList.remove("abierto");
     });
