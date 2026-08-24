@@ -856,6 +856,23 @@
         });
     });
 
+    // Borra la categoria elegida en el desplegable. El backend ya se niega si
+    // algun producto todavia la usa, asi que aqui no hace falta revisar antes:
+    // solo mostrar ese aviso si llega.
+    document.getElementById("btn-eliminar-categoria").addEventListener("click", () => {
+        const select = document.getElementById("input-categoria-producto");
+        const categoriaId = parseInt(select.value, 10);
+        if (!categoriaId) {
+            return mostrarErrorProducto("Elige primero la categoría que quieres borrar.");
+        }
+        bridge.eliminarCategoria(categoriaId, (json) => {
+            const res = JSON.parse(json);
+            if (!res.ok) return mostrarErrorProducto(res.error);
+            document.getElementById("error-producto").style.display = "none";
+            cargarCategoriasParaProducto();
+        });
+    });
+
     // `prellenado` es para el flujo de escaneo: abre el formulario de producto
     // NUEVO (no edición) con el código de barras y, si se encontró en un
     // servicio externo, el nombre ya escritos, para que solo falte revisar y
