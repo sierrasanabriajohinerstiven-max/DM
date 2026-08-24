@@ -1881,6 +1881,16 @@ table.tabla-inventario tr:last-child td {
     text-decoration: underline;
 }
 
+.fila-acciones-categoria {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.boton-enlace-peligro {
+    color: var(--rojo);
+}
+
 .fila-nueva-categoria {
     display: flex;
     gap: 8px;
