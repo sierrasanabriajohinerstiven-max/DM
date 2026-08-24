@@ -3838,31 +3838,6 @@
         cargarRegistroVentas();
     });
 
-    // Atajos para el control semanal/mensual que se lleva alguien que solo
-    // quiere ver (e imprimir) lo vendido en el periodo, sin ir a escoger las
-    // dos fechas a mano cada vez.
-    function fechaISO(d) {
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    }
-    function aplicarRangoFechasVentas(desde, hasta) {
-        document.getElementById("filtro-ventas-desde").value = fechaISO(desde);
-        document.getElementById("filtro-ventas-hasta").value = fechaISO(hasta);
-        cargarRegistroVentas();
-    }
-    document.getElementById("btn-filtro-ventas-semana").addEventListener("click", () => {
-        const hoy = new Date();
-        // Lunes de esta semana: getDay() da 0 para domingo, por eso el ajuste especial.
-        const diaSemana = hoy.getDay();
-        const desde = new Date(hoy);
-        desde.setDate(hoy.getDate() - (diaSemana === 0 ? 6 : diaSemana - 1));
-        aplicarRangoFechasVentas(desde, hoy);
-    });
-    document.getElementById("btn-filtro-ventas-mes").addEventListener("click", () => {
-        const hoy = new Date();
-        const desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-        aplicarRangoFechasVentas(desde, hoy);
-    });
-
     // ---------- Venta directa de la empresa al cliente ----------
     // Estado propio, separado del de la venta del vendedor: son dos flujos
     // distintos y compartir el borrador los enredaría.
