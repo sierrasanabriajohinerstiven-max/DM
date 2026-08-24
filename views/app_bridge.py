@@ -86,6 +86,10 @@ class AppBridge(QObject):
     def obtenerVentasDeMes(self, anio, mes):
         return json.dumps(self.dashboard_controller.ventas_de_mes(anio, mes))
 
+    @Slot(int, int, int, result=str)
+    def obtenerVentasDeDia(self, anio, mes, dia):
+        return json.dumps(self.dashboard_controller.ventas_de_dia(anio, mes, dia))
+
     @Slot(result=str)
     def obtenerProductosBajoStock(self):
         return json.dumps(self.dashboard_controller.productos_bajo_stock())

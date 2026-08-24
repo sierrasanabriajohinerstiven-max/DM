@@ -177,6 +177,13 @@ class DashboardController:
             inicio, fin = _rango_mes(date(anio, mes, 1))
             return _facturado(session, inicio, fin)
 
+    def ventas_de_dia(self, anio: int, mes: int, dia: int) -> dict:
+        """Lo mismo que 'ventas_hoy' en resumen(), pero para cualquier dia."""
+        with SessionLocal() as session:
+            desde = date(anio, mes, dia)
+            hasta = desde + timedelta(days=1)
+            return _facturado(session, desde, hasta)
+
     def productos_bajo_stock(self) -> list[dict]:
         """Alertas de stock bajo, con su estado de leida/silenciada.
 

@@ -411,24 +411,55 @@
             </svg>`;
     }
 
-    // "Hoy" siempre es el dashboard general. "El mes" es navegable, para poder
-    // mirar hacia atras y no solo el mes en curso -- arranca ahi cada vez que
-    // se entra a Ventas, pero desde ahi se puede ir mes por mes hacia atras.
+    // El dia y el mes son navegables por separado, para poder mirar hacia
+    // atras y no solo lo del dia/mes en curso -- los dos arrancan ahi cada
+    // vez que se entra a Ventas.
     let ventasMesAnio = null;
     let ventasMesMes = null; // 1-12
+    let ventasDiaFecha = null; // Date, siempre a medianoche
 
     function cargarResumenVentasHoy() {
-        bridge.obtenerResumenDashboard((json) => {
-            const r = JSON.parse(json);
-            document.getElementById("ventas-stat-hoy-monto").textContent = formatoMoneda(r.ventas_hoy.monto);
-            document.getElementById("ventas-stat-hoy-sub").textContent = `${r.ventas_hoy.cantidad} ventas`;
-        });
-
         const hoy = new Date();
         ventasMesAnio = hoy.getFullYear();
         ventasMesMes = hoy.getMonth() + 1;
         cargarVentasDelMes();
+
+        ventasDiaFecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+        cargarVentasDelDia();
     }
+
+    function cargarVentasDelDia() {
+        const hoy = new Date();
+        const esHoy =
+            ventasDiaFecha.getFullYear() === hoy.getFullYear() &&
+            ventasDiaFecha.getMonth() === hoy.getMonth() &&
+            ventasDiaFecha.getDate() === hoy.getDate();
+
+        document.getElementById("ventas-dia-etiqueta").textContent = esHoy
+            ? "Hoy"
+            : ventasDiaFecha.toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+        document.getElementById("btn-ventas-dia-siguiente").disabled = esHoy;
+
+        bridge.obtenerVentasDeDia(
+            ventasDiaFecha.getFullYear(),
+            ventasDiaFecha.getMonth() + 1,
+            ventasDiaFecha.getDate(),
+            (json) => {
+                const r = JSON.parse(json);
+                document.getElementById("ventas-stat-hoy-monto").textContent = formatoMoneda(r.monto);
+                document.getElementById("ventas-stat-hoy-sub").textContent = `${r.cantidad} ventas`;
+            }
+        );
+    }
+
+    document.getElementById("btn-ventas-dia-anterior").addEventListener("click", () => {
+        ventasDiaFecha.setDate(ventasDiaFecha.getDate() - 1);
+        cargarVentasDelDia();
+    });
+    document.getElementById("btn-ventas-dia-siguiente").addEventListener("click", () => {
+        ventasDiaFecha.setDate(ventasDiaFecha.getDate() + 1);
+        cargarVentasDelDia();
+    });
 
     function cargarVentasDelMes() {
         const etiqueta = new Date(ventasMesAnio, ventasMesMes - 1, 1).toLocaleDateString("es-CO", {

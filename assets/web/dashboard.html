@@ -390,10 +390,19 @@
                     <div class="tarjeta stat-card stat-card--azul">
                         <div class="stat-cabecera">
                             <div class="stat-icono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div>
-                            <div class="stat-label">Vendido hoy</div>
+                            <div class="stat-label">Vendido en el día</div>
                         </div>
                         <div class="stat-valor" id="ventas-stat-hoy-monto">$0</div>
                         <div class="stat-sub" id="ventas-stat-hoy-sub">0 ventas</div>
+                        <div class="ventas-mes-navegador">
+                            <button type="button" class="boton-icono-mes" id="btn-ventas-dia-anterior" title="Día anterior">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                            </button>
+                            <span id="ventas-dia-etiqueta">Hoy</span>
+                            <button type="button" class="boton-icono-mes" id="btn-ventas-dia-siguiente" title="Día siguiente">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="tarjeta stat-card stat-card--verde">
                         <div class="stat-cabecera">
