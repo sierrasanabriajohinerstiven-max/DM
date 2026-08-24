@@ -1046,7 +1046,23 @@
 
         <div id="natural-bloque-ubicacion" style="display: none">
             <p class="modal-subtitulo">Ubicación</p>
-            <p class="ayuda-modal">Para poder entregarle el pedido a domicilio.</p>
+            <p class="ayuda-modal">Para poder ubicarla o llevarle el pedido, ya sea reparto o tienda.</p>
+            <div class="fila-dos-campos">
+                <div class="campo-modal">
+                    <label>Dirección</label>
+                    <input type="text" id="natural-direccion" placeholder="Ej. Vereda El Progreso, finca La Esperanza" />
+                </div>
+                <div class="campo-modal">
+                    <label>Referencia (opcional)</label>
+                    <input type="text" id="natural-referencia" placeholder="Ej. Al lado de la escuela" />
+                </div>
+            </div>
+
+            <p class="modal-subtitulo">Detalles de la zona (opcional)</p>
+            <p class="ayuda-modal">
+                Llena solo lo que sepas — nada aquí es obligatorio. Sirve para agrupar y filtrar
+                clientes, no para encontrarlos: para eso ya está la dirección de arriba.
+            </p>
             <p class="modal-nota" id="natural-sin-ubicaciones">
                 Aún no tienes ubicaciones registradas. Ve a la sección <strong>Ubicaciones</strong> para agregar una.
             </p>
@@ -1080,16 +1096,6 @@
                     <select id="natural-zona"></select>
                 </div>
             </div>
-            <div class="fila-dos-campos">
-                <div class="campo-modal">
-                    <label>Dirección</label>
-                    <input type="text" id="natural-direccion" />
-                </div>
-                <div class="campo-modal">
-                    <label>Referencia (opcional)</label>
-                    <input type="text" id="natural-referencia" />
-                </div>
-            </div>
         </div>
 
         <p class="texto-error" id="error-cliente-natural" style="display: none"></p>
@@ -1100,7 +1106,6 @@
     </div>
 </div>
 
-<!-- ---------- Modal cliente: Empresa ---------- -->
 <!-- ---------- Modal nueva ubicación ---------- -->
 <!-- ---------- Modal: crear o renombrar una zona ---------- -->
 <div class="overlay-modal" id="overlay-zona">
