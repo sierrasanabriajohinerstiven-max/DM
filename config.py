@@ -21,13 +21,12 @@ BACKUPS_AUTOMATICAS_A_CONSERVAR = 15
 
 # Datos que salen impresos en el membrete de cada factura.
 # Es lo unico fijo de la plantilla: el resto de campos se llenan desde la venta.
-# TODO: completar con los datos reales de la tienda (ciudad, direccion, telefonos, NIT).
 EMPRESA = {
     "nombre": "STITH",
     "lema": "",
-    "ciudad": "",
-    "direccion": "",
-    "telefonos": [],
+    "ciudad": "Vélez, Santander",
+    "direccion": "Limoncito",
+    "telefonos": ["3124447142"],
     "nit": "",
     "legal": [
         "Gracias por su compra.",
