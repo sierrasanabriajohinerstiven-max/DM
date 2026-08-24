@@ -1571,10 +1571,6 @@
         llenarSelectOpcional(selectDepto, departamentos, departamentoActual);
         llenarSelectOpcional(selectMuni, municipiosDe(selectDepto.value), municipioActual);
         refrescarNivelesFinos(prefix, finos);
-
-        document
-            .getElementById(`${prefix}-sin-ubicaciones`)
-            .classList.toggle("visible", ubicacionesData.length === 0);
     }
 
     ["natural"].forEach((prefix) => {
@@ -1683,7 +1679,6 @@
         bridge.listarUbicacionesConZona((json) => {
             ubicacionesData = JSON.parse(json);
             renderizarUbicaciones();
-            poblarFiltroUbicacion("persona");
         });
     }
 
@@ -1808,7 +1803,6 @@
         const filtro = normalizarBusqueda(document.getElementById("input-buscar-persona").value.trim());
         const zona = document.getElementById("filtro-persona-zona").value;
         const tipoTienda = document.getElementById("filtro-persona-tienda").value;
-        const filtroUbicacion = leerFiltroUbicacion("persona");
         return personasUnificadas()
             .filter((p) => !zona || (p.zona || "") === zona)
             .filter((p) => !tipoTienda || (tipoTienda === "tienda" ? p.es_tienda : !p.es_tienda))
@@ -1816,9 +1810,9 @@
                 (p) =>
                     !filtro ||
                     normalizarBusqueda(p.nombre).includes(filtro) ||
-                    normalizarBusqueda(p.identificacion).includes(filtro)
-            )
-            .filter((p) => coincideFiltroUbicacion(p, filtroUbicacion));
+                    normalizarBusqueda(p.identificacion).includes(filtro) ||
+                    normalizarBusqueda(p.direccion || "").includes(filtro)
+            );
     }
 
     function renderizarPersonas() {
@@ -1866,7 +1860,10 @@
                 </td>
                 <td>${documento}</td>
                 <td>${p.telefono || "-"}</td>
-                <td>${p.municipio}, ${p.departamento}</td>
+                <td>${
+                    esc(p.direccion || [p.municipio, p.departamento].filter(Boolean).join(", ")) ||
+                    `<span class="sin-numero">Sin dirección</span>`
+                }</td>
                 <td>${
                     p.zona
                         ? `<span class="badge-zona">${esc(p.zona)}</span>`
@@ -1966,10 +1963,10 @@
         mostrarVistaPersonas();
         cargarZonasParaFichas();
         cargarClientes();
-        // Los filtros de ubicacion se llenan del catalogo: sin esto quedarian
-        // vacios hasta que alguien pasara por la seccion Ubicaciones.
+        // El catalogo de Ubicaciones se sigue cargando aqui porque el modal de
+        // "Nuevo cliente" lo usa para sugerir Departamento/Municipio; ya no hay
+        // filtros de ubicacion en esta pantalla que tambien lo necesiten.
         if (ubicacionesData.length === 0) cargarUbicaciones();
-        else poblarFiltroUbicacion("persona");
     }
 
     function cargarClientes() {
@@ -2126,86 +2123,10 @@
         });
     });
 
-    // ---------- Filtros de ubicación (Clientes) ----------
-    // Las opciones salen siempre del catálogo de Ubicaciones (ubicacionesData),
-    // no de los clientes ya cargados, para que aparezcan apenas se registre
-    // una ubicación aunque todavía nadie la esté usando.
-    function poblarFiltroUbicacion(prefix) {
-        const deptoSelect = document.getElementById(`filtro-${prefix}-departamento`);
-        const muniSelect = document.getElementById(`filtro-${prefix}-municipio`);
-        const centroSelect = document.getElementById(`filtro-${prefix}-centro-poblado`);
-        const corSelect = document.getElementById(`filtro-${prefix}-corregimiento`);
-
-        const deptoActual = deptoSelect.value;
-        const muniActual = muniSelect.value;
-        const centroActual = centroSelect.value;
-        const corActual = corSelect.value;
-
-        // Cada nivel ofrece solo lo que cabe dentro de lo ya elegido arriba.
-        const departamentos = departamentosUnicos();
-        const baseMunicipios = deptoActual ? ubicacionesData.filter((u) => u.departamento === deptoActual) : ubicacionesData;
-        const municipios = opcionesOrdenadas(baseMunicipios.map((u) => u.municipio));
-        const baseCentros = muniActual ? baseMunicipios.filter((u) => u.municipio === muniActual) : baseMunicipios;
-        const centros = opcionesOrdenadas(baseCentros.map((u) => u.centro_poblado).filter(Boolean));
-        const baseCorregimientos = centroActual
-            ? baseCentros.filter((u) => u.centro_poblado === centroActual)
-            : baseCentros;
-        const corregimientos = opcionesOrdenadas(baseCorregimientos.map((u) => u.corregimiento).filter(Boolean));
-
-        const construirOpciones = (lista) =>
-            `<option value="">Todos</option>` + lista.map((v) => `<option value="${v}">${v}</option>`).join("");
-
-        deptoSelect.innerHTML = construirOpciones(departamentos);
-        muniSelect.innerHTML = construirOpciones(municipios);
-        centroSelect.innerHTML = construirOpciones(centros);
-        corSelect.innerHTML = construirOpciones(corregimientos);
-
-        // Si lo que estaba elegido ya no cabe en la nueva lista, se vuelve a
-        // "Todos" en vez de quedarse filtrando por algo que no se ve.
-        deptoSelect.value = departamentos.includes(deptoActual) ? deptoActual : "";
-        muniSelect.value = municipios.includes(muniActual) ? muniActual : "";
-        centroSelect.value = centros.includes(centroActual) ? centroActual : "";
-        corSelect.value = corregimientos.includes(corActual) ? corActual : "";
-    }
-
-    function leerFiltroUbicacion(prefix) {
-        return {
-            departamento: document.getElementById(`filtro-${prefix}-departamento`).value,
-            municipio: document.getElementById(`filtro-${prefix}-municipio`).value,
-            centro_poblado: document.getElementById(`filtro-${prefix}-centro-poblado`).value,
-            corregimiento: document.getElementById(`filtro-${prefix}-corregimiento`).value,
-        };
-    }
-
-    function coincideFiltroUbicacion(item, filtro) {
-        if (filtro.departamento && item.departamento !== filtro.departamento) return false;
-        if (filtro.municipio && item.municipio !== filtro.municipio) return false;
-        if (filtro.centro_poblado && item.centro_poblado !== filtro.centro_poblado) return false;
-        if (filtro.corregimiento && item.corregimiento !== filtro.corregimiento) return false;
-        return true;
-    }
-
-    [{ prefix: "persona", renderizar: () => renderizarPersonas() }].forEach(({ prefix, renderizar }) => {
-        const CAMPOS_UBICACION = ["departamento", "municipio", "centro-poblado", "corregimiento"];
-
-        CAMPOS_UBICACION.forEach((campo) => {
-            document.getElementById(`filtro-${prefix}-${campo}`).addEventListener("change", () => {
-                poblarFiltroUbicacion(prefix);
-                renderizar();
-            });
-        });
-
-        document.getElementById(`btn-limpiar-filtros-${prefix}`).addEventListener("click", () => {
-            CAMPOS_UBICACION.forEach((campo) => {
-                document.getElementById(`filtro-${prefix}-${campo}`).value = "";
-            });
-            const filtroZona = document.getElementById(`filtro-${prefix}-zona`);
-            if (filtroZona) filtroZona.value = "";
-            const filtroTienda = document.getElementById(`filtro-${prefix}-tienda`);
-            if (filtroTienda) filtroTienda.value = "";
-            poblarFiltroUbicacion(prefix);
-            renderizar();
-        });
+    document.getElementById("btn-limpiar-filtros-persona").addEventListener("click", () => {
+        document.getElementById("filtro-persona-zona").value = "";
+        document.getElementById("filtro-persona-tienda").value = "";
+        renderizarPersonas();
     });
 
     function inicialesDeNombre(nombre) {
