@@ -4255,17 +4255,21 @@ table.tabla-inventario tr:last-child td {
 
 .factura-enc {
     display: grid;
-    grid-template-columns: 2.6cm 1fr 4.4cm;
+    grid-template-columns: 3.6cm 1fr 4.4cm;
     gap: 0.35cm;
     align-items: start;
 }
 
 .factura-logo {
-    width: 2.4cm;
-    height: 2.4cm;
+    /* El logo trae de por si harto aire alrededor del hexagono (para verse
+       bien como icono redondo en la barra de la app); a 2.4cm ese margen se
+       comia el detalle fino (el brillo, las lineas de circuito) y quedaba
+       viendose plano y pelado en papel. Mas grande, se alcanza a notar. */
+    width: 3.4cm;
+    height: 3.4cm;
     object-fit: contain;
     display: block;
-    margin-top: 0.15cm;
+    margin-top: 0.1cm;
 }
 
 .factura-datos { padding-top: 0.35cm; }
