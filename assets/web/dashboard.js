@@ -411,18 +411,60 @@
             </svg>`;
     }
 
-    // Mismos numeros que ya calcula el dashboard general (ventas_hoy/ventas_mes),
-    // solo que aqui, en Ventas, para que la pantalla no se vea en blanco antes
-    // de abrir el modal de cobro.
+    // "Hoy" siempre es el dashboard general. "El mes" es navegable, para poder
+    // mirar hacia atras y no solo el mes en curso -- arranca ahi cada vez que
+    // se entra a Ventas, pero desde ahi se puede ir mes por mes hacia atras.
+    let ventasMesAnio = null;
+    let ventasMesMes = null; // 1-12
+
     function cargarResumenVentasHoy() {
         bridge.obtenerResumenDashboard((json) => {
             const r = JSON.parse(json);
             document.getElementById("ventas-stat-hoy-monto").textContent = formatoMoneda(r.ventas_hoy.monto);
             document.getElementById("ventas-stat-hoy-sub").textContent = `${r.ventas_hoy.cantidad} ventas`;
-            document.getElementById("ventas-stat-mes-monto").textContent = formatoMoneda(r.ventas_mes.monto);
-            document.getElementById("ventas-stat-mes-sub").textContent = `${r.ventas_mes.cantidad} ventas`;
+        });
+
+        const hoy = new Date();
+        ventasMesAnio = hoy.getFullYear();
+        ventasMesMes = hoy.getMonth() + 1;
+        cargarVentasDelMes();
+    }
+
+    function cargarVentasDelMes() {
+        const etiqueta = new Date(ventasMesAnio, ventasMesMes - 1, 1).toLocaleDateString("es-CO", {
+            month: "long",
+            year: "numeric",
+        });
+        document.getElementById("ventas-mes-etiqueta").textContent = etiqueta;
+
+        // No tiene sentido navegar mas alla del mes en curso.
+        const hoy = new Date();
+        const esMesActual = ventasMesAnio === hoy.getFullYear() && ventasMesMes === hoy.getMonth() + 1;
+        document.getElementById("btn-ventas-mes-siguiente").disabled = esMesActual;
+
+        bridge.obtenerVentasDeMes(ventasMesAnio, ventasMesMes, (json) => {
+            const r = JSON.parse(json);
+            document.getElementById("ventas-stat-mes-monto").textContent = formatoMoneda(r.monto);
+            document.getElementById("ventas-stat-mes-sub").textContent = `${r.cantidad} ventas`;
         });
     }
+
+    document.getElementById("btn-ventas-mes-anterior").addEventListener("click", () => {
+        ventasMesMes -= 1;
+        if (ventasMesMes < 1) {
+            ventasMesMes = 12;
+            ventasMesAnio -= 1;
+        }
+        cargarVentasDelMes();
+    });
+    document.getElementById("btn-ventas-mes-siguiente").addEventListener("click", () => {
+        ventasMesMes += 1;
+        if (ventasMesMes > 12) {
+            ventasMesMes = 1;
+            ventasMesAnio += 1;
+        }
+        cargarVentasDelMes();
+    });
 
     function cargarDashboard() {
         bridge.obtenerResumenDashboard((json) => {
