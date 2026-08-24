@@ -16,7 +16,7 @@ La base de datos se guarda en la carpeta AppData de tu usuario, y las copias de 
 
 Primer inicio de sesión
 
-Documento: 1005342152
-Contraseña: STITH2026
+Documento: 1101755661
+Contraseña: 123456
 
 Conviene cambiarla en cuanto entres por primera vez.
