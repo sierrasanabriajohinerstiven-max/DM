@@ -3306,7 +3306,7 @@
     }
 
     function clientesFiltrados() {
-        return personasEnPantalla().filter((p) => p.rol === "cliente");
+        return personasEnPantalla();
     }
 
     function prepararListadoClientes(datos, clientes) {
