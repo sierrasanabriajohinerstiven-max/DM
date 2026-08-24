@@ -3999,6 +3999,18 @@
         });
     });
 
+    // La categoria ayuda a distinguir dos productos que se llaman igual
+    // (mismo nombre en dos categorias distintas), asi que acompana al nombre
+    // tanto al elegir como en la lista ya armada.
+    function celdaProducto(nombre, descripcion) {
+        return `
+            <div class="celda-producto-asignacion">
+                <span>${nombre}</span>
+                ${descripcion ? `<span class="desc-producto-fila">${descripcion}</span>` : ""}
+            </div>
+        `;
+    }
+
     function productosParaVenta(filtro) {
         const q = normalizarBusqueda(filtro);
         return directaDisponibles
@@ -4036,7 +4048,7 @@
             const tr = document.createElement("tr");
             tr.className = `${idx === indiceResaltadoDirecta ? "resaltado " : ""}${sinStock ? "sin-stock" : ""}`.trim();
             tr.innerHTML = `
-                <td>${celdaProductoAsignacion(esc(p.nombre), esc(p.categoria || ""))}</td>
+                <td>${celdaProducto(esc(p.nombre), esc(p.categoria || ""))}</td>
                 <td>${formatoMoneda(p.precio)}</td>
                 <td class="${sinStock ? "badge-stock-bajo" : ""}">${p.restante}</td>
             `;
@@ -4310,7 +4322,7 @@
             const cambiado = item.precio_inventario !== undefined && item.precio !== item.precio_inventario;
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${celdaProductoAsignacion(esc(item.nombre), esc(item.descripcion || ""))}</td>
+                <td>${celdaProducto(esc(item.nombre), esc(item.descripcion || ""))}</td>
                 <td>${redondearVisible(item.cantidad)}</td>
                 <td>
                     <div class="celda-precio-asignacion">
