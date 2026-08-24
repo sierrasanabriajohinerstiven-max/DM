@@ -170,6 +170,13 @@ class DashboardController:
                 "chispa_mes": _ventas_por_dia_mes(session),
             }
 
+    def ventas_de_mes(self, anio: int, mes: int) -> dict:
+        """Lo mismo que 'ventas_mes' en resumen(), pero para cualquier mes, no
+        solo el actual: para poder mirar hacia atras desde la pantalla de Ventas."""
+        with SessionLocal() as session:
+            inicio, fin = _rango_mes(date(anio, mes, 1))
+            return _facturado(session, inicio, fin)
+
     def productos_bajo_stock(self) -> list[dict]:
         """Alertas de stock bajo, con su estado de leida/silenciada.
 
