@@ -17,13 +17,14 @@ recuerda que esta ahi.
 from database.db import SessionLocal
 from models.usuario import RolUsuario, Usuario
 
-DOCUMENTO = "1005342152"
+DOCUMENTO = "1101755661"
 
-# bcrypt de "Stith2026": contrasena temporal de arranque, no la definitiva de
-# Bluss (esa nadie mas la conocia). Cambiala desde la aplicacion apenas
-# entres, y genera un hash nuevo con:
+# bcrypt de "123456": la cuenta del dueño, para que cualquier instalación
+# nueva (otro PC, base de datos vacía) arranque ya con su propio usuario listo,
+# sin depender de una cuenta generica que despues hay que recordar cambiar.
+# Para poner otra contraseña, genera un hash nuevo con:
 #   python -c "import bcrypt; print(bcrypt.hashpw(b'LA_NUEVA', bcrypt.gensalt()).decode())"
-PASSWORD_HASH = "$2b$12$wDhQBj9gAPP.8XmNNQtnXePImeAE3woKu0xxOM4oTgclkdwfC4RL."
+PASSWORD_HASH = "$2b$12$bVLQ1JWW6EpGWvCPshR83OYlVEY3tvJZI4THYk4lp44hzNMzdpt1m"
 
 
 def asegurar_usuario_semilla() -> bool:
