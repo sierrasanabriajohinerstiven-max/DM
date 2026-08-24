@@ -2753,6 +2753,15 @@
         </div>`;
     }
 
+    // Cada documento imprimible vive en su propio div .area-imprimible, todos
+    // superpuestos y ocultos salvo el que tenga .activa: al mandar a imprimir,
+    // Qt imprime lo que esta visible en la pagina, asi que sin esto nunca
+    // queda claro cual de todos los documentos armados es el que hay que sacar.
+    function activarAreaImprimible(id) {
+        document.querySelectorAll(".area-imprimible").forEach((el) => el.classList.remove("activa"));
+        document.getElementById(id).classList.add("activa");
+    }
+
     function prepararFactura(datos) {
         // Un abono no es una factura con un renglon: es otro documento, con la
         // factura que se esta pagando al lado y sus dos cifras en el pie.
