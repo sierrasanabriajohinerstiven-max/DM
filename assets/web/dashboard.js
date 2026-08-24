@@ -1503,12 +1503,6 @@
         );
     }
 
-    function llenarSelect(select, opciones, valorActual) {
-        const valores = valorActual && !opciones.includes(valorActual) ? [valorActual, ...opciones] : opciones;
-        select.innerHTML = valores.map((v) => `<option value="${v}">${v}</option>`).join("");
-        if (valorActual) select.value = valorActual;
-    }
-
     // Centro poblado, corregimiento y barrio salen del catálogo de Ubicaciones,
     // igual que departamento y municipio. Siguen siendo opcionales, así que
     // llevan una opción vacía delante: un desplegable sin ella obligaría a
@@ -1570,8 +1564,12 @@
         const selectMuni = document.getElementById(`${prefix}-municipio`);
         const departamentos = departamentosUnicos();
 
-        llenarSelect(selectDepto, departamentos, departamentoActual || departamentos[0] || "");
-        llenarSelect(selectMuni, municipiosDe(selectDepto.value), municipioActual);
+        // Opcionales, como los niveles finos: sin esto, con el catalogo de
+        // Ubicaciones vacio (el caso normal en una tienda recien instalada) el
+        // desplegable de Departamento salia sin ninguna opcion, ni siquiera una
+        // para dejarlo en blanco, y quedaba imposible de usar.
+        llenarSelectOpcional(selectDepto, departamentos, departamentoActual);
+        llenarSelectOpcional(selectMuni, municipiosDe(selectDepto.value), municipioActual);
         refrescarNivelesFinos(prefix, finos);
 
         document
@@ -1581,7 +1579,7 @@
 
     ["natural"].forEach((prefix) => {
         document.getElementById(`${prefix}-departamento`).addEventListener("change", (e) => {
-            llenarSelect(document.getElementById(`${prefix}-municipio`), municipiosDe(e.target.value), null);
+            llenarSelectOpcional(document.getElementById(`${prefix}-municipio`), municipiosDe(e.target.value), null);
             refrescarNivelesFinos(prefix);
         });
         document.getElementById(`${prefix}-municipio`).addEventListener("change", () => {
@@ -2005,11 +2003,17 @@
     // cliente de mostrador (la mayoria en una tienda de barrio) le sobra ese
     // formulario, y encima pide escoger de un catalogo de Ubicaciones que casi
     // nadie llena de entrada. Se muestra/oculta segun el checkbox de reparto.
+    // Reparto y tienda comparten el mismo bloque de ubicacion: a las dos hay
+    // que poder encontrarlas, y separar el bloque en dos copias solo
+    // duplicaria el mismo formulario sin ganar nada.
     function alternarBloqueUbicacionCliente(prefijo) {
-        const marcado = document.getElementById(`${prefijo}-es-reparto`).checked;
+        const marcado =
+            document.getElementById(`${prefijo}-es-reparto`).checked ||
+            document.getElementById(`${prefijo}-es-tienda`).checked;
         document.getElementById(`${prefijo}-bloque-ubicacion`).style.display = marcado ? "" : "none";
     }
     document.getElementById("natural-es-reparto").addEventListener("change", () => alternarBloqueUbicacionCliente("natural"));
+    document.getElementById("natural-es-tienda").addEventListener("change", () => alternarBloqueUbicacionCliente("natural"));
 
     // ----- Modal cliente -----
     const overlayNatural = document.getElementById("overlay-cliente-natural");
