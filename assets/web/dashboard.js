@@ -2002,17 +2002,13 @@
     // La Ubicacion solo importa si se le va a llevar el pedido a domicilio; a un
     // cliente de mostrador (la mayoria en una tienda de barrio) le sobra ese
     // formulario, y encima pide escoger de un catalogo de Ubicaciones que casi
-    // nadie llena de entrada. Se muestra/oculta segun el checkbox de reparto.
-    // Reparto y tienda comparten el mismo bloque de ubicacion: a las dos hay
-    // que poder encontrarlas, y separar el bloque en dos copias solo
-    // duplicaria el mismo formulario sin ganar nada.
+    // nadie llena de entrada. Se muestra/oculta segun el checkbox de tienda:
+    // reparto y tienda eran dos preguntas que en la practica se contestaban
+    // igual (a las dos hay que poder ubicarlas), asi que quedo una sola.
     function alternarBloqueUbicacionCliente(prefijo) {
-        const marcado =
-            document.getElementById(`${prefijo}-es-reparto`).checked ||
-            document.getElementById(`${prefijo}-es-tienda`).checked;
+        const marcado = document.getElementById(`${prefijo}-es-tienda`).checked;
         document.getElementById(`${prefijo}-bloque-ubicacion`).style.display = marcado ? "" : "none";
     }
-    document.getElementById("natural-es-reparto").addEventListener("change", () => alternarBloqueUbicacionCliente("natural"));
     document.getElementById("natural-es-tienda").addEventListener("change", () => alternarBloqueUbicacionCliente("natural"));
 
     // ----- Modal cliente -----
@@ -2030,7 +2026,6 @@
         document.getElementById("natural-identificacion").value = cliente ? cliente.identificacion : "";
         document.getElementById("natural-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("natural-telefono-alterno").value = cliente ? cliente.telefono_alterno || "" : "";
-        document.getElementById("natural-es-reparto").checked = cliente ? !!cliente.es_reparto : false;
         document.getElementById("natural-es-tienda").checked = cliente ? !!cliente.es_tienda : false;
         // Los tres niveles finos se pasan aqui para que el desplegable ya se
         // abra con lo que tenia el registro, aunque esa combinacion ya no este
@@ -2064,7 +2059,7 @@
 
         const nombre = document.getElementById("natural-nombre").value.trim();
         const identificacion = document.getElementById("natural-identificacion").value.trim();
-        const esReparto = document.getElementById("natural-es-reparto").checked;
+        const esTienda = document.getElementById("natural-es-tienda").checked;
         const direccion = document.getElementById("natural-direccion").value.trim();
 
         if (!nombre || !identificacion) {
@@ -2072,8 +2067,8 @@
             errorEl.style.display = "block";
             return;
         }
-        if (esReparto && !direccion) {
-            errorEl.textContent = "Un cliente de reparto necesita al menos una dirección para entregarle.";
+        if (esTienda && !direccion) {
+            errorEl.textContent = "Una tienda necesita al menos una dirección para poder llevarle mercancía.";
             errorEl.style.display = "block";
             return;
         }
@@ -2085,8 +2080,11 @@
             identificacion,
             telefono: document.getElementById("natural-telefono").value.trim(),
             telefono_alterno: document.getElementById("natural-telefono-alterno").value.trim(),
-            es_reparto: esReparto,
-            es_tienda: document.getElementById("natural-es-tienda").checked,
+            // La tabla de clientes todavia distingue Reparto/Mostrador con este
+            // campo por separado; como el checkbox de reparto se quito (hacia lo
+            // mismo que "es tienda" en la practica), se lo hacemos seguir.
+            es_reparto: esTienda,
+            es_tienda: esTienda,
             departamento: document.getElementById("natural-departamento").value,
             municipio: document.getElementById("natural-municipio").value,
             centro_poblado: document.getElementById("natural-centro-poblado").value.trim(),
