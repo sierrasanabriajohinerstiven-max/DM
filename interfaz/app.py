@@ -56,6 +56,7 @@ def arrancar() -> int:
     _forzar_icono_barra_tareas()
 
     app = QApplication(sys.argv)
+    app.setOrganizationName("DM")
     app.setApplicationName("DM")
     app.setApplicationDisplayName("DM")
     app.setWindowIcon(QIcon(str(ICONO_PATH)))

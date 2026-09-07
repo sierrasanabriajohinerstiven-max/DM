@@ -54,6 +54,7 @@ class PaginaInventario(PaginaBase):
             ],
             placeholder="Busca un producto por nombre o código…",
             vacio="Todavía no tienes productos. Toca «Nuevo producto» para empezar.",
+            id_tabla="inventario",
         )
         acciones = [
             ("Ingresó mercancía", self._ingreso),

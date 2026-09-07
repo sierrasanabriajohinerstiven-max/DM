@@ -52,6 +52,7 @@ class PaginaFiado(PaginaBase):
             placeholder="Busca un cliente por nombre o teléfono…",
             buscar_en=("telefono", "nombre"),
             vacio="Nadie te debe nada ahora mismo.",
+            id_tabla="fiado",
         )
         self.tabla.con_acciones([("Ver deuda y abonar", self._abrir_cliente)])
         self.tabla.con_resumen(lambda filas: f"{pesos(sum(f['monto'] for f in filas))} en total")

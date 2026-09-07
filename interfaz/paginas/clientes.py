@@ -94,6 +94,7 @@ class PaginaClientes(PaginaBase):
             placeholder="Busca por nombre o teléfono…",
             buscar_en=("telefono", "nombre"),
             vacio="Todavía no tienes clientes registrados.",
+            id_tabla="clientes",
         )
         acciones = [
             ("Editar", self._editar),
