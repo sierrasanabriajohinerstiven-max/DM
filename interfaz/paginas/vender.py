@@ -35,7 +35,7 @@ from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
 from controllers.venta_controller import VentaController
 from interfaz.paginas.base import PaginaBase
-from interfaz.util import ordenar_por_busqueda, pesos
+from interfaz.util import cant_unidad, ordenar_por_busqueda, pesos
 
 MOSTRADOR = "— Cliente de mostrador —"
 
@@ -84,9 +84,9 @@ class _Linea(QWidget):
         self.subtotal.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.subtotal.setContentsMargins(6, 0, 10, 0)
 
-        self.btn_quitar = QPushButton("✕")
-        self.btn_quitar.setFixedWidth(34)
-        self.btn_quitar.setObjectName("peligro")
+        self.btn_quitar = QPushButton("×")
+        self.btn_quitar.setObjectName("quitarFila")
+        self.btn_quitar.setFixedSize(28, 28)
         self.btn_quitar.setToolTip("Quitar de la venta")
         self.btn_quitar.clicked.connect(lambda: self.quitar.emit(self))
 
@@ -202,12 +202,9 @@ class PaginaVender(PaginaBase):
         cab = self._tabla.horizontalHeader()
         cab.setStretchLastSection(False)
         cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        cab.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
-        self._tabla.setColumnWidth(1, 140)
-        for c in (2, 3, 4):
-            cab.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
-        cab.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
-        self._tabla.setColumnWidth(5, 40)
+        for col, ancho in ((1, 150), (2, 70), (3, 120), (4, 95), (5, 40)):
+            cab.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
+            self._tabla.setColumnWidth(col, ancho)
         lay.addWidget(self._tabla, 1)
 
         self._vacio = QLabel("Todavía no has agregado productos. Búscalos a la izquierda.")
@@ -326,7 +323,7 @@ class PaginaVender(PaginaBase):
             it = QListWidgetItem(
                 f"{p['nombre']}\n"
                 f"   {p['codigo']}  ·  {pesos(p['precio'])}  ·  "
-                f"quedan {p['stock']:g} {p['unidad_texto']}"
+                f"quedan {cant_unidad(p['stock'], p['unidad_texto'])}"
             )
             it.setData(Qt.ItemDataRole.UserRole, p)
             self._resultados.addItem(it)

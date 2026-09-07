@@ -168,6 +168,7 @@ class PaginaFacturas(PaginaBase):
 
         prog = QProgressDialog("Generando PDF…", "Cancelar", 0, len(recibos), self)
         prog.setWindowTitle("Exportando")
+        prog.setCancelButtonText("Cancelar")
         prog.setMinimumDuration(0)
         motor = self._asegurar_motor()
         estado = {"i": 0, "fallos": 0}

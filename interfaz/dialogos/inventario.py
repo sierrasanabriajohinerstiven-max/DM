@@ -15,7 +15,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
-    QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
@@ -35,7 +34,8 @@ from PySide6.QtWidgets import (
 from controllers.categoria_controller import CategoriaController
 from controllers.inventario_controller import InventarioController
 from controllers.producto_controller import ProductoController
-from interfaz.util import pesos
+from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
+from interfaz.util import cant_unidad, pesos
 
 UNIDADES_SUGERIDAS = ["unidad", "libra", "kilo", "litro", "gramo", "metro",
                       "docena", "paquete", "rollo", "bolsa", "caja"]
@@ -51,7 +51,7 @@ def _spin_pesos(maximo: int = 99_999_999) -> QSpinBox:
     return s
 
 
-class DialogoProducto(QDialog):
+class DialogoProducto(DialogoBase):
     """Alta (producto=None) o edición de un producto."""
 
     def __init__(self, servicio, producto: dict | None = None, parent: QWidget | None = None):
@@ -60,11 +60,14 @@ class DialogoProducto(QDialog):
         self.producto = producto
         self.es_nuevo = producto is None
         self.setWindowTitle("Nuevo producto" if self.es_nuevo else f"Editar · {producto['nombre']}")
-        self.setMinimumWidth(520)
+        self.setMinimumWidth(600)
 
         raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(20, 20, 20, 16)
+        raiz.setSpacing(12)
         form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         raiz.addLayout(form)
 
         self.codigo = QLineEdit()
@@ -91,6 +94,7 @@ class DialogoProducto(QDialog):
         form.addRow("Se controla en", self.unidad)
         ayuda_u = QLabel("¿Vendes este producto por unidades, por libras, por litros…?")
         ayuda_u.setObjectName("ayuda")
+        ayuda_u.setWordWrap(True)
         form.addRow("", ayuda_u)
 
         self.minimo = QSpinBox()
@@ -109,17 +113,31 @@ class DialogoProducto(QDialog):
             form.addRow("Stock con el que empieza", self.stock_inicial)
         else:
             form.addRow("Stock actual", QLabel(
-                f"{producto['stock']:g} {producto['unidad_texto']}  "
+                f"{cant_unidad(producto['stock'], producto['unidad_texto'])}  "
                 "(se cambia con «Ingresó mercancía» o «Ajustar»)"))
 
         # ---- Presentaciones ----
-        raiz.addWidget(QLabel("Presentaciones (canastilla, paca…) — opcional"))
+        et = QLabel("Presentaciones (canastilla, paca…) — opcional")
+        et.setStyleSheet("font-weight: 600; margin-top: 6px;")
+        raiz.addWidget(et)
         self.tabla_pres = QTableWidget(0, 4)
-        self.tabla_pres.setHorizontalHeaderLabels(["Nombre", "Equivale a", "Precio", "Por defecto"])
-        self.tabla_pres.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.tabla_pres.setHorizontalHeaderLabels(
+            ["Nombre", "= unidades", "Precio", "Por defecto"])
+        cab = self.tabla_pres.horizontalHeader()
+        cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for c in (1, 2, 3):
+            cab.setSectionResizeMode(c, QHeaderView.ResizeMode.Fixed)
+        self.tabla_pres.setColumnWidth(1, 120)
+        self.tabla_pres.setColumnWidth(2, 130)
+        self.tabla_pres.setColumnWidth(3, 100)
         self.tabla_pres.verticalHeader().setVisible(False)
-        self.tabla_pres.setMaximumHeight(150)
+        self.tabla_pres.verticalHeader().setDefaultSectionSize(40)
+        self.tabla_pres.setMinimumHeight(130)
         raiz.addWidget(self.tabla_pres)
+        ayuda_p = QLabel("«= unidades»: cuántas unidades sueltas trae una (ej. 1 canastilla = 24).")
+        ayuda_p.setObjectName("ayuda")
+        ayuda_p.setWordWrap(True)
+        raiz.addWidget(ayuda_p)
         fila_pres = QHBoxLayout()
         b_add = QPushButton("Agregar presentación")
         b_add.clicked.connect(lambda: self._fila_presentacion())
@@ -136,11 +154,7 @@ class DialogoProducto(QDialog):
         self._aviso.hide()
         raiz.addWidget(self._aviso)
 
-        botones = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        botones.button(QDialogButtonBox.StandardButton.Save).setText("Guardar")
-        botones.button(QDialogButtonBox.StandardButton.Save).setObjectName("primario")
+        botones = botonera("Guardar")
         botones.accepted.connect(self._guardar)
         botones.rejected.connect(self.reject)
         raiz.addWidget(botones)
@@ -167,7 +181,6 @@ class DialogoProducto(QDialog):
         spin_f.setRange(0.001, 100000)
         spin_f.setDecimals(2)
         spin_f.setValue(factor)
-        spin_f.setSuffix(f"  {self.unidad.currentText() or 'u'}")
         self.tabla_pres.setCellWidget(r, 1, spin_f)
         spin_p = _spin_pesos()
         spin_p.setValue(int(precio))
@@ -224,7 +237,7 @@ class DialogoProducto(QDialog):
         excluir = 0 if self.es_nuevo else self.producto["id"]
         self.servicio.ejecutar(
             ProductoController().sugerir_duplicados, nombre, excluir,
-            al_terminar=self._mostrar_duplicados,
+            al_terminar=self.seguro(self._mostrar_duplicados),
         )
 
     def _mostrar_duplicados(self, parecidos: list) -> None:
@@ -281,13 +294,18 @@ class DialogoStock(QDialog):
         self.modo = modo
         es_ajuste = modo == "ajuste"
         self.setWindowTitle(("Ajustar stock · " if es_ajuste else "Ingresó mercancía · ") + producto["nombre"])
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(440)
 
         raiz = QVBoxLayout(self)
-        raiz.addWidget(QLabel(
-            f"{producto['nombre']}\nStock actual: {producto['stock']:g} {producto['unidad_texto']}"
-        ))
+        raiz.setContentsMargins(20, 20, 20, 16)
+        raiz.setSpacing(12)
+        enc = QLabel(f"{producto['nombre']}\n"
+                     f"Stock actual: {cant_unidad(producto['stock'], producto['unidad_texto'])}")
+        enc.setStyleSheet("font-weight: 600;")
+        raiz.addWidget(enc)
         form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         raiz.addLayout(form)
 
         self.cantidad = QDoubleSpinBox()
@@ -315,10 +333,7 @@ class DialogoStock(QDialog):
         a.setWordWrap(True)
         raiz.addWidget(a)
 
-        botones = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        botones.button(QDialogButtonBox.StandardButton.Ok).setText("Registrar")
-        botones.button(QDialogButtonBox.StandardButton.Ok).setObjectName("primario")
+        botones = botonera("Registrar")
         botones.accepted.connect(self._registrar)
         botones.rejected.connect(self.reject)
         raiz.addWidget(botones)
@@ -359,6 +374,6 @@ class DialogoMovimientos(QDialog):
         if not movimientos:
             raiz.addWidget(QLabel("Este producto todavía no tiene movimientos."))
 
-        cerrar = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        cerrar = botonera_cerrar()
         cerrar.rejected.connect(self.reject)
         raiz.addWidget(cerrar)

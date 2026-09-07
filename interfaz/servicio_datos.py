@@ -45,6 +45,11 @@ class _Tarea(QRunnable):
         self._args = args
         self._kwargs = kwargs
         self.senales = _Senales()
+        # Qt borra el QRunnable al terminar run(); sin esto, el _Senales (que es
+        # de quien sale la señal en cola hacia el hilo de la interfaz) se
+        # destruiría a veces antes de que esa señal se entregue -> "Internal C++
+        # object already deleted". El ServicioDatos lo mantiene vivo a mano.
+        self.setAutoDelete(False)
 
     def run(self) -> None:  # corre en un hilo del pool
         try:
@@ -69,6 +74,7 @@ class ServicioDatos(QObject):
         super().__init__(parent)
         self._pool = QThreadPool.globalInstance()
         self.cache = Cache()
+        self._vivas: set[_Tarea] = set()   # tareas en vuelo, para que no las recoja el GC
 
     def ejecutar(
         self,
@@ -84,10 +90,15 @@ class ServicioDatos(QObject):
         la interfaz, así que pueden tocar widgets sin problema.
         """
         tarea = _Tarea(fn, args, kwargs)
+        self._vivas.add(tarea)
         if al_terminar is not None:
             tarea.senales.termino.connect(al_terminar)
         if al_fallar is not None:
             tarea.senales.fallo.connect(al_fallar)
+        # Al final del todo, soltar la referencia (después de correr los slots de
+        # arriba: durante la emisión Qt sostiene al emisor, así que es seguro).
+        tarea.senales.termino.connect(lambda _=None, t=tarea: self._vivas.discard(t))
+        tarea.senales.fallo.connect(lambda _=None, t=tarea: self._vivas.discard(t))
         self._pool.start(tarea)
 
     def esperar_a_que_termine_todo(self, ms: int = 5000) -> bool:

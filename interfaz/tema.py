@@ -193,6 +193,17 @@ def qss() -> str:
     QPushButton#peligro {{ color: {PELIGRO}; }}
     QPushButton#peligro:hover {{ border-color: {PELIGRO}; background: {PELIGRO_FONDO}; }}
 
+    /* Botón "×" para quitar una fila (carrito de Vender). */
+    QPushButton#quitarFila {{
+        padding: 0px;
+        border-radius: 6px;
+        color: {TEXTO_SUAVE};
+        font-size: 15pt;
+        border: 1px solid {BORDE};
+        background: {SUPERFICIE};
+    }}
+    QPushButton#quitarFila:hover {{ color: {PELIGRO}; border-color: {PELIGRO}; background: {PELIGRO_FONDO}; }}
+
     QPushButton#enlace {{
         background: transparent; border: none; color: {MARCA_CLARA};
         padding: 4px 6px; text-decoration: underline;
@@ -249,6 +260,16 @@ def qss() -> str:
         background: {SUPERFICIE};
         border: 1px solid {BORDE};
         border-radius: 12px;
+    }}
+    /* Tarjeta que además es un enlace (las cifras de Inicio). */
+    QFrame#tarjetaLink {{
+        background: {SUPERFICIE};
+        border: 1px solid {BORDE};
+        border-radius: 12px;
+    }}
+    QFrame#tarjetaLink:hover {{
+        border-color: {MARCA};
+        background: {SUPERFICIE_2};
     }}
 
     /* ---- Barra lateral ---- */
