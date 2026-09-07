@@ -7,7 +7,7 @@ pantalla Vender no lo deja fiar (eso lo corta el controller).
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QLabel, QMessageBox
+from PySide6.QtWidgets import QMessageBox
 
 from controllers.deuda_controller import DeudaController
 from interfaz import tema
@@ -43,21 +43,24 @@ class PaginaFiado(PaginaBase):
         self.tabla = TablaLista(
             [
                 Columna("Cliente", "nombre", estirar=True),
-                Columna("Teléfono", "telefono"),
-                Columna("Debe", "monto", formato=pesos, alinear_derecha=True),
-                Columna("Estado", "bloqueado", ancho=170,
+                Columna("Teléfono", "telefono", ancho=150),
+                Columna("Debe", "monto", formato=pesos, alinear_derecha=True, ancho=130),
+                Columna("Estado", "bloqueado", ancho=180,
                         formato=lambda v: "Bloqueado por mora" if v else "",
                         color=lambda f: tema.PELIGRO if f.get("bloqueado") else None),
             ],
-            placeholder="Busca un cliente…",
-            buscar_en=("identificacion", "nombre"),
+            placeholder="Busca un cliente por nombre o teléfono…",
+            buscar_en=("telefono", "nombre"),
+            vacio="Nadie te debe nada ahora mismo.",
         )
+        self.tabla.con_acciones([("Ver deuda y abonar", self._abrir_cliente)])
+        self.tabla.con_resumen(lambda filas: f"{pesos(sum(f['monto'] for f in filas))} en total")
         self.tabla.elegida.connect(self._abrir_cliente)
         self.agregar(self.tabla, estirar=1)
 
-        self._resumen = QLabel("")
-        self._resumen.setObjectName("subtitulo")
-        self.contenido.addWidget(self._resumen)
+    def al_entrar(self) -> None:
+        super().al_entrar()
+        self.tabla.enfocar_busqueda()
 
     def refrescar(self) -> None:
         self.servicio.ejecutar(
@@ -68,11 +71,6 @@ class PaginaFiado(PaginaBase):
 
     def _datos(self, filas: list[dict]) -> None:
         self.tabla.cargar(filas)
-        total = sum(f["monto"] for f in filas)
-        self._resumen.setText(
-            f"{len(filas)} clientes te deben {pesos(total)} en total"
-            if filas else "Nadie te debe nada ahora mismo."
-        )
 
     def _asegurar_motor(self):
         if self._motor is None:

@@ -52,8 +52,13 @@ class PaginaHistorial(PaginaBase):
             ],
             placeholder="Busca en el historial…",
             buscar_en=("involucrados", "descripcion"),
+            vacio="Todavía no ha pasado nada que registrar.",
         )
         self.agregar(self.tabla, estirar=1)
+
+    def al_entrar(self) -> None:
+        super().al_entrar()
+        self.tabla.enfocar_busqueda()
 
     def _set_tipo(self, clave: str) -> None:
         self._tipo = clave

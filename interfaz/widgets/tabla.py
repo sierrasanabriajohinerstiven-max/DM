@@ -1,8 +1,9 @@
 """Tabla de solo lectura sobre una lista de diccionarios.
 
-La usan Inventario, Clientes, Facturas, Historial: todas muestran una lista que
-se filtra en memoria y de la que se elige una fila. Cada pantalla solo define
-sus columnas y le pasa las filas ya cargadas.
+La usan Inventario, Clientes, Fiado, Facturas, Historial, Configuración. Cada
+pantalla define sus columnas y le pasa las filas ya cargadas. La tabla se
+encarga de: buscar, ordenar al hacer clic en una cabecera, el menú de clic
+derecho, el estado vacío y el contador de abajo.
 """
 
 from __future__ import annotations
@@ -10,18 +11,21 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMenu,
+    QStackedLayout,
     QTableView,
     QVBoxLayout,
     QWidget,
 )
 
-from interfaz.util import ordenar_por_busqueda
+from interfaz import iconos, tema
+from interfaz.util import normalizar_texto, ordenar_por_busqueda
 
 
 class Columna:
@@ -35,6 +39,7 @@ class Columna:
         ancho: int | None = None,
         estirar: bool = False,
         color: Callable[[dict], str | None] | None = None,
+        orden: Callable[[dict], Any] | None = None,
     ):
         self.titulo = titulo
         self.clave = clave
@@ -43,6 +48,8 @@ class Columna:
         self.ancho = ancho
         self.estirar = estirar
         self.color = color
+        #: cómo ordenar por esta columna (por defecto, por el valor de la clave)
+        self.orden = orden or (lambda f: f.get(clave))
 
 
 class _Modelo(QAbstractTableModel):
@@ -105,72 +112,126 @@ class TablaLista(QWidget):
         *,
         placeholder: str = "Buscar…",
         buscar_en: tuple[str, str] = ("codigo", "nombre"),
+        vacio: str = "No hay nada para mostrar.",
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
         self._cols = columnas
         self._clave_codigo, self._clave_nombre = buscar_en
         self._todo: list[dict] = []
+        self._orden_col: int | None = None
+        self._orden_desc = False
+        self._acciones: list[tuple[str, Callable[[dict], None]]] = []
+        self._resumen_pie: Callable[[list[dict]], str] | None = None
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(10)
 
+        # --- búsqueda con lupa ---
         self.busqueda = QLineEdit()
         self.busqueda.setPlaceholderText(placeholder)
         self.busqueda.setClearButtonEnabled(True)
-        self.busqueda.textChanged.connect(lambda _: self._filtrar())
+        self.busqueda.addAction(iconos.icono("buscar", tema.TEXTO_TENUE, 18),
+                                QLineEdit.ActionPosition.LeadingPosition)
+        self.busqueda.textChanged.connect(lambda _: self._render())
         lay.addWidget(self.busqueda)
 
+        # --- tabla y estado vacío, apilados ---
+        self._pila = QStackedLayout()
         self._modelo = _Modelo(columnas)
         self.tabla = QTableView()
         self.tabla.setModel(self._modelo)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabla.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.tabla.setAlternatingRowColors(True)
         self.tabla.setShowGrid(False)
+        self.tabla.setWordWrap(False)
+        self.tabla.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tabla.customContextMenuRequested.connect(self._menu_contextual)
         self.tabla.verticalHeader().setVisible(False)
-        self.tabla.verticalHeader().setDefaultSectionSize(38)
+        self.tabla.verticalHeader().setDefaultSectionSize(40)
         self.tabla.doubleClicked.connect(self._doble_clic)
         self.tabla.activated.connect(self._doble_clic)
         self.tabla.selectionModel().currentRowChanged.connect(self._cambio_fila)
 
         cab = self.tabla.horizontalHeader()
         cab.setHighlightSections(False)
+        cab.setSectionsClickable(True)
+        cab.sectionClicked.connect(self._ordenar_por)
         for i, col in enumerate(columnas):
             if col.estirar:
                 cab.setSectionResizeMode(i, QHeaderView.ResizeMode.Stretch)
             elif col.ancho:
-                cab.setSectionResizeMode(i, QHeaderView.ResizeMode.Fixed)
+                cab.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
                 self.tabla.setColumnWidth(i, col.ancho)
             else:
                 cab.setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
-        lay.addWidget(self.tabla, 1)
+        self._pila.addWidget(self.tabla)
 
-        self.contador = QLabel("")
-        self.contador.setObjectName("ayuda")
-        lay.addWidget(self.contador)
+        self._vacio = QLabel(vacio)
+        self._vacio.setObjectName("ayuda")
+        self._vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._vacio.setWordWrap(True)
+        self._pila.addWidget(self._vacio)
 
-    # ------------------------------------------------------------------
+        cont = QWidget()
+        cont.setLayout(self._pila)
+        lay.addWidget(cont, 1)
+
+        pie = QLabel("")
+        pie.setObjectName("ayuda")
+        self.contador = pie
+        lay.addWidget(pie)
+
+    # ------------------------------------------------------------------ config
+
+    def con_acciones(self, acciones: list[tuple[str, Callable[[dict], None]]]) -> None:
+        """Menú de clic derecho: [(texto, funcion(fila)), …]."""
+        self._acciones = acciones
+
+    def con_resumen(self, fn: Callable[[list[dict]], str]) -> None:
+        """Texto de pie que resume las filas a la vista (ej. total en plata)."""
+        self._resumen_pie = fn
+
+    # ------------------------------------------------------------------ datos
 
     def cargar(self, filas: list[dict]) -> None:
         self._todo = filas
-        self._filtrar()
+        self._render()
 
-    def _filtrar(self) -> None:
+    def _render(self) -> None:
         texto = self.busqueda.text()
         filas = ordenar_por_busqueda(
             texto, self._todo,
             codigo=lambda f: str(f.get(self._clave_codigo) or ""),
             nombre=lambda f: str(f.get(self._clave_nombre) or ""),
         )
+        # si el usuario eligió una columna para ordenar, manda sobre la relevancia
+        if self._orden_col is not None:
+            clave = self._cols[self._orden_col].orden
+            filas = sorted(filas, key=lambda f: _ordenable(clave(f)), reverse=self._orden_desc)
+
         self._modelo.poner(filas)
+        self._pila.setCurrentIndex(1 if not filas else 0)
+
         total = len(self._todo)
-        self.contador.setText(
-            f"{len(filas)} de {total}" if texto else f"{total} en total"
-        )
+        base = f"{len(filas)} de {total}" if texto else f"{total} en total"
+        extra = f"  ·  {self._resumen_pie(filas)}" if self._resumen_pie and filas else ""
+        self.contador.setText(base + extra)
         self.seleccion.emit(None)
+
+    def _ordenar_por(self, col: int) -> None:
+        if self._orden_col == col:
+            self._orden_desc = not self._orden_desc
+        else:
+            self._orden_col, self._orden_desc = col, False
+        self.tabla.horizontalHeader().setSortIndicatorShown(True)
+        self.tabla.horizontalHeader().setSortIndicator(
+            col, Qt.SortOrder.DescendingOrder if self._orden_desc else Qt.SortOrder.AscendingOrder)
+        self._render()
+
+    # ------------------------------------------------------------------ eventos
 
     def fila_activa(self) -> dict | None:
         idx = self.tabla.currentIndex()
@@ -183,3 +244,40 @@ class TablaLista(QWidget):
 
     def _cambio_fila(self, actual: QModelIndex, _previo: QModelIndex) -> None:
         self.seleccion.emit(self._modelo.fila(actual.row()) if actual.isValid() else None)
+
+    def _menu_contextual(self, punto) -> None:
+        if not self._acciones:
+            return
+        idx = self.tabla.indexAt(punto)
+        fila = self._modelo.fila(idx.row())
+        if fila is None:
+            return
+        self.tabla.selectRow(idx.row())
+        menu = QMenu(self)
+        for texto, fn in self._acciones:
+            act = QAction(texto, menu)
+            act.triggered.connect(lambda _=False, f=fila, g=fn: g(f))
+            menu.addAction(act)
+        menu.exec(self.tabla.viewport().mapToGlobal(punto))
+
+    def keyPressEvent(self, e) -> None:
+        if e.key() == Qt.Key.Key_Escape and self.busqueda.text():
+            self.busqueda.clear()
+            return
+        super().keyPressEvent(e)
+
+    def enfocar_busqueda(self) -> None:
+        self.busqueda.setFocus()
+        self.busqueda.selectAll()
+
+
+def _ordenable(v):
+    """Clave de orden robusta: None al final, números como números, texto sin
+    tildes ni mayúsculas."""
+    if v is None:
+        return (2, 0.0, "")
+    if isinstance(v, bool):
+        return (1, float(v), "")
+    if isinstance(v, (int, float)):
+        return (0, float(v), "")
+    return (1, 0.0, normalizar_texto(str(v)))

@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
 from controllers.venta_controller import VentaController
+from interfaz import iconos, tema
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, ordenar_por_busqueda, pesos
 
@@ -156,6 +157,11 @@ class PaginaVender(PaginaBase):
 
         self._recalcular()
 
+    def al_entrar(self) -> None:
+        super().al_entrar()
+        self._campo_busqueda.setFocus()
+        self._campo_busqueda.selectAll()
+
     # ---------------------------------------------------------------- panels
 
     def _panel_busqueda(self) -> QWidget:
@@ -166,8 +172,11 @@ class PaginaVender(PaginaBase):
         lay.setSpacing(10)
 
         self._campo_busqueda = QLineEdit()
-        self._campo_busqueda.setPlaceholderText("Busca un producto por nombre o código…")
+        self._campo_busqueda.setPlaceholderText("Busca por nombre o código, o escanea el código de barras…")
         self._campo_busqueda.setClearButtonEnabled(True)
+        self._campo_busqueda.addAction(iconos.icono("buscar", tema.TEXTO_TENUE, 18),
+                                       QLineEdit.ActionPosition.LeadingPosition)
+        self._campo_busqueda.returnPressed.connect(self._enter_busqueda)
         lay.addWidget(self._campo_busqueda)
 
         self._resultados = QListWidget()
@@ -194,15 +203,15 @@ class PaginaVender(PaginaBase):
             ["Producto", "Presentación", "Cant.", "Precio", "Subtotal", ""]
         )
         self._tabla.verticalHeader().setVisible(False)
-        self._tabla.verticalHeader().setDefaultSectionSize(48)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setShowGrid(False)
         self._tabla.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._tabla.verticalHeader().setDefaultSectionSize(58)
         cab = self._tabla.horizontalHeader()
         cab.setStretchLastSection(False)
         cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col, ancho in ((1, 150), (2, 70), (3, 120), (4, 95), (5, 40)):
+        for col, ancho in ((1, 152), (2, 74), (3, 104), (4, 96), (5, 38)):
             cab.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
             self._tabla.setColumnWidth(col, ancho)
         lay.addWidget(self._tabla, 1)
@@ -266,11 +275,18 @@ class PaginaVender(PaginaBase):
         self._ayuda_cliente.setObjectName("ayuda")
         lay.addWidget(self._ayuda_cliente)
 
+        fila_botones = QHBoxLayout()
+        fila_botones.setSpacing(10)
+        self._btn_cancelar = QPushButton("Cancelar venta")
+        self._btn_cancelar.setObjectName("peligro")
+        self._btn_cancelar.clicked.connect(self._cancelar_venta)
+        fila_botones.addWidget(self._btn_cancelar)
         self._btn_cobrar = QPushButton("Cobrar")
         self._btn_cobrar.setObjectName("primario")
         self._btn_cobrar.setMinimumHeight(44)
         self._btn_cobrar.clicked.connect(self._cobrar)
-        lay.addWidget(self._btn_cobrar)
+        fila_botones.addWidget(self._btn_cobrar, 1)
+        lay.addLayout(fila_botones)
 
         return caja
 
@@ -336,12 +352,37 @@ class PaginaVender(PaginaBase):
         if isinstance(producto, dict):
             self._agregar(producto)
 
+    def _enter_busqueda(self) -> None:
+        """Enter en el buscador: si hay un producto cuyo código de barras es
+        exactamente lo escrito (lo típico de un lector), lo agrega; si no,
+        agrega el primer resultado de la lista."""
+        texto = self._campo_busqueda.text().strip()
+        if not texto:
+            return
+        exacto = next((p for p in self._catalogo if p.get("codigo_barras") == texto), None)
+        if exacto is None and self._resultados.count() == 1:
+            exacto = self._resultados.item(0).data(Qt.ItemDataRole.UserRole)
+        elif exacto is None and self._resultados.count() >= 1:
+            exacto = self._resultados.item(0).data(Qt.ItemDataRole.UserRole)
+        if isinstance(exacto, dict):
+            self._agregar(exacto)
+            self._campo_busqueda.clear()
+            self._campo_busqueda.setFocus()
+
     # ---------------------------------------------------------------- carrito
 
+    def _cancelar_venta(self) -> None:
+        if self._lineas and QMessageBox.question(
+            self, "Cancelar venta", "¿Vaciar el carrito y empezar de cero?",
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self._limpiar()
+
     def _agregar(self, producto: dict) -> None:
-        # Si ya está, solo sube la cantidad de esa línea.
+        # Si ya está en la misma presentación, solo sube la cantidad.
         for linea in self._lineas:
-            if linea.producto["id"] == producto["id"] and linea.combo.currentData() is None:
+            if (linea.producto["id"] == producto["id"]
+                    and linea.combo.currentData() is None):
                 linea.cant.setValue(linea.cant.value() + 1)
                 return
         linea = _Linea(producto)
@@ -384,28 +425,33 @@ class PaginaVender(PaginaBase):
         if not self._lineas:
             self._lbl_estado.setText("")
         elif recibido > total:
-            self._lbl_estado.setText(f"⚠  Recibes {pesos(recibido - total)} de más.")
-            self._lbl_estado.setStyleSheet("")
+            self._lbl_estado.setText(f"Cambio a devolver:  {pesos(recibido - total)}")
+            self._lbl_estado.setStyleSheet(f"color: {tema.EXITO}; font-weight: 600;")
         elif falta > 0:
             self._lbl_estado.setText(f"Queda debiendo {pesos(falta)} — se anota como fiado.")
+            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA};")
         else:
             self._lbl_estado.setText("Pagado completo.")
+            self._lbl_estado.setStyleSheet(f"color: {tema.EXITO};")
 
         pide_cliente = bool(self._lineas) and falta > 0
         self._lbl_cliente.setVisible(pide_cliente)
         self._cliente.setVisible(pide_cliente)
         self._ayuda_cliente.setVisible(bool(self._lineas))
 
-        puede = bool(self._lineas) and recibido <= total
-        self._btn_cobrar.setEnabled(puede)
+        self._btn_cobrar.setEnabled(bool(self._lineas))
+        self._btn_cancelar.setEnabled(bool(self._lineas))
 
     # ---------------------------------------------------------------- cobrar
 
     def _cobrar(self) -> None:
         items = [linea.a_item() for linea in self._lineas]
-        efectivo = self._efectivo.value()
-        transfer = self._transfer.value()
-        falta = self._total() - efectivo - transfer
+        total = self._total()
+        transfer = min(self._transfer.value(), total)
+        # El efectivo que CUENTA para la venta es como mucho lo que falta tras la
+        # transferencia; lo que el cliente da de más es cambio, no parte del pago.
+        efectivo = min(self._efectivo.value(), max(0, total - transfer))
+        falta = total - efectivo - transfer
 
         cliente_id = self._cliente.currentData() if falta > 0 else None
         if falta > 0 and cliente_id is None:

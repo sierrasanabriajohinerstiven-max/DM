@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from interfaz import tema
 from interfaz.servicio_datos import ServicioDatos
 
 
@@ -63,6 +65,12 @@ class PaginaBase(QWidget):
         cabecera.addWidget(self.btn_actualizar, 0, Qt.AlignmentFlag.AlignTop)
 
         raiz.addLayout(cabecera)
+
+        linea = QFrame()
+        linea.setFixedHeight(1)
+        linea.setStyleSheet(f"background: {tema.BORDE};")
+        raiz.addWidget(linea)
+        raiz.addSpacing(2)
 
         # ---- Contenido (lo llena cada pantalla) ----
         self.contenido = QVBoxLayout()

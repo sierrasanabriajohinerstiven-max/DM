@@ -10,9 +10,9 @@ import os
 
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QDateEdit,
     QFileDialog,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from controllers.recibo_controller import ReciboController
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
+from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
 
 
@@ -39,7 +40,6 @@ class PaginaFacturas(PaginaBase):
         # ---- filtros ----
         barra = QHBoxLayout()
         self._tipo = "todos"
-        from PySide6.QtWidgets import QButtonGroup
         g = QButtonGroup(self)
         for clave, texto in [("todos", "Todo"), ("venta", "Ventas"), ("abono_cliente", "Abonos")]:
             b = QPushButton(texto)
@@ -68,33 +68,34 @@ class PaginaFacturas(PaginaBase):
         # ---- tabla ----
         self.tabla = TablaLista(
             [
-                Columna("Número", "numero", ancho=90),
-                Columna("Fecha", "fecha", ancho=110),
+                Columna("Número", "numero", ancho=95),
+                Columna("Fecha", "fecha", ancho=115),
                 Columna("Tipo", "tipo_etiqueta", ancho=90),
                 Columna("Cliente", "contraparte", estirar=True),
-                Columna("Total", "total", formato=pesos, alinear_derecha=True),
-                Columna("Pendiente", "pendiente",
-                        formato=lambda v: pesos(v) if v else "", alinear_derecha=True),
+                Columna("Total", "total", formato=pesos, alinear_derecha=True, ancho=120,
+                        orden=lambda f: f.get("total") or 0),
+                Columna("Pendiente", "pendiente", ancho=120,
+                        formato=lambda v: pesos(v) if v else "", alinear_derecha=True,
+                        orden=lambda f: f.get("pendiente") or 0),
             ],
             placeholder="Busca por número o por cliente…",
             buscar_en=("numero", "contraparte"),
+            vacio="No hay recibos en ese rango de fechas.",
         )
-        self.tabla.seleccion.connect(lambda f: self._acciones.setEnabled(f is not None))
+        acciones = [
+            ("Ver / Guardar PDF", lambda f: self._documento(f, imprimir=False)),
+            ("Imprimir", lambda f: self._documento(f, imprimir=True)),
+        ]
+        self.tabla.con_acciones(acciones)
+        self.tabla.con_resumen(
+            lambda filas: f"{pesos(sum(f['total'] for f in filas))} facturado"
+            + (f"  ·  {pesos(sum(f['pendiente'] for f in filas))} sin cobrar"
+               if any(f['pendiente'] for f in filas) else ""))
         self.tabla.elegida.connect(lambda f: self._documento(f, imprimir=False))
         self.agregar(self.tabla, estirar=1)
 
-        self._acciones = QFrame()
-        fila = QHBoxLayout(self._acciones)
-        fila.setContentsMargins(0, 0, 0, 0)
-        b1 = QPushButton("Guardar PDF")
-        b1.clicked.connect(lambda: self._documento(self.tabla.fila_activa(), imprimir=False))
-        b2 = QPushButton("Imprimir")
-        b2.clicked.connect(lambda: self._documento(self.tabla.fila_activa(), imprimir=True))
-        fila.addWidget(b1)
-        fila.addWidget(b2)
-        fila.addStretch(1)
-        self.contenido.addWidget(self._acciones)
-        self._acciones.setEnabled(False)
+        self._barra = BarraAcciones(acciones, etiqueta=lambda f: f"Recibo {f['numero']} · {f['contraparte']}")
+        self.contenido.addWidget(self._barra)
 
     # ------------------------------------------------------------------ datos
 

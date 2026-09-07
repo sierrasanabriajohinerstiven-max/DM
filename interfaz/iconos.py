@@ -29,6 +29,8 @@ _TRAZOS = {
     "configuracion": "<circle cx='12' cy='12' r='3'/>"
                      "<path d='M12 3v2.5M12 18.5V21M4.2 7l2.1 1.3M17.7 15.7l2.1 1.3"
                      "M4.2 17l2.1-1.3M17.7 8.3l2.1-1.3M3 12h2.5M18.5 12H21'/>",
+    "buscar":        "<circle cx='10.5' cy='10.5' r='6.5'/><path d='M20 20l-5-5'/>",
+    "mas":           "<path d='M12 5v14M5 12h14'/>",
 }
 
 
