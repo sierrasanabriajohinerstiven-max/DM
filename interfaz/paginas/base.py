@@ -1,0 +1,86 @@
+"""La forma común de todas las pantallas.
+
+Cada apartado abre con:
+  - un TÍTULO grande ("Vender", "Fiado"…), con palabras de tienda; y
+  - UNA FRASE que dice para qué sirve, para alguien que no sabe de tecnología.
+(Plan §8.4.)
+
+Y trae un botón "Actualizar" siempre a mano, por si algo se ve raro (plan §10).
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from interfaz.servicio_datos import ServicioDatos
+
+
+class PaginaBase(QWidget):
+    #: Texto grande de la cabecera. Lo pone cada pantalla.
+    titulo: str = ""
+    #: La frase de "para qué sirve". La pone cada pantalla.
+    proposito: str = ""
+
+    def __init__(self, servicio: ServicioDatos, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.servicio = servicio
+        self._cargada_una_vez = False
+
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(28, 24, 28, 24)
+        raiz.setSpacing(16)
+
+        # ---- Cabecera ----
+        cabecera = QHBoxLayout()
+        cabecera.setSpacing(12)
+
+        textos = QVBoxLayout()
+        textos.setSpacing(2)
+        lbl_titulo = QLabel(self.titulo)
+        lbl_titulo.setObjectName("titulo")
+        textos.addWidget(lbl_titulo)
+        if self.proposito:
+            lbl_prop = QLabel(self.proposito)
+            lbl_prop.setObjectName("subtitulo")
+            lbl_prop.setWordWrap(True)
+            textos.addWidget(lbl_prop)
+        cabecera.addLayout(textos, 1)
+
+        self.btn_actualizar = QPushButton("Actualizar")
+        self.btn_actualizar.setObjectName("enlace")
+        self.btn_actualizar.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_actualizar.clicked.connect(self.refrescar)
+        cabecera.addWidget(self.btn_actualizar, 0, Qt.AlignmentFlag.AlignTop)
+
+        raiz.addLayout(cabecera)
+
+        # ---- Contenido (lo llena cada pantalla) ----
+        self.contenido = QVBoxLayout()
+        self.contenido.setSpacing(12)
+        raiz.addLayout(self.contenido, 1)
+
+    # ------------------------------------------------------------------ ciclo
+
+    def al_entrar(self) -> None:
+        """La ventana principal lo llama cada vez que se muestra esta página.
+
+        La primera vez fuerza una carga; las siguientes solo refrescan si la
+        pantalla lo pide (Historial sí, Inventario no — vive de la caché)."""
+        if not self._cargada_una_vez:
+            self._cargada_una_vez = True
+            self.refrescar()
+
+    def refrescar(self) -> None:
+        """Vuelve a pedir los datos. Cada pantalla lo implementa."""
+
+    # --------------------------------------------------------------- utilidades
+
+    def agregar(self, widget: QWidget, estirar: int = 0) -> None:
+        self.contenido.addWidget(widget, estirar)
