@@ -1,0 +1,500 @@
+"""Vender — la pantalla más usada.
+
+Buscar producto → elegir presentación → cantidad → se suma a la venta.
+Cobrar en efectivo y/o transferencia; lo que falte queda como fiado (y entonces
+sí hace falta un cliente).
+
+La regla la pone el controller (`venta_controller.crear_venta_directa`): valida
+stock en unidad base, corta si el cliente está bloqueado por mora, exige cliente
+solo si queda saldo, y guarda copia del factor y el nombre de la presentación en
+cada línea. Esta pantalla enseña todo eso antes, pero confía en el `{"ok": ...}`.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QSpinBox,
+    QTableWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from controllers.producto_controller import ProductoController
+from controllers.cliente_controller import ClienteController
+from controllers.venta_controller import VentaController
+from interfaz.paginas.base import PaginaBase
+from interfaz.util import ordenar_por_busqueda, pesos
+
+MOSTRADOR = "— Cliente de mostrador —"
+
+
+class _Linea(QWidget):
+    """Una fila del carrito: los widgets de producto + presentación + cantidad +
+    precio. Es un QWidget solo para poder emitir señales; sus widgets se colocan
+    uno por celda en la tabla (no se muestra este contenedor)."""
+
+    cambio = Signal()
+    quitar = Signal(object)
+
+    def __init__(self, producto: dict):
+        super().__init__()
+        self.producto = producto
+
+        self.nombre = QLabel(producto["nombre"])
+        self.nombre.setWordWrap(True)
+        self.nombre.setContentsMargins(6, 0, 6, 0)
+
+        self.combo = QComboBox()
+        self.combo.addItem(f"{producto['unidad_texto']} (suelta)", userData=None)
+        pre_sel = 0
+        for i, pr in enumerate(producto["presentaciones"], start=1):
+            self.combo.addItem(f"{pr['nombre']} × {pr['factor']:g}", userData=pr)
+            if pr["es_predeterminada"]:
+                pre_sel = i
+        self.combo.setCurrentIndex(pre_sel)
+        self.combo.currentIndexChanged.connect(self._presentacion_cambio)
+
+        self.cant = QSpinBox()
+        self.cant.setRange(1, 99999)
+        self.cant.setValue(1)
+        self.cant.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.cant.valueChanged.connect(lambda _: self.cambio.emit())
+
+        self.precio = QSpinBox()
+        self.precio.setRange(0, 99_999_999)
+        self.precio.setSingleStep(50)
+        self.precio.setGroupSeparatorShown(True)
+        self.precio.setPrefix("$ ")
+        self.precio.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.precio.valueChanged.connect(lambda _: self.cambio.emit())
+
+        self.subtotal = QLabel()
+        self.subtotal.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.subtotal.setContentsMargins(6, 0, 10, 0)
+
+        self.btn_quitar = QPushButton("✕")
+        self.btn_quitar.setFixedWidth(34)
+        self.btn_quitar.setObjectName("peligro")
+        self.btn_quitar.setToolTip("Quitar de la venta")
+        self.btn_quitar.clicked.connect(lambda: self.quitar.emit(self))
+
+        self._presentacion_cambio()  # precio inicial
+
+    def celdas(self) -> list[QWidget]:
+        return [self.nombre, self.combo, self.cant, self.precio, self.subtotal, self.btn_quitar]
+
+    # ------------------------------------------------------------------
+
+    def _presentacion_cambio(self) -> None:
+        pr = self.combo.currentData()
+        precio = pr["precio"] if pr else self.producto["precio"]
+        self.precio.setValue(int(round(precio)))
+        self.cambio.emit()
+
+    @property
+    def factor(self) -> float:
+        pr = self.combo.currentData()
+        return float(pr["factor"]) if pr else 1.0
+
+    @property
+    def cantidad_base(self) -> float:
+        return self.cant.value() * self.factor
+
+    def valor(self) -> int:
+        return self.cant.value() * self.precio.value()
+
+    def refrescar_subtotal(self) -> None:
+        self.subtotal.setText(pesos(self.valor()))
+
+    def a_item(self) -> dict:
+        pr = self.combo.currentData()
+        return {
+            "producto_id": self.producto["id"],
+            "cantidad": self.cant.value(),
+            "precio_unitario": self.precio.value(),
+            "factor_presentacion": self.factor,
+            "presentacion_id": pr["id"] if pr else None,
+            "presentacion_nombre": pr["nombre"] if pr else None,
+        }
+
+
+class PaginaVender(PaginaBase):
+    titulo = "Vender"
+    proposito = ("Arma la venta producto por producto, cobra en efectivo o "
+                 "transferencia, y lo que quede sin pagar se anota como fiado.")
+
+    def __init__(self, servicio):
+        super().__init__(servicio)
+        self._catalogo: list[dict] = []
+        self._clientes: list[dict] = []
+        self._lineas: list[_Linea] = []
+        self._motor = None  # MotorFacturas, perezoso
+
+        cuerpo = QHBoxLayout()
+        cuerpo.setSpacing(16)
+        cuerpo.addWidget(self._panel_busqueda(), 2)
+        cuerpo.addWidget(self._panel_venta(), 3)
+        self.contenido.addLayout(cuerpo, 1)
+
+        self._buscar_timer = QTimer(self)
+        self._buscar_timer.setSingleShot(True)
+        self._buscar_timer.setInterval(220)
+        self._buscar_timer.timeout.connect(self._filtrar)
+        self._campo_busqueda.textChanged.connect(lambda _: self._buscar_timer.start())
+
+        self._recalcular()
+
+    # ---------------------------------------------------------------- panels
+
+    def _panel_busqueda(self) -> QWidget:
+        caja = QFrame()
+        caja.setObjectName("tarjeta")
+        lay = QVBoxLayout(caja)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(10)
+
+        self._campo_busqueda = QLineEdit()
+        self._campo_busqueda.setPlaceholderText("Busca un producto por nombre o código…")
+        self._campo_busqueda.setClearButtonEnabled(True)
+        lay.addWidget(self._campo_busqueda)
+
+        self._resultados = QListWidget()
+        self._resultados.setAlternatingRowColors(True)
+        self._resultados.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._resultados.itemActivated.connect(self._agregar_desde_lista)
+        self._resultados.itemDoubleClicked.connect(self._agregar_desde_lista)
+        lay.addWidget(self._resultados, 1)
+
+        ayuda = QLabel("Doble clic (o Enter) para agregar a la venta.")
+        ayuda.setObjectName("ayuda")
+        lay.addWidget(ayuda)
+        return caja
+
+    def _panel_venta(self) -> QWidget:
+        caja = QFrame()
+        caja.setObjectName("tarjeta")
+        lay = QVBoxLayout(caja)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(12)
+
+        self._tabla = QTableWidget(0, 6)
+        self._tabla.setHorizontalHeaderLabels(
+            ["Producto", "Presentación", "Cant.", "Precio", "Subtotal", ""]
+        )
+        self._tabla.verticalHeader().setVisible(False)
+        self._tabla.verticalHeader().setDefaultSectionSize(48)
+        self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._tabla.setShowGrid(False)
+        self._tabla.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        cab = self._tabla.horizontalHeader()
+        cab.setStretchLastSection(False)
+        cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        cab.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        self._tabla.setColumnWidth(1, 140)
+        for c in (2, 3, 4):
+            cab.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
+        cab.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
+        self._tabla.setColumnWidth(5, 40)
+        lay.addWidget(self._tabla, 1)
+
+        self._vacio = QLabel("Todavía no has agregado productos. Búscalos a la izquierda.")
+        self._vacio.setObjectName("ayuda")
+        self._vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self._vacio)
+
+        # ---- Total ----
+        fila_total = QHBoxLayout()
+        fila_total.addStretch(1)
+        fila_total.addWidget(QLabel("Total:"))
+        self._lbl_total = QLabel("$0")
+        self._lbl_total.setObjectName("cifra")
+        fila_total.addWidget(self._lbl_total)
+        lay.addLayout(fila_total)
+
+        # ---- Cobro ----
+        cobro = QHBoxLayout()
+        cobro.setSpacing(10)
+        cobro.addWidget(QLabel("Efectivo"))
+        self._efectivo = QSpinBox()
+        self._efectivo.setRange(0, 999_999_999)
+        self._efectivo.setSingleStep(1000)
+        self._efectivo.setGroupSeparatorShown(True)
+        self._efectivo.setPrefix("$ ")
+        self._efectivo.valueChanged.connect(lambda _: self._recalcular())
+        cobro.addWidget(self._efectivo)
+        cobro.addWidget(QLabel("Transferencia"))
+        self._transfer = QSpinBox()
+        self._transfer.setRange(0, 999_999_999)
+        self._transfer.setSingleStep(1000)
+        self._transfer.setGroupSeparatorShown(True)
+        self._transfer.setPrefix("$ ")
+        self._transfer.valueChanged.connect(lambda _: self._recalcular())
+        cobro.addWidget(self._transfer)
+        self._btn_pago_total = QPushButton("Pagó todo")
+        self._btn_pago_total.clicked.connect(self._pago_total)
+        cobro.addWidget(self._btn_pago_total)
+        cobro.addStretch(1)
+        lay.addLayout(cobro)
+
+        # ---- Estado del pago + cliente ----
+        self._lbl_estado = QLabel("")
+        lay.addWidget(self._lbl_estado)
+
+        fila_cli = QHBoxLayout()
+        fila_cli.setSpacing(10)
+        self._lbl_cliente = QLabel("Cliente")
+        fila_cli.addWidget(self._lbl_cliente)
+        self._cliente = QComboBox()
+        self._cliente.setEditable(True)
+        self._cliente.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self._cliente.addItem(MOSTRADOR, userData=None)
+        fila_cli.addWidget(self._cliente, 1)
+        lay.addLayout(fila_cli)
+        self._ayuda_cliente = QLabel(
+            "Si el cliente va a quedar debiendo, elígelo aquí. Si paga todo, no hace falta."
+        )
+        self._ayuda_cliente.setObjectName("ayuda")
+        lay.addWidget(self._ayuda_cliente)
+
+        self._btn_cobrar = QPushButton("Cobrar")
+        self._btn_cobrar.setObjectName("primario")
+        self._btn_cobrar.setMinimumHeight(44)
+        self._btn_cobrar.clicked.connect(self._cobrar)
+        lay.addWidget(self._btn_cobrar)
+
+        return caja
+
+    # ---------------------------------------------------------------- datos
+
+    def refrescar(self) -> None:
+        self._resultados.clear()
+        self._resultados.addItem("Cargando catálogo…")
+        self.servicio.ejecutar(
+            self._cargar_datos,
+            al_terminar=self._datos_listos,
+            al_fallar=self._error_carga,
+        )
+
+    @staticmethod
+    def _cargar_datos() -> dict:
+        productos = [p for p in ProductoController().listar_dict() if p["stock"] > 0]
+        clientes = [
+            {"id": c.id, "nombre": c.nombre, "identificacion": c.identificacion}
+            for c in ClienteController().listar()
+        ]
+        return {"productos": productos, "clientes": clientes}
+
+    def _datos_listos(self, datos: dict) -> None:
+        self._catalogo = datos["productos"]
+        self._clientes = datos["clientes"]
+        self._cliente.clear()
+        self._cliente.addItem(MOSTRADOR, userData=None)
+        for c in self._clientes:
+            self._cliente.addItem(f"{c['nombre']}  ({c['identificacion']})", userData=c["id"])
+        self._filtrar()
+
+    def _error_carga(self, mensaje: str) -> None:
+        self._resultados.clear()
+        self._resultados.addItem(mensaje)
+
+    # ---------------------------------------------------------------- búsqueda
+
+    def _filtrar(self) -> None:
+        self._resultados.clear()
+        texto = self._campo_busqueda.text()
+        encontrados = ordenar_por_busqueda(
+            texto, self._catalogo,
+            codigo=lambda p: p["codigo"], nombre=lambda p: p["nombre"],
+        )[:60]
+        if not encontrados:
+            self._resultados.addItem("Sin resultados." if texto else "Escribe para buscar.")
+            return
+        for p in encontrados:
+            it = QListWidgetItem(
+                f"{p['nombre']}\n"
+                f"   {p['codigo']}  ·  {pesos(p['precio'])}  ·  "
+                f"quedan {p['stock']:g} {p['unidad_texto']}"
+            )
+            it.setData(Qt.ItemDataRole.UserRole, p)
+            self._resultados.addItem(it)
+
+    def _agregar_desde_lista(self, item: QListWidgetItem) -> None:
+        producto = item.data(Qt.ItemDataRole.UserRole)
+        if isinstance(producto, dict):
+            self._agregar(producto)
+
+    # ---------------------------------------------------------------- carrito
+
+    def _agregar(self, producto: dict) -> None:
+        # Si ya está, solo sube la cantidad de esa línea.
+        for linea in self._lineas:
+            if linea.producto["id"] == producto["id"] and linea.combo.currentData() is None:
+                linea.cant.setValue(linea.cant.value() + 1)
+                return
+        linea = _Linea(producto)
+        linea.cambio.connect(self._recalcular)
+        linea.quitar.connect(self._quitar_linea)
+        self._lineas.append(linea)
+        self._render_tabla()
+        self._recalcular()
+
+    def _quitar_linea(self, linea: _Linea) -> None:
+        self._lineas.remove(linea)
+        self._render_tabla()
+        self._recalcular()
+
+    def _render_tabla(self) -> None:
+        self._tabla.setRowCount(len(self._lineas))
+        for r, linea in enumerate(self._lineas):
+            for c, widget in enumerate(linea.celdas()):
+                self._tabla.setCellWidget(r, c, widget)
+        hay = bool(self._lineas)
+        self._tabla.setVisible(hay)
+        self._vacio.setVisible(not hay)
+
+    # ---------------------------------------------------------------- totales
+
+    def _total(self) -> int:
+        return sum(linea.valor() for linea in self._lineas)
+
+    def _pago_total(self) -> None:
+        self._efectivo.setValue(max(0, self._total() - self._transfer.value()))
+
+    def _recalcular(self) -> None:
+        for linea in self._lineas:
+            linea.refrescar_subtotal()
+        total = self._total()
+        recibido = self._efectivo.value() + self._transfer.value()
+        falta = total - recibido
+        self._lbl_total.setText(pesos(total))
+
+        if not self._lineas:
+            self._lbl_estado.setText("")
+        elif recibido > total:
+            self._lbl_estado.setText(f"⚠  Recibes {pesos(recibido - total)} de más.")
+            self._lbl_estado.setStyleSheet("")
+        elif falta > 0:
+            self._lbl_estado.setText(f"Queda debiendo {pesos(falta)} — se anota como fiado.")
+        else:
+            self._lbl_estado.setText("Pagado completo.")
+
+        pide_cliente = bool(self._lineas) and falta > 0
+        self._lbl_cliente.setVisible(pide_cliente)
+        self._cliente.setVisible(pide_cliente)
+        self._ayuda_cliente.setVisible(bool(self._lineas))
+
+        puede = bool(self._lineas) and recibido <= total
+        self._btn_cobrar.setEnabled(puede)
+
+    # ---------------------------------------------------------------- cobrar
+
+    def _cobrar(self) -> None:
+        items = [linea.a_item() for linea in self._lineas]
+        efectivo = self._efectivo.value()
+        transfer = self._transfer.value()
+        falta = self._total() - efectivo - transfer
+
+        cliente_id = self._cliente.currentData() if falta > 0 else None
+        if falta > 0 and cliente_id is None:
+            QMessageBox.information(
+                self, "Falta el cliente",
+                "El cliente va a quedar debiendo, así que primero elígelo (o "
+                "regístralo en Clientes).",
+            )
+            return
+
+        self._btn_cobrar.setEnabled(False)
+        self._btn_cobrar.setText("Guardando…")
+        self.servicio.ejecutar(
+            VentaController().crear_venta_directa,
+            cliente_id, float(efectivo), float(transfer), items, None,
+            al_terminar=self._venta_hecha,
+            al_fallar=self._venta_fallo,
+        )
+
+    def _venta_fallo(self, mensaje: str) -> None:
+        self._btn_cobrar.setEnabled(True)
+        self._btn_cobrar.setText("Cobrar")
+        QMessageBox.warning(self, "No se pudo cobrar", mensaje)
+
+    def _venta_hecha(self, resultado: dict) -> None:
+        self._btn_cobrar.setText("Cobrar")
+        if not resultado.get("ok"):
+            self._venta_fallo(resultado.get("error", "No se pudo registrar la venta."))
+            return
+
+        consecutivo = resultado["consecutivo"]
+        venta_id = resultado["venta_id"]
+        self._limpiar()
+
+        caja = QMessageBox(self)
+        caja.setWindowTitle("Venta registrada")
+        caja.setText(f"Venta N.º {consecutivo:04d} registrada.")
+        caja.setInformativeText("¿Quieres la factura?")
+        b_pdf = caja.addButton("Guardar PDF", QMessageBox.ButtonRole.AcceptRole)
+        b_imp = caja.addButton("Imprimir", QMessageBox.ButtonRole.ActionRole)
+        caja.addButton("Ahora no", QMessageBox.ButtonRole.RejectRole)
+        caja.exec()
+
+        if caja.clickedButton() is b_pdf:
+            self._factura(venta_id, imprimir=False)
+        elif caja.clickedButton() is b_imp:
+            self._factura(venta_id, imprimir=True)
+
+    def _limpiar(self) -> None:
+        self._lineas.clear()
+        self._render_tabla()
+        self._efectivo.setValue(0)
+        self._transfer.setValue(0)
+        self._cliente.setCurrentIndex(0)
+        self._campo_busqueda.clear()
+        self._recalcular()
+        # el catálogo ya no tiene el stock recién vendido: recargar en segundo plano
+        self.refrescar()
+
+    # ---------------------------------------------------------------- factura
+
+    def _asegurar_motor(self):
+        if self._motor is None:
+            from facturas.impresora import MotorFacturas
+            self._motor = MotorFacturas(self)
+        return self._motor
+
+    def _factura(self, venta_id: int, *, imprimir: bool) -> None:
+        self.servicio.ejecutar(
+            VentaController().datos_factura, venta_id,
+            al_terminar=lambda datos: self._con_factura(datos, imprimir),
+            al_fallar=lambda m: QMessageBox.warning(self, "Factura", m),
+        )
+
+    def _con_factura(self, datos: dict, imprimir: bool) -> None:
+        if not datos.get("ok"):
+            QMessageBox.warning(self, "Factura", datos.get("error", "No se pudo armar la factura."))
+            return
+        motor = self._asegurar_motor()
+        if imprimir:
+            motor.imprimir(datos, ventana_padre=self)
+            return
+        from PySide6.QtWidgets import QFileDialog
+        sugerido = f"Factura_{datos['consecutivo']}_{datos['cliente']['nombre'].replace(' ', '_')}.pdf"
+        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar factura", sugerido, "PDF (*.pdf)")
+        if not ruta:
+            return
+        motor.exportar_pdf(
+            datos, ruta,
+            al_terminar=lambda r: QMessageBox.information(self, "Factura", f"Guardada en:\n{r}"),
+            al_fallar=lambda m: QMessageBox.warning(self, "Factura", m),
+        )
