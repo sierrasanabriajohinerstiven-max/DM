@@ -66,6 +66,7 @@ class VentanaPrincipal(QMainWindow):
         from controllers.historial_controller import HistorialController
         from controllers.backup_controller import BackupController
 
+        from interfaz.paginas.inicio import PaginaInicio
         from interfaz.paginas.vender import PaginaVender
         from interfaz.paginas.inventario import PaginaInventario
         from interfaz.paginas.clientes import PaginaClientes
@@ -76,6 +77,7 @@ class VentanaPrincipal(QMainWindow):
 
         # id -> clase de página real (recibe solo `servicio`). El resto: marcador.
         REALES = {
+            "inicio": PaginaInicio,
             "vender": PaginaVender,
             "inventario": PaginaInventario,
             "clientes": PaginaClientes,
@@ -156,6 +158,8 @@ class VentanaPrincipal(QMainWindow):
             clase_real = REALES.get(spec["id"])
             if clase_real is not None:
                 pagina = clase_real(self.servicio)
+                if hasattr(pagina, "navegar"):
+                    pagina.navegar.connect(self.mostrar)
             else:
                 pagina = PaginaMarcador(
                     self.servicio,
