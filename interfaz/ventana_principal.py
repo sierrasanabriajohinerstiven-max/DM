@@ -1,0 +1,175 @@
+"""La ventana de trabajo: barra lateral + una página por apartado.
+
+Fase 1: todas las páginas son marcadores que solo prueban que la tubería llega
+a la base real. En la Fase 3 se van reemplazando una por una.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
+
+from interfaz import tema
+from interfaz.barra_lateral import BarraLateral
+from interfaz.paginas.marcador import PaginaMarcador
+from interfaz.servicio_datos import ServicioDatos
+from utils.recursos import ruta_recurso
+from utils.tema_ventana import aplicar_barra_titulo_azul
+
+log = logging.getLogger("stith.ui")
+
+ICONO_PATH = ruta_recurso("assets", "icono.ico")
+
+
+class VentanaPrincipal(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.servicio = ServicioDatos(self)
+
+        self.setWindowTitle("Stith")
+        self.setWindowIcon(QIcon(str(ICONO_PATH)))
+        self.resize(1180, 760)
+        self.setMinimumSize(1000, 640)
+
+        central = QWidget()
+        central.setObjectName("lienzo")
+        fila = QHBoxLayout(central)
+        fila.setContentsMargins(0, 0, 0, 0)
+        fila.setSpacing(0)
+
+        self.barra = BarraLateral()
+        self.barra.navego.connect(self.mostrar)
+        fila.addWidget(self.barra)
+
+        self.paginas = QStackedWidget()
+        fila.addWidget(self.paginas, 1)
+        self.setCentralWidget(central)
+
+        self._por_id: dict[str, int] = {}
+        self._construir_paginas()
+
+        self.mostrar("inicio")
+
+    # ------------------------------------------------------------------ páginas
+
+    def _construir_paginas(self) -> None:
+        """Marcadores de Fase 1. Cada uno hace una consulta real distinta para
+        demostrar que TODOS los controllers responden a través del servicio."""
+        from controllers.dashboard_controller import DashboardController
+        from controllers.producto_controller import ProductoController
+        from controllers.cliente_controller import ClienteController
+        from controllers.deuda_controller import DeudaController
+        from controllers.recibo_controller import ReciboController
+        from controllers.historial_controller import HistorialController
+        from controllers.backup_controller import BackupController
+
+        def _fmt_pesos(v) -> str:
+            return f"${float(v or 0):,.0f}".replace(",", ".")
+
+        specs = [
+            dict(
+                id="inicio", titulo="Inicio",
+                proposito="La foto de tu negocio de un vistazo: lo que vendiste hoy, "
+                          "lo que te deben y lo que se está por acabar.",
+                consulta=lambda: DashboardController().resumen(),
+                describir=lambda r: f"Vendido hoy: {_fmt_pesos(r['ventas_hoy']['monto'])}",
+            ),
+            dict(
+                id="vender", titulo="Vender",
+                proposito="Arma la venta producto por producto, cobra en efectivo o "
+                          "transferencia, y lo que quede sin pagar se anota como fiado.",
+                consulta=lambda: ProductoController().listar(),
+                describir=lambda ps: f"{sum(1 for p in ps if p.stock > 0)} productos con stock para vender",
+            ),
+            dict(
+                id="inventario", titulo="Inventario",
+                proposito="Tu catálogo de productos con su precio y sus existencias. "
+                          "El stock no se edita a mano: entra con un ingreso y se corrige con un ajuste.",
+                consulta=lambda: ProductoController().listar_dict(),
+                describir=lambda ps: f"{len(ps)} productos en la base",
+            ),
+            dict(
+                id="clientes", titulo="Clientes",
+                proposito="Tu libreta de clientes. Solo hace falta registrar a alguien "
+                          "cuando va a quedar debiendo o hay que llevarle el pedido.",
+                consulta=lambda: ClienteController().listar(),
+                describir=lambda cs: f"{len(cs)} clientes registrados",
+            ),
+            dict(
+                id="fiado", titulo="Fiado",
+                proposito="Lo que te deben tus clientes y el registro de cuando te pagan. "
+                          "A quien tiene plazos vencidos no lo deja fiar hasta que abone.",
+                consulta=lambda: DeudaController().listar_deudores(),
+                describir=lambda ds: (
+                    f"{len(ds)} clientes deben "
+                    f"{_fmt_pesos(sum(d['monto'] for d in ds))}"
+                ),
+            ),
+            dict(
+                id="facturas", titulo="Facturas",
+                proposito="El libro de todos los recibos: ventas y abonos, con una "
+                          "misma numeración. Se pueden reimprimir o exportar a PDF.",
+                consulta=lambda: ReciboController().listar({}),
+                describir=lambda rs: f"{len(rs)} recibos emitidos",
+            ),
+            dict(
+                id="historial", titulo="Historial",
+                proposito="Todo lo que ha pasado: cada venta, abono, ingreso y ajuste, "
+                          "con su fecha. Solo para consultar.",
+                consulta=lambda: HistorialController().listar(),
+                describir=lambda hs: f"{len(hs)} acciones registradas",
+            ),
+            dict(
+                id="configuracion", titulo="Configuración",
+                proposito="Copias de seguridad de tus datos: crear, restaurar y llevarlas "
+                          "a otro computador.",
+                consulta=lambda: BackupController().resumen(),
+                describir=lambda r: (
+                    f"{r['total']} copias · última: {r['ultima'] or 'ninguna'}"
+                ),
+            ),
+        ]
+
+        for spec in specs:
+            pagina = PaginaMarcador(
+                self.servicio,
+                titulo=spec["titulo"],
+                proposito=spec["proposito"],
+                consulta=spec["consulta"],
+                describir=spec["describir"],
+            )
+            indice = self.paginas.addWidget(pagina)
+            self._por_id[spec["id"]] = indice
+
+    # --------------------------------------------------------------- navegación
+
+    def mostrar(self, id_apartado: str) -> None:
+        indice = self._por_id.get(id_apartado)
+        if indice is None:
+            log.warning("Apartado desconocido: %s", id_apartado)
+            return
+        self.paginas.setCurrentIndex(indice)
+        self.barra.marcar(id_apartado)
+        pagina = self.paginas.currentWidget()
+        if hasattr(pagina, "al_entrar"):
+            pagina.al_entrar()
+
+    # ------------------------------------------------------------------ Windows
+
+    def showEvent(self, event: QEvent) -> None:
+        # Igual que en la app vieja: al mostrarse, Windows recrea la ventana
+        # nativa y el color de la barra de título puesto antes se pierde.
+        super().showEvent(event)
+        aplicar_barra_titulo_azul(self, tema.color_barra_titulo_win32())
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            aplicar_barra_titulo_azul(self, tema.color_barra_titulo_win32())
+
+    def closeEvent(self, event: QEvent) -> None:
+        self.servicio.esperar_a_que_termine_todo(3000)
+        super().closeEvent(event)

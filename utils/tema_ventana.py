@@ -9,8 +9,11 @@ MORADO_BARRA_TITULO = 0x00951D4C  # #4c1d95
 BLANCO_TEXTO = 0x00FFFFFF
 
 
-def aplicar_barra_titulo_azul(ventana) -> bool:
-    """Colorea la barra de titulo nativa de Windows con el morado de marca.
+def aplicar_barra_titulo_azul(ventana, color_colorref: int | None = None) -> bool:
+    """Colorea la barra de titulo nativa de Windows con el color de marca.
+
+    `color_colorref` va en formato COLORREF (0x00BBGGRR); si es None se usa el
+    de la app vieja. La interfaz nueva pasa `interfaz.tema.color_barra_titulo_win32()`.
 
     IMPORTANTE: hay que llamarla con la ventana ya visible, desde `showEvent`.
     Qt recrea la ventana nativa al mostrarla, asi que el HWND que existe en
@@ -25,7 +28,7 @@ def aplicar_barra_titulo_azul(ventana) -> bool:
     try:
         hwnd = int(ventana.winId())
         dwmapi = ctypes.windll.dwmapi
-        color = ctypes.c_int(MORADO_BARRA_TITULO)
+        color = ctypes.c_int(MORADO_BARRA_TITULO if color_colorref is None else color_colorref)
         resultado = dwmapi.DwmSetWindowAttribute(
             hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(color), ctypes.sizeof(color)
         )
