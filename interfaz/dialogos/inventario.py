@@ -97,6 +97,7 @@ class _FilaPresentacion(QWidget):
         b = QPushButton("×")
         b.setObjectName("quitarFila")
         b.setFixedSize(28, 28)
+        b.setAutoDefault(False)
         b.clicked.connect(lambda: self.quitar.emit(self))
         fila.addWidget(b)
 
@@ -144,6 +145,7 @@ class DialogoProducto(DialogoBase):
         self.categoria = QComboBox()
         self.categoria.addItem("— Sin categoría —", userData=None)
         btn_cat = QPushButton("Nueva…")
+        btn_cat.setAutoDefault(False)
         btn_cat.clicked.connect(self._nueva_categoria)
         fila_cat = QHBoxLayout()
         fila_cat.addWidget(self.categoria, 1)
@@ -199,6 +201,7 @@ class DialogoProducto(DialogoBase):
 
         b_add = QPushButton("＋  Agregar una presentación")
         b_add.setObjectName("enlace")
+        b_add.setAutoDefault(False)
         b_add.clicked.connect(lambda: self._fila_presentacion())
         raiz.addWidget(b_add, 0, Qt.AlignmentFlag.AlignLeft)
 

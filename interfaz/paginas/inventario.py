@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton
 
 from controllers.inventario_controller import InventarioController
 from controllers.producto_controller import ProductoController
-from interfaz import tema
+from interfaz import iconos, tema
 from interfaz.dialogos.inventario import DialogoMovimientos, DialogoProducto, DialogoStock
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, pesos
@@ -30,8 +30,10 @@ class PaginaInventario(PaginaBase):
 
         # ---- barra de arriba ----
         barra = QHBoxLayout()
-        self._btn_nuevo = QPushButton("Nuevo producto")
+        self._btn_nuevo = QPushButton("  Nuevo producto")
         self._btn_nuevo.setObjectName("primario")
+        self._btn_nuevo.setIcon(iconos.icono("mas", "#FFFFFF", 18))
+        self._btn_nuevo.setToolTip("Agregar un producto  (Ctrl+N)")
         self._btn_nuevo.clicked.connect(self._nuevo)
         barra.addWidget(self._btn_nuevo)
         barra.addStretch(1)
@@ -86,6 +88,9 @@ class PaginaInventario(PaginaBase):
         self._barra.mostrar_para(fila)
 
     # ------------------------------------------------------------------ acciones
+
+    def accion_nueva(self) -> None:
+        self._nuevo()
 
     def _nuevo(self) -> None:
         if DialogoProducto(self.servicio, None, self).exec():

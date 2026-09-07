@@ -35,10 +35,16 @@ def botonera(
     caja = QDialogButtonBox(flags)
     ok = caja.button(QDialogButtonBox.StandardButton.Ok)
     ok.setText(aceptar)
+    # Enter = aceptar (guardar / registrar / cobrar). Los campos de varias
+    # líneas (QPlainTextEdit) se quedan el Enter, así que no interfiere.
+    ok.setDefault(True)
+    ok.setAutoDefault(True)
     if primario:
         ok.setObjectName("primario")
     if cancelar is not None:
-        caja.button(QDialogButtonBox.StandardButton.Cancel).setText(cancelar)
+        cancel = caja.button(QDialogButtonBox.StandardButton.Cancel)
+        cancel.setText(cancelar)
+        cancel.setAutoDefault(False)
     return caja
 
 
