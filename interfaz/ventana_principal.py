@@ -70,6 +70,9 @@ class VentanaPrincipal(QMainWindow):
         from interfaz.paginas.inventario import PaginaInventario
         from interfaz.paginas.clientes import PaginaClientes
         from interfaz.paginas.fiado import PaginaFiado
+        from interfaz.paginas.facturas import PaginaFacturas
+        from interfaz.paginas.historial import PaginaHistorial
+        from interfaz.paginas.configuracion import PaginaConfiguracion
 
         # id -> clase de página real (recibe solo `servicio`). El resto: marcador.
         REALES = {
@@ -77,6 +80,9 @@ class VentanaPrincipal(QMainWindow):
             "inventario": PaginaInventario,
             "clientes": PaginaClientes,
             "fiado": PaginaFiado,
+            "facturas": PaginaFacturas,
+            "historial": PaginaHistorial,
+            "configuracion": PaginaConfiguracion,
         }
 
         def _fmt_pesos(v) -> str:

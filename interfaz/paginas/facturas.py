@@ -1,0 +1,207 @@
+"""Facturas — el libro de todos los recibos (ventas y abonos).
+
+Comparten una sola numeración. Se pueden volver a ver, reimprimir o exportar a
+PDF, de a uno o un rango entero a una carpeta.
+"""
+
+from __future__ import annotations
+
+import os
+
+from PySide6.QtCore import QDate
+from PySide6.QtWidgets import (
+    QDateEdit,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QProgressDialog,
+    QPushButton,
+)
+
+from controllers.recibo_controller import ReciboController
+from interfaz.paginas.base import PaginaBase
+from interfaz.util import pesos
+from interfaz.widgets.tabla import Columna, TablaLista
+
+
+class PaginaFacturas(PaginaBase):
+    titulo = "Facturas"
+    proposito = ("El libro de todos los recibos: las ventas y los abonos, con la "
+                 "misma numeración. Puedes volver a imprimirlos o guardarlos en PDF.")
+
+    def __init__(self, servicio):
+        super().__init__(servicio)
+        self._motor = None
+        self._lote = None  # estado de una exportación en curso
+
+        # ---- filtros ----
+        barra = QHBoxLayout()
+        self._tipo = "todos"
+        from PySide6.QtWidgets import QButtonGroup
+        g = QButtonGroup(self)
+        for clave, texto in [("todos", "Todo"), ("venta", "Ventas"), ("abono_cliente", "Abonos")]:
+            b = QPushButton(texto)
+            b.setCheckable(True)
+            b.setChecked(clave == "todos")
+            b.clicked.connect(lambda _=False, k=clave: self._set_tipo(k))
+            g.addButton(b)
+            barra.addWidget(b)
+        barra.addSpacing(16)
+        barra.addWidget(QLabel("Desde"))
+        self._desde = QDateEdit(QDate.currentDate().addMonths(-1))
+        self._desde.setCalendarPopup(True)
+        self._desde.dateChanged.connect(lambda _: self.refrescar())
+        barra.addWidget(self._desde)
+        barra.addWidget(QLabel("hasta"))
+        self._hasta = QDateEdit(QDate.currentDate())
+        self._hasta.setCalendarPopup(True)
+        self._hasta.dateChanged.connect(lambda _: self.refrescar())
+        barra.addWidget(self._hasta)
+        barra.addStretch(1)
+        self._btn_exportar = QPushButton("Exportar el rango a una carpeta…")
+        self._btn_exportar.clicked.connect(self._exportar_lote)
+        barra.addWidget(self._btn_exportar)
+        self.contenido.addLayout(barra)
+
+        # ---- tabla ----
+        self.tabla = TablaLista(
+            [
+                Columna("Número", "numero", ancho=90),
+                Columna("Fecha", "fecha", ancho=110),
+                Columna("Tipo", "tipo_etiqueta", ancho=90),
+                Columna("Cliente", "contraparte", estirar=True),
+                Columna("Total", "total", formato=pesos, alinear_derecha=True),
+                Columna("Pendiente", "pendiente",
+                        formato=lambda v: pesos(v) if v else "", alinear_derecha=True),
+            ],
+            placeholder="Busca por número o por cliente…",
+            buscar_en=("numero", "contraparte"),
+        )
+        self.tabla.seleccion.connect(lambda f: self._acciones.setEnabled(f is not None))
+        self.tabla.elegida.connect(lambda f: self._documento(f, imprimir=False))
+        self.agregar(self.tabla, estirar=1)
+
+        self._acciones = QFrame()
+        fila = QHBoxLayout(self._acciones)
+        fila.setContentsMargins(0, 0, 0, 0)
+        b1 = QPushButton("Guardar PDF")
+        b1.clicked.connect(lambda: self._documento(self.tabla.fila_activa(), imprimir=False))
+        b2 = QPushButton("Imprimir")
+        b2.clicked.connect(lambda: self._documento(self.tabla.fila_activa(), imprimir=True))
+        fila.addWidget(b1)
+        fila.addWidget(b2)
+        fila.addStretch(1)
+        self.contenido.addWidget(self._acciones)
+        self._acciones.setEnabled(False)
+
+    # ------------------------------------------------------------------ datos
+
+    def _set_tipo(self, clave: str) -> None:
+        self._tipo = clave
+        self.refrescar()
+
+    def _filtros(self) -> dict:
+        f = {
+            "desde": self._desde.date().toString("yyyy-MM-dd"),
+            "hasta": self._hasta.date().toString("yyyy-MM-dd"),
+        }
+        if self._tipo != "todos":
+            f["tipo"] = self._tipo
+        return f
+
+    def refrescar(self) -> None:
+        self.servicio.ejecutar(
+            ReciboController().listar, self._filtros(),
+            al_terminar=self.tabla.cargar,
+            al_fallar=lambda m: QMessageBox.warning(self, "Facturas", m),
+        )
+
+    # ------------------------------------------------------------------ motor
+
+    def _asegurar_motor(self):
+        if self._motor is None:
+            from facturas.impresora import MotorFacturas
+            self._motor = MotorFacturas(self)
+        return self._motor
+
+    def _documento(self, fila: dict | None, *, imprimir: bool) -> None:
+        if not fila:
+            return
+        self.servicio.ejecutar(
+            ReciboController().datos_impresion, fila["numero_crudo"],
+            al_terminar=lambda d: self._con_documento(d, fila, imprimir),
+            al_fallar=lambda m: QMessageBox.warning(self, "Recibo", m),
+        )
+
+    def _con_documento(self, datos: dict, fila: dict, imprimir: bool) -> None:
+        if not datos.get("ok"):
+            QMessageBox.warning(self, "Recibo",
+                                datos.get("error", "Este recibo no tiene detalle "
+                                          "(su venta fue borrada)."))
+            return
+        motor = self._asegurar_motor()
+        if imprimir:
+            motor.imprimir(datos, ventana_padre=self)
+            return
+        nombre = f"{fila['tipo_etiqueta']}_{fila['numero']}.pdf"
+        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar", nombre, "PDF (*.pdf)")
+        if not ruta:
+            return
+        motor.exportar_pdf(
+            datos, ruta,
+            al_terminar=lambda r: QMessageBox.information(self, "Listo", f"Guardado en:\n{r}"),
+            al_fallar=lambda m: QMessageBox.warning(self, "PDF", m),
+        )
+
+    # ------------------------------------------------------------------ lote
+
+    def _exportar_lote(self) -> None:
+        recibos = list(self.tabla._todo)  # los que están a la vista, con el filtro puesto
+        if not recibos:
+            QMessageBox.information(self, "Exportar", "No hay recibos en ese rango.")
+            return
+        carpeta = QFileDialog.getExistingDirectory(self, "Elige la carpeta para los PDF")
+        if not carpeta:
+            return
+
+        prog = QProgressDialog("Generando PDF…", "Cancelar", 0, len(recibos), self)
+        prog.setWindowTitle("Exportando")
+        prog.setMinimumDuration(0)
+        motor = self._asegurar_motor()
+        estado = {"i": 0, "fallos": 0}
+
+        def siguiente():
+            if prog.wasCanceled() or estado["i"] >= len(recibos):
+                prog.close()
+                QMessageBox.information(
+                    self, "Exportación terminada",
+                    f"{estado['i'] - estado['fallos']} PDF en:\n{carpeta}"
+                    + (f"\n({estado['fallos']} sin detalle, se saltaron)" if estado["fallos"] else ""))
+                return
+            r = recibos[estado["i"]]
+            prog.setValue(estado["i"])
+            self.servicio.ejecutar(
+                ReciboController().datos_impresion, r["numero_crudo"],
+                al_terminar=lambda d: _con(d, r),
+                al_fallar=lambda _m: _saltar(),
+            )
+
+        def _con(datos, r):
+            if not datos.get("ok"):
+                _saltar()
+                return
+            ruta = os.path.join(carpeta, f"{r['tipo_etiqueta']}_{r['numero']}.pdf")
+            motor.exportar_pdf(datos, ruta, al_terminar=lambda _r: _avanzar(),
+                               al_fallar=lambda _m: _saltar())
+
+        def _saltar():
+            estado["fallos"] += 1
+            _avanzar()
+
+        def _avanzar():
+            estado["i"] += 1
+            siguiente()
+
+        siguiente()
