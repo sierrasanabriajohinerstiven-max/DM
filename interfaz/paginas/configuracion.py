@@ -125,11 +125,10 @@ class PaginaConfiguracion(PaginaBase):
         self.servicio.ejecutar(
             self._bc.crear, "manual",
             al_terminar=lambda res: (
-                QMessageBox.information(self, "Copia creada", "Se guardó una copia nueva.")
+                (self.window().avisar("Copia de seguridad creada."), self.refrescar())
                 if res.get("ok") else
                 QMessageBox.warning(self, "Copia", res.get("error", "No se pudo."))),
         )
-        self.refrescar()
 
     def _importar(self) -> None:
         ruta, _ = QFileDialog.getOpenFileName(

@@ -326,6 +326,16 @@ def qss() -> str:
         color: #FFFFFF; font-size: {TAMANO_TITULO + 4}pt; font-weight: 800; letter-spacing: 4px;
     }}
 
+    /* Campana de avisos */
+    QLabel#badge {{
+        background: {ADVERTENCIA}; color: {MARCA_OSCURA};
+        border-radius: 11px; font-size: 9pt; font-weight: 800;
+    }}
+    QLabel#badge[grave="true"] {{ background: {PELIGRO}; color: #FFFFFF; }}
+    QFrame#panelAvisos {{
+        background: {SUPERFICIE}; border: 1px solid {BORDE_FUERTE}; border-radius: 12px;
+    }}
+
     /* ---- Chips de estado (píldoras) ---- */
     QLabel#chipExito       {{ background: {EXITO_FONDO};       color: {EXITO};       border-radius: 11px; padding: 4px 12px; font-weight: 600; }}
     QLabel#chipAdvertencia {{ background: {ADVERTENCIA_FONDO}; color: {ADVERTENCIA}; border-radius: 11px; padding: 4px 12px; font-weight: 600; }}

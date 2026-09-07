@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from interfaz import iconos, tema
+from interfaz.widgets.campana import Campana
 
 APARTADOS = [
     ("inicio", "Inicio"),
@@ -53,7 +54,12 @@ class BarraLateral(QWidget):
         marca.setObjectName("marca")
         marca.setAlignment(Qt.AlignmentFlag.AlignCenter)
         caja.addWidget(marca)
-        caja.addSpacing(20)
+        caja.addSpacing(14)
+
+        self.campana = Campana()
+        self.campana.ir_a.connect(self.navego)
+        caja.addWidget(self.campana)
+        caja.addSpacing(10)
 
         self._grupo = QButtonGroup(self)
         self._grupo.setExclusive(True)

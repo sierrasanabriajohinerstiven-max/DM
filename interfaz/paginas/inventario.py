@@ -50,7 +50,7 @@ class PaginaInventario(PaginaBase):
                 Columna("Mínimo", "stock_minimo",
                         formato=lambda v: f"{v:g}", alinear_derecha=True, ancho=85),
             ],
-            placeholder="Busca por nombre o código, o escanea el código de barras…",
+            placeholder="Busca un producto por nombre o código…",
             vacio="Todavía no tienes productos. Toca «Nuevo producto» para empezar.",
         )
         acciones = [
@@ -63,7 +63,6 @@ class PaginaInventario(PaginaBase):
         self.tabla.con_acciones(acciones)
         self.tabla.seleccion.connect(self._al_seleccionar)
         self.tabla.elegida.connect(self._editar)
-        self.tabla.busqueda.returnPressed.connect(self._buscar_barras)
         self.agregar(self.tabla, estirar=1)
 
         self._barra = BarraAcciones(
@@ -86,44 +85,26 @@ class PaginaInventario(PaginaBase):
     def _al_seleccionar(self, fila) -> None:
         self._barra.mostrar_para(fila)
 
-    def _buscar_barras(self) -> None:
-        """Si lo tecleado/escaneado es exactamente un código de barras, abre ese
-        producto (un lector USB escribe el código y da Enter)."""
-        codigo = self.tabla.busqueda.text().strip()
-        if len(codigo) < 6:
-            return
-        self.servicio.ejecutar(
-            ProductoController().buscar_dict_por_codigo_barras, codigo,
-            al_terminar=self._abrir_por_barras,
-        )
-
-    def _abrir_por_barras(self, prod: dict | None) -> None:
-        if prod is None:
-            return
-        self.tabla.busqueda.clear()
-        if DialogoProducto(self.servicio, prod, self).exec():
-            self.refrescar()
-
     # ------------------------------------------------------------------ acciones
 
     def _nuevo(self) -> None:
-        dlg = DialogoProducto(self.servicio, None, self)
-        if dlg.exec():
+        if DialogoProducto(self.servicio, None, self).exec():
+            self.window().avisar("Producto agregado al inventario.")
             self.refrescar()
 
     def _editar(self, fila: dict | None) -> None:
-        if not fila:
-            return
-        dlg = DialogoProducto(self.servicio, fila, self)
-        if dlg.exec():
+        if fila and DialogoProducto(self.servicio, fila, self).exec():
+            self.window().avisar("Cambios del producto guardados.")
             self.refrescar()
 
     def _ingreso(self, fila: dict | None) -> None:
         if fila and DialogoStock(fila, "produccion", self).exec():
+            self.window().avisar(f"Entró mercancía de «{fila['nombre']}».")
             self.refrescar()
 
     def _ajuste(self, fila: dict | None) -> None:
         if fila and DialogoStock(fila, "ajuste", self).exec():
+            self.window().avisar(f"Stock de «{fila['nombre']}» ajustado.")
             self.refrescar()
 
     def _movimientos(self, fila: dict | None) -> None:
@@ -151,6 +132,7 @@ class PaginaInventario(PaginaBase):
 
     def _resultado_borrar(self, res: dict) -> None:
         if res.get("ok"):
+            self.window().avisar("Producto borrado.", "info")
             self.refrescar()
             return
         detalle = ""
