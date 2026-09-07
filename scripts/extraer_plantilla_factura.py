@@ -32,6 +32,17 @@ CSS_VARS = (25, 30)          # el bloque :root con --azul-oscuro / --azul-medio 
 CSS_FACTURA = (4183, 4786)   # desde el comentario "Factura de venta" hasta ".factura-legal div"
 JS_FACTURA = (2104, 2489)    # helpers + hojaFactura + hojaAbono (sin la parte que toca el DOM del dashboard)
 
+# La factura hereda los nombres "--azul-*" del diseño viejo, pero los valores
+# eran morados. Con el renombre a DM se pasan al azul de la marca (tonos
+# pensados para papel blanco: --azul-oscuro es texto y filetes; --azul-medio se
+# usa de fondo con letra blanca encima).
+COLORES_FACTURA = {
+    "--azul-oscuro": "#1F4E9C",
+    "--azul-medio": "#2E7DFF",
+    "--azul-claro": "#4C93FF",
+    "--verde": "#1E9E5A",
+}
+
 
 def _lineas(archivo: Path, desde: int, hasta: int) -> str:
     todas = archivo.read_text(encoding="utf-8").splitlines()
@@ -53,6 +64,7 @@ def main() -> None:
     js_factura = _lineas(WEB / "dashboard.js", *JS_FACTURA)
 
     _verificar(css_vars, "--azul-oscuro")
+    css_vars = _reemplazar_colores(css_vars, COLORES_FACTURA)
     _verificar(css_factura, ".factura-hoja", ".factura-productos", ".factura-legal")
     _verificar(js_factura, "function hojaFactura", "function hojaAbono", "function repartirEnHojas")
 
@@ -104,6 +116,21 @@ def main() -> None:
     print("Listo. Plantilla en", DESTINO)
     for f in sorted(DESTINO.iterdir()):
         print(f"  {f.name:20} {f.stat().st_size:>8} bytes")
+
+
+def _reemplazar_colores(bloque_root: str, colores: dict[str, str]) -> str:
+    """Cambia el valor de cada `--var: ...;` que esté en `colores`, dejando el
+    resto del bloque igual."""
+    salida = []
+    for linea in bloque_root.splitlines():
+        s = linea.strip()
+        for nombre, valor in colores.items():
+            if s.startswith(f"{nombre}:"):
+                sangria = linea[: len(linea) - len(linea.lstrip())]
+                linea = f"{sangria}{nombre}: {valor};"
+                break
+        salida.append(linea)
+    return "\n".join(salida)
 
 
 def _solo_reglas(bloque_root: str) -> str:
