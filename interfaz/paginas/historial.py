@@ -53,6 +53,7 @@ class PaginaHistorial(PaginaBase):
             placeholder="Busca en el historial…",
             buscar_en=("involucrados", "descripcion"),
             vacio="Todavía no ha pasado nada que registrar.",
+            id_tabla="historial",
         )
         self.agregar(self.tabla, estirar=1)
 

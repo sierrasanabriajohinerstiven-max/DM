@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSettings, Qt, Signal
 from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -113,11 +113,14 @@ class TablaLista(QWidget):
         placeholder: str = "Buscar…",
         buscar_en: tuple[str, str] = ("codigo", "nombre"),
         vacio: str = "No hay nada para mostrar.",
+        id_tabla: str | None = None,
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
         self._cols = columnas
         self._clave_codigo, self._clave_nombre = buscar_en
+        #: si se da, la app recuerda entre sesiones el ancho de las columnas
+        self._id_tabla = id_tabla
         self._todo: list[dict] = []
         self._orden_col: int | None = None
         self._orden_desc = False
@@ -159,14 +162,18 @@ class TablaLista(QWidget):
         cab.setHighlightSections(False)
         cab.setSectionsClickable(True)
         cab.sectionClicked.connect(self._ordenar_por)
+        self._cols_interactivas: list[int] = []
         for i, col in enumerate(columnas):
             if col.estirar:
                 cab.setSectionResizeMode(i, QHeaderView.ResizeMode.Stretch)
             elif col.ancho:
                 cab.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
                 self.tabla.setColumnWidth(i, col.ancho)
+                self._cols_interactivas.append(i)
             else:
                 cab.setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
+        self._restaurar_anchos()
+        cab.sectionResized.connect(self._guardar_ancho)
         self._pila.addWidget(self.tabla)
 
         self._vacio = QLabel(vacio)
@@ -193,6 +200,26 @@ class TablaLista(QWidget):
     def con_resumen(self, fn: Callable[[list[dict]], str]) -> None:
         """Texto de pie que resume las filas a la vista (ej. total en plata)."""
         self._resumen_pie = fn
+
+    # --------------------------------------------------------- ancho de columnas
+
+    def _restaurar_anchos(self) -> None:
+        if not self._id_tabla:
+            return
+        s = QSettings()
+        for i in self._cols_interactivas:
+            ancho = s.value(f"tablas/{self._id_tabla}/col{i}")
+            try:
+                ancho = int(ancho)
+            except (TypeError, ValueError):
+                continue
+            if 40 <= ancho <= 900:
+                self.tabla.setColumnWidth(i, ancho)
+
+    def _guardar_ancho(self, indice: int, _viejo: int, nuevo: int) -> None:
+        if not self._id_tabla or indice not in self._cols_interactivas or nuevo <= 0:
+            return
+        QSettings().setValue(f"tablas/{self._id_tabla}/col{indice}", int(nuevo))
 
     # ------------------------------------------------------------------ datos
 

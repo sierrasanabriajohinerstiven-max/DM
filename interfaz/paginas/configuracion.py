@@ -70,6 +70,7 @@ class PaginaConfiguracion(PaginaBase):
             placeholder="Busca una copia por fecha…",
             buscar_en=("nombre", "fecha"),
             vacio="Todavía no hay copias de seguridad.",
+            id_tabla="copias",
         )
         acciones = [
             ("Restaurar esta copia", self._restaurar),

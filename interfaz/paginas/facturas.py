@@ -81,6 +81,7 @@ class PaginaFacturas(PaginaBase):
             placeholder="Busca por número o por cliente…",
             buscar_en=("numero", "contraparte"),
             vacio="No hay recibos en ese rango de fechas.",
+            id_tabla="facturas",
         )
         acciones = [
             ("Ver / Guardar PDF", lambda f: self._documento(f, imprimir=False)),
