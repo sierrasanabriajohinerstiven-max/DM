@@ -37,6 +37,7 @@ from controllers.venta_controller import VentaController
 from interfaz import iconos, tema
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, ordenar_por_busqueda, pesos
+from interfaz.widgets.etiqueta import EtiquetaCorta
 
 MOSTRADOR = "— Cliente de mostrador —"
 
@@ -53,8 +54,7 @@ class _Linea(QWidget):
         super().__init__()
         self.producto = producto
 
-        self.nombre = QLabel(producto["nombre"])
-        self.nombre.setWordWrap(True)
+        self.nombre = EtiquetaCorta(producto["nombre"])
         self.nombre.setContentsMargins(6, 0, 6, 0)
 
         self.combo = QComboBox()
@@ -67,10 +67,16 @@ class _Linea(QWidget):
         self.combo.setCurrentIndex(pre_sel)
         self.combo.currentIndexChanged.connect(self._presentacion_cambio)
 
+        # En el carrito las celdas son estrechas: los spin van sin flechitas y
+        # con poco relleno. Se puede escribir el número o usar ↑/↓ del teclado.
+        celda_qss = "QSpinBox { padding: 4px 6px; }"
+
         self.cant = QSpinBox()
         self.cant.setRange(1, 99999)
         self.cant.setValue(1)
-        self.cant.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.cant.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.cant.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.cant.setStyleSheet(celda_qss)
         self.cant.valueChanged.connect(lambda _: self.cambio.emit())
 
         self.precio = QSpinBox()
@@ -79,6 +85,8 @@ class _Linea(QWidget):
         self.precio.setGroupSeparatorShown(True)
         self.precio.setPrefix("$ ")
         self.precio.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.precio.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.precio.setStyleSheet(celda_qss)
         self.precio.valueChanged.connect(lambda _: self.cambio.emit())
 
         self.subtotal = QLabel()
@@ -182,6 +190,9 @@ class PaginaVender(PaginaBase):
         self._resultados = QListWidget()
         self._resultados.setAlternatingRowColors(True)
         self._resultados.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._resultados.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._resultados.setWordWrap(False)
+        self._resultados.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._resultados.itemActivated.connect(self._agregar_desde_lista)
         self._resultados.itemDoubleClicked.connect(self._agregar_desde_lista)
         lay.addWidget(self._resultados, 1)
@@ -207,11 +218,13 @@ class PaginaVender(PaginaBase):
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setShowGrid(False)
         self._tabla.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._tabla.verticalHeader().setDefaultSectionSize(58)
+        self._tabla.verticalHeader().setDefaultSectionSize(56)
         cab = self._tabla.horizontalHeader()
         cab.setStretchLastSection(False)
+        cab.setMinimumSectionSize(34)
+        # "Producto" se lleva todo el ancho sobrante; el resto va justo.
         cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col, ancho in ((1, 152), (2, 74), (3, 104), (4, 96), (5, 38)):
+        for col, ancho in ((1, 120), (2, 56), (3, 96), (4, 92), (5, 32)):
             cab.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
             self._tabla.setColumnWidth(col, ancho)
         lay.addWidget(self._tabla, 1)
@@ -341,10 +354,14 @@ class PaginaVender(PaginaBase):
             self._resultados.addItem("Sin resultados." if texto else "Escribe para buscar.")
             return
         for p in encontrados:
+            pred = next((pr for pr in p.get("presentaciones", [])
+                         if pr.get("es_predeterminada")), None)
+            extra = (f"   ·   {pred['nombre']} ×{pred['factor']:g} = {pesos(pred['precio'])}"
+                     if pred else "")
             it = QListWidgetItem(
                 f"{p['nombre']}\n"
                 f"   {p['codigo']}  ·  {pesos(p['precio'])}  ·  "
-                f"quedan {cant_unidad(p['stock'], p['unidad_texto'])}"
+                f"quedan {cant_unidad(p['stock'], p['unidad_texto'])}{extra}"
             )
             it.setData(Qt.ItemDataRole.UserRole, p)
             self._resultados.addItem(it)
