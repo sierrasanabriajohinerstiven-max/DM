@@ -52,7 +52,7 @@ class BarraLateral(QWidget):
         caja.setContentsMargins(0, 18, 0, 14)
         caja.setSpacing(2)
 
-        marca = QLabel("STITH")
+        marca = QLabel("DM")
         marca.setObjectName("marca")
         marca.setAlignment(Qt.AlignmentFlag.AlignCenter)
         caja.addWidget(marca)

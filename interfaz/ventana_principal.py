@@ -29,7 +29,7 @@ class VentanaPrincipal(QMainWindow):
         super().__init__()
         self.servicio = ServicioDatos(self)
 
-        self.setWindowTitle("Stith")
+        self.setWindowTitle("DM")
         self.setWindowIcon(QIcon(str(ICONO_PATH)))
         self.resize(1180, 760)
         self.setMinimumSize(1000, 640)
