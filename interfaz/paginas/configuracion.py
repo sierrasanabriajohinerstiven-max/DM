@@ -1,6 +1,6 @@
 """Configuración — las copias de seguridad de tus datos.
 
-Cada día, al abrir, Stith guarda una copia sola. Aquí puedes hacer una copia a
+Cada día, al abrir, DM guarda una copia sola. Aquí puedes hacer una copia a
 mano, restaurar una anterior, o llevarte una copia a otro computador (USB, nube).
 Todo vive en tu carpeta de Documentos para que la encuentres fácil.
 """
@@ -149,7 +149,7 @@ class PaginaConfiguracion(PaginaBase):
             self, "Restaurar copia",
             f"Vas a reemplazar TODOS los datos de ahora por los de la copia del "
             f"{fila['fecha']}.\n\nSe guarda una copia de lo de ahora por si acaso. "
-            "Después tendrás que cerrar y volver a abrir Stith.\n\n¿Seguir?",
+            "Después tendrás que cerrar y volver a abrir DM.\n\n¿Seguir?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         ) != QMessageBox.StandardButton.Yes:
             return
@@ -158,7 +158,7 @@ class PaginaConfiguracion(PaginaBase):
             al_terminar=lambda res: (
                 QMessageBox.information(
                     self, "Restaurado",
-                    "Listo. Cierra Stith y vuelve a abrirlo para ver los datos restaurados.")
+                    "Listo. Cierra DM y vuelve a abrirlo para ver los datos restaurados.")
                 if res.get("ok") else
                 QMessageBox.warning(self, "Restaurar", res.get("error", "No se pudo."))),
         )
@@ -194,13 +194,13 @@ class PaginaConfiguracion(PaginaBase):
     def _borrar_todo(self) -> None:
         if QMessageBox.warning(
             self, "Borrar todos los datos",
-            "Esto deja Stith como recién instalado: sin productos, sin clientes, "
+            "Esto deja DM como recién instalado: sin productos, sin clientes, "
             "sin ventas ni fiados.\n\nPrimero te va a pedir dónde guardar una copia "
             "de todo (obligatorio). Si no la guardas, no se borra nada.\n\n¿Seguir?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         ) != QMessageBox.StandardButton.Yes:
             return
-        sugerido = f"stith_antes_de_borrar_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+        sugerido = f"dm_antes_de_borrar_{datetime.now():%Y-%m-%d_%H%M%S}.db"
         ruta, _ = QFileDialog.getSaveFileName(
             self, "Guarda la copia obligatoria antes de borrar", sugerido,
             "Base de datos (*.db)")
@@ -212,7 +212,7 @@ class PaginaConfiguracion(PaginaBase):
             al_terminar=lambda res: (
                 QMessageBox.information(
                     self, "Listo",
-                    "Se borró todo. Cierra Stith y vuelve a abrirlo.")
+                    "Se borró todo. Cierra DM y vuelve a abrirlo.")
                 if res.get("ok") else
                 QMessageBox.warning(self, "No se borró", res.get("error", "Falló."))),
         )

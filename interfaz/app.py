@@ -40,11 +40,11 @@ ICONO_PATH = ruta_recurso("assets", "icono.ico")
 
 def _forzar_icono_barra_tareas() -> None:
     # En Windows, sin esto la barra de tareas agrupa por python.exe y muestra
-    # su icono por defecto en vez del de Stith.
+    # su icono por defecto en vez del de DM.
     if sys.platform == "win32":
         import ctypes
 
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Stith.App")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DM.App")
 
 
 def arrancar() -> int:
@@ -56,8 +56,8 @@ def arrancar() -> int:
     _forzar_icono_barra_tareas()
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Stith")
-    app.setApplicationDisplayName("Stith")
+    app.setApplicationName("DM")
+    app.setApplicationDisplayName("DM")
     app.setWindowIcon(QIcon(str(ICONO_PATH)))
 
     tema.aplicar(app)

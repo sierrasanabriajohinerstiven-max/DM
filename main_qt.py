@@ -1,12 +1,8 @@
-"""Punto de entrada de la RECONSTRUCCIÓN (interfaz nativa).
+"""Punto de entrada de DM (interfaz nativa).
 
-Convive con `main.py` (la app vieja, web dentro de Chromium): mientras la nueva
-no iguale a la vieja, las dos se pueden empaquetar. Cuando esté lista, este
-archivo pasa a ser `main.py`.
-
-Hace exactamente los mismos pasos de arranque que la app vieja y en el mismo
-orden — lo único distinto es que al final abre la ventana nativa en vez de la
-web.
+Convive con `main.py` (la app vieja, web dentro de Chromium) mientras se
+termina la reconstrucción. Hace los mismos pasos de arranque y en el mismo
+orden — lo único distinto es que al final abre la ventana nativa.
 """
 
 import logging
@@ -24,7 +20,7 @@ def main() -> None:
     # botón que no hace nada.
     registro.configurar()
     registro.instalar_captura_de_errores()
-    log.info("Iniciando Stith (interfaz nativa). Registro en %s", registro.RUTA_REGISTRO)
+    log.info("Iniciando DM (interfaz nativa). Registro en %s", registro.RUTA_REGISTRO)
 
     init_db()
 

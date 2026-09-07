@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 rem --- Primer arranque: si no existe el entorno virtual, se crea solo. ---
 if not exist "venv\Scripts\python.exe" (
-    echo Primera vez que se abre Stith: preparando el programa...
+    echo Primera vez que se abre DM: preparando el programa...
     echo Esto tarda un par de minutos solo esta vez.
     echo.
 
@@ -36,10 +36,10 @@ if errorlevel 1 (
     if errorlevel 1 (
         echo.
         echo Algo fallo instalando las librerias necesarias. Revisa tu
-        echo conexion a internet e intenta abrir Stith de nuevo.
+        echo conexion a internet e intenta abrir DM de nuevo.
         pause
         exit /b 1
     )
 )
 
-start "" "venv\Scripts\pythonw.exe" main.py
+start "" "venv\Scripts\pythonw.exe" main_qt.py

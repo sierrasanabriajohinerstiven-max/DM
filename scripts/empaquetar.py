@@ -1,4 +1,4 @@
-"""Empaqueta Stith: ejecutable, instalador y (si se pide) un ZIP cifrado.
+"""Empaqueta DM: ejecutable, instalador y (si se pide) un ZIP cifrado.
 
     python scripts\\empaquetar.py              -> ejecutable + instalador
     python scripts\\empaquetar.py --zip        -> ademas, un ZIP cifrado
@@ -19,7 +19,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 DIST = RAIZ / "dist"
-APP = DIST / "Stith"
+APP = DIST / "DM"
 PYTHON = RAIZ / "venv" / "Scripts" / "python.exe"
 
 # Inno Setup se instala en Archivos de programa o, si se instalo "solo para mi"
@@ -39,13 +39,13 @@ def construir_ejecutable() -> None:
     paso("Compilando el ejecutable con PyInstaller")
     # --noconfirm para que no pregunte al sobrescribir una compilacion anterior.
     subprocess.run(
-        [str(PYTHON), "-m", "PyInstaller", "Stith.spec", "--noconfirm"],
+        [str(PYTHON), "-m", "PyInstaller", "DM.spec", "--noconfirm"],
         cwd=RAIZ,
         check=True,
     )
-    if not (APP / "Stith.exe").exists():
-        raise SystemExit("PyInstaller termino pero no aparecio dist\\Stith\\Stith.exe")
-    print(f"Listo: {APP / 'Stith.exe'}")
+    if not (APP / "DM.exe").exists():
+        raise SystemExit("PyInstaller termino pero no aparecio dist\\DM\\DM.exe")
+    print(f"Listo: {APP / 'DM.exe'}")
 
 
 def buscar_iscc() -> Path | None:
@@ -65,8 +65,8 @@ def construir_instalador() -> Path | None:
         )
         return None
 
-    subprocess.run([str(iscc), str(RAIZ / "instalador" / "stith.iss")], check=True)
-    instaladores = sorted(DIST.glob("StithInstalador-*.exe"))
+    subprocess.run([str(iscc), str(RAIZ / "instalador" / "dm.iss")], check=True)
+    instaladores = sorted(DIST.glob("DMInstalador-*.exe"))
     if not instaladores:
         raise SystemExit("Inno Setup termino pero no aparecio el instalador")
     print(f"Listo: {instaladores[-1]}")
