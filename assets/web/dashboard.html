@@ -269,6 +269,16 @@
                         <p>No hay productos registrados todavía.</p>
                     </div>
                 </div>
+                <!-- Con un catalogo de miles de productos, pintar la tabla entera de
+                     una sola vez la hace pesada de recorrer aunque el HTML se arme
+                     rapido: se pagina para que la pantalla nunca tenga mas de un
+                     puñado de filas reales a la vez, sin importar que tan grande
+                     sea el inventario. -->
+                <div class="paginacion-tabla" id="paginacion-inventario" style="display:none;">
+                    <button class="boton-secundario" id="btn-inventario-pagina-anterior">← Anterior</button>
+                    <span id="texto-paginacion-inventario"></span>
+                    <button class="boton-secundario" id="btn-inventario-pagina-siguiente">Siguiente →</button>
+                </div>
             </section>
 
             <!-- ---------- Seccion Clientes ---------- -->
@@ -284,10 +294,6 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                             <input type="text" id="input-buscar-persona" placeholder="Buscar por nombre, documento o dirección..." />
                         </div>
-                    </div>
-                    <div class="campo-modal">
-                        <label>Zona</label>
-                        <select id="filtro-persona-zona"><option value="">Todas</option></select>
                     </div>
                     <div class="campo-modal">
                         <label>Tipo</label>
@@ -496,45 +502,6 @@
                 </div>
             </section>
 
-            <!-- ---------- Seccion Ubicaciones ---------- -->
-            <section class="seccion" id="seccion-ubicaciones">
-                <div class="encabezado-seccion">
-                    <h2>Ubicaciones</h2>
-                </div>
-                <div class="encabezado-seccion">
-                    <div class="campo-busqueda campo-busqueda-ancha">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input type="text" id="input-buscar-ubicacion" placeholder="Buscar por zona, municipio, corregimiento o barrio..." />
-                    </div>
-                    <div class="acciones-encabezado-seccion">
-                        <button class="boton-secundario" id="btn-nueva-zona">Crear zona</button>
-                        <button class="boton-primario" id="btn-nueva-ubicacion">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                            Nueva ubicación
-                        </button>
-                    </div>
-                </div>
-                <div class="tabla-inventario-contenedor">
-                    <table class="tabla-inventario">
-                        <thead>
-                            <tr>
-                                <th>Zona</th><th>Departamento</th><th>Municipio</th>
-                                <th>Centro poblado</th><th>Corregimiento</th><th>Barrio</th><th></th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-ubicaciones-body"></tbody>
-                    </table>
-                    <div class="estado-vacio" id="vacio-busqueda-ubicaciones" style="display:none; padding:40px;">
-                        <p>No se encontraron ubicaciones que coincidan con la búsqueda.</p>
-                    </div>
-                    <div class="estado-vacio" id="vacio-ubicaciones" style="display:none; padding:40px;">
-                        <p>No hay ubicaciones registradas todavía.</p>
-                    </div>
-                </div>
-            </section>
-
-
-
             <!-- ---------- Seccion Historial de acciones ---------- -->
             <section class="seccion" id="seccion-historial">
                 <div class="encabezado-seccion">
@@ -595,6 +562,11 @@
                 <div class="encabezado-seccion">
                     <h2>Configuración</h2>
                 </div>
+                <p class="config-intro">
+                    Ajustes del negocio, no del trabajo del día a día: protege lo que ya
+                    registraste (copias de seguridad) y, si algún día hace falta, deja la
+                    aplicación como recién instalada.
+                </p>
 
                 <!-- Copias de seguridad: antes tenía su propia entrada en el menú.
                      Vive aquí porque es un ajuste del negocio, no una pantalla de
@@ -613,6 +585,14 @@
                             </button>
                         </div>
                     </div>
+                    <p class="ayuda-modal">
+                        Una copia es una foto completa de la base de datos en este momento:
+                        todo el inventario, los clientes, las ventas y las deudas, tal como
+                        están ahora mismo. <strong>Crear copia ahora</strong> guarda una nueva
+                        en el equipo; <strong>Importar copia</strong> reemplaza los datos
+                        actuales por los de un archivo de copia guardado antes (útil si algo
+                        salió mal y hay que volver atrás).
+                    </p>
 
                     <div class="backups-info">
                         <div>
@@ -653,40 +633,20 @@
                     </div>
                 </div>
 
-                <div class="tarjeta panel panel-configuracion">
-                    <div class="panel-header"><h2>Plazo de los fiados</h2></div>
-                    <p class="ayuda-modal">
-                        Días que tiene un cliente para pagar lo que se le fía. De aquí sale
-                        la fecha de vencimiento y el semáforo de colores del listado de
-                        clientes deudores.
-                    </p>
-
-                    <div class="campo-modal campo-plazo">
-                        <label>Días de plazo</label>
-                        <input type="number" id="config-dias-plazo" min="1" max="365" step="1" />
-                    </div>
-
-                    <div class="aviso-vencimiento" id="config-aviso-plazo">
-                        El vencimiento no se guarda con cada deuda: se calcula. Cambiar este
-                        número mueve la fecha de vencimiento de <strong>todas</strong> las
-                        deudas pendientes, también las de meses anteriores.
-                    </div>
-
-                    <p class="texto-error" id="error-config-plazo" style="display:none;"></p>
-                    <p class="mensaje-ok" id="ok-config-plazo" style="display:none;"></p>
-
-                    <button class="boton-primario" id="btn-guardar-plazo">Guardar plazo</button>
-                </div>
-
                 <!-- Aparte y en rojo a propósito: es lo único de la aplicación
                      que destruye datos sin vuelta atrás. -->
                 <div class="tarjeta panel panel-configuracion panel-peligro">
                     <div class="panel-header"><h2>Borrar la base de datos</h2></div>
                     <p class="ayuda-modal">
                         Deja la aplicación como recién instalada: se borran productos,
-                        clientes, ubicaciones, zonas, ventas, deudas e historial.
+                        clientes, ventas, deudas e historial.
                         <strong>Se conservan tus usuarios</strong>, para que puedas seguir
-                        entrando, y los ajustes de esta pantalla.
+                        entrando, y las copias de seguridad que ya tengas guardadas.
+                    </p>
+                    <p class="ayuda-modal">
+                        Es para empezar de cero — por ejemplo, si esta instalación se usó
+                        para hacer pruebas y ahora va a arrancar el negocio real. No hace
+                        falta para el uso normal del día a día.
                     </p>
 
                     <div class="aviso-peligro">
@@ -789,36 +749,47 @@
             </div>
             <div class="campo-modal">
                 <label>Se controla en</label>
-                <input type="text" id="input-unidad-base-producto" list="datalist-unidades-base" placeholder="Ej. unidad, kilogramo, docena..." />
-                <datalist id="datalist-unidades-base">
-                    <option value="unidad"></option>
-                    <option value="gramo"></option>
-                    <option value="kilogramo"></option>
-                    <option value="libra"></option>
-                    <option value="onza"></option>
-                    <option value="arroba"></option>
-                    <option value="tonelada"></option>
-                    <option value="mililitro"></option>
-                    <option value="litro"></option>
-                    <option value="galón"></option>
-                    <option value="metro"></option>
-                    <option value="docena"></option>
-                    <option value="par"></option>
-                    <option value="caja"></option>
-                    <option value="paquete"></option>
-                    <option value="bulto"></option>
-                    <option value="bolsa"></option>
-                    <option value="lata"></option>
-                    <option value="frasco"></option>
-                    <option value="botella"></option>
-                    <option value="sobre"></option>
-                    <option value="rollo"></option>
-                    <option value="atado"></option>
-                    <option value="canasta"></option>
-                    <option value="bandeja"></option>
-                    <option value="porción"></option>
-                </datalist>
-                <p class="ayuda-modal">Escribe la que necesites: no está limitado a esta lista.</p>
+                <select id="input-unidad-base-producto">
+                    <option value="unidad">unidad</option>
+                    <option value="gramo">gramo</option>
+                    <option value="kilogramo">kilogramo</option>
+                    <option value="libra">libra</option>
+                    <option value="onza">onza</option>
+                    <option value="arroba">arroba</option>
+                    <option value="tonelada">tonelada</option>
+                    <option value="mililitro">mililitro</option>
+                    <option value="litro">litro</option>
+                    <option value="galón">galón</option>
+                    <option value="metro">metro</option>
+                    <option value="centímetro">centímetro</option>
+                    <option value="pulgada">pulgada</option>
+                    <option value="docena">docena</option>
+                    <option value="media docena">media docena</option>
+                    <option value="par">par</option>
+                    <option value="caja">caja</option>
+                    <option value="paquete">paquete</option>
+                    <option value="bulto">bulto</option>
+                    <option value="saco">saco</option>
+                    <option value="bolsa">bolsa</option>
+                    <option value="lata">lata</option>
+                    <option value="tarro">tarro</option>
+                    <option value="frasco">frasco</option>
+                    <option value="botella">botella</option>
+                    <option value="garrafa">garrafa</option>
+                    <option value="sobre">sobre</option>
+                    <option value="rollo">rollo</option>
+                    <option value="tira">tira</option>
+                    <option value="atado">atado</option>
+                    <option value="manojo">manojo</option>
+                    <option value="canasta">canasta</option>
+                    <option value="canastilla">canastilla</option>
+                    <option value="bandeja">bandeja</option>
+                    <option value="cubeta">cubeta</option>
+                    <option value="porción">porción</option>
+                    <option value="__otra__">Otra (escribir)…</option>
+                </select>
+                <input type="text" id="input-unidad-base-otra" placeholder="Escribe la unidad" style="display: none; margin-top: 6px;" />
+                <p class="ayuda-modal">Elige de la lista o usa «Otra» para escribir la que necesites.</p>
             </div>
         </div>
         <div class="fila-dos-campos">
@@ -1069,31 +1040,31 @@
             <div class="fila-dos-campos">
                 <div class="campo-modal">
                     <label>Departamento</label>
-                    <select id="natural-departamento"></select>
+                    <input type="text" id="natural-departamento" placeholder="Ej. Santander" />
                 </div>
                 <div class="campo-modal">
                     <label>Municipio</label>
-                    <select id="natural-municipio"></select>
+                    <input type="text" id="natural-municipio" placeholder="Ej. Vélez" />
                 </div>
             </div>
             <div class="fila-dos-campos">
                 <div class="campo-modal">
                     <label>Centro poblado</label>
-                    <select id="natural-centro-poblado"></select>
+                    <input type="text" id="natural-centro-poblado" />
                 </div>
                 <div class="campo-modal">
                     <label>Corregimiento</label>
-                    <select id="natural-corregimiento"></select>
+                    <input type="text" id="natural-corregimiento" />
                 </div>
             </div>
             <div class="fila-dos-campos">
                 <div class="campo-modal">
                     <label>Barrio</label>
-                    <select id="natural-barrio"></select>
+                    <input type="text" id="natural-barrio" />
                 </div>
                 <div class="campo-modal">
                     <label>Zona</label>
-                    <select id="natural-zona"></select>
+                    <input type="text" id="natural-zona" placeholder="Ej. Centro" />
                 </div>
             </div>
         </div>
@@ -1106,72 +1077,6 @@
     </div>
 </div>
 
-<!-- ---------- Modal nueva ubicación ---------- -->
-<!-- ---------- Modal: crear o renombrar una zona ---------- -->
-<div class="overlay-modal" id="overlay-zona">
-    <div class="modal">
-        <h3 id="titulo-modal-zona">Crear zona</h3>
-        <p class="ayuda-modal" id="ayuda-modal-zona">
-            Después le vas agregando ubicaciones desde «Nueva ubicación».
-        </p>
-
-        <div class="campo-modal">
-            <label>Nombre de la zona</label>
-            <input type="text" id="zona-nombre" placeholder="Ej. Zona 10" />
-        </div>
-
-        <p class="texto-error" id="error-zona" style="display:none"></p>
-        <div class="modal-acciones">
-            <button class="boton-secundario" id="btn-cancelar-zona">Cancelar</button>
-            <button class="boton-primario" id="btn-guardar-zona">Guardar</button>
-        </div>
-    </div>
-</div>
-
-<div class="overlay-modal" id="overlay-ubicacion">
-    <div class="modal">
-        <h3 id="titulo-modal-ubicacion">Nueva ubicación</h3>
-        <p class="ayuda-modal">
-            Llena solo lo que aplique: no todos los lugares tienen corregimiento o barrio.
-        </p>
-
-        <div class="campo-modal">
-            <label>Zona</label>
-            <select id="ubicacion-zona"></select>
-        </div>
-
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Departamento</label>
-                <input type="text" id="ubicacion-departamento" placeholder="Ej. Antioquia" />
-            </div>
-            <div class="campo-modal">
-                <label>Municipio</label>
-                <input type="text" id="ubicacion-municipio" placeholder="Ej. Medellín" />
-            </div>
-        </div>
-        <div class="fila-dos-campos">
-            <div class="campo-modal">
-                <label>Centro poblado</label>
-                <input type="text" id="ubicacion-centro-poblado" />
-            </div>
-            <div class="campo-modal">
-                <label>Corregimiento</label>
-                <input type="text" id="ubicacion-corregimiento" />
-            </div>
-        </div>
-        <div class="campo-modal">
-            <label>Barrio</label>
-            <input type="text" id="ubicacion-barrio" />
-        </div>
-
-        <p class="texto-error" id="error-ubicacion" style="display:none"></p>
-        <div class="modal-acciones">
-            <button class="boton-secundario" id="btn-cancelar-ubicacion">Cancelar</button>
-            <button class="boton-primario" id="btn-guardar-ubicacion">Guardar</button>
-        </div>
-    </div>
-</div>
 
 <!-- ---------- Modal: venta directa de la empresa al cliente ---------- -->
 <div class="overlay-modal" id="overlay-venta-directa">

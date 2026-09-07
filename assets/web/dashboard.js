@@ -44,9 +44,6 @@
             // Alta a proposito: por debajo de esto el punto se difumina y vuelve
             // a parecer una mancha. La variedad la dan el tamaño y el halo.
             punto.style.opacity = azar(0.55, 0.95).toFixed(2);
-            punto.style.animationDuration = `${azar(4, 9).toFixed(1)}s`;
-            // Arrancan desfasados para que no suban todos a la vez.
-            punto.style.animationDelay = `-${azar(0, 9).toFixed(1)}s`;
             capa.appendChild(punto);
         }
     })();
@@ -76,32 +73,6 @@
 
     const ETIQUETAS_TIPO_DOCUMENTO = { CC: "CC", CE: "CE", TI: "TI", PA: "Pasaporte", NIT: "NIT" };
 
-    // Zonas disponibles para las fichas. Se eligen de la lista y no se escriben:
-    // teclear una zona nueva era lo que creaba zonas fantasma, y asi aparecio una
-    // sin nombre con clientes dentro.
-    let zonasParaFichas = [];
-
-    function cargarZonasParaFichas() {
-        bridge.listarZonasSimples((json) => {
-            zonasParaFichas = JSON.parse(json);
-        });
-    }
-
-    function llenarSelectZona(id, seleccionada) {
-        const select = document.getElementById(id);
-        const nombres = zonasParaFichas.map((z) => z.nombre);
-        // Si la ficha trae una zona que ya no esta en el catalogo se ofrece igual:
-        // perderla al guardar seria cambiarle la zona a alguien sin avisar.
-        if (seleccionada && !nombres.includes(seleccionada)) nombres.push(seleccionada);
-        select.innerHTML =
-            `<option value="">Sin zona</option>` +
-            nombres
-                .sort((a, b) => a.localeCompare(b, "es"))
-                .map((n) => `<option value="${esc(n)}">${esc(n)}</option>`)
-                .join("");
-        select.value = seleccionada || "";
-    }
-
     // Iconos de las acciones de una fila. Estaban repetidos en cada tabla; aqui
     // los comparten clientes y vendedores, que ahora salen en la misma lista.
     const ICONO_VER = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
@@ -124,12 +95,11 @@
     document.getElementById("fecha-actual").textContent = formatoFecha(new Date());
 
     // ---------- Navegacion del sidebar ----------
-    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "personas", "ubicaciones", "ventas", "facturas", "cartera", "historial", "configuracion"]);
+    const SECCIONES_ACTIVAS = new Set(["dashboard", "inventario", "personas", "ventas", "facturas", "cartera", "historial", "configuracion"]);
     const TITULOS = {
         dashboard: { titulo: "¡Bienvenido!", subtitulo: "Resumen general de tu negocio" },
         inventario: { titulo: "Inventario", subtitulo: "Administra los productos de la tienda" },
         personas: { titulo: "Clientes", subtitulo: "Los clientes con los que trabajas" },
-        ubicaciones: { titulo: "Ubicaciones", subtitulo: "Los lugares donde trabajas, cada uno con su zona" },
         ventas: { titulo: "Ventas", subtitulo: "Registra las ventas directas al cliente" },
         facturas: { titulo: "Facturas", subtitulo: "Consulta e imprime los recibos emitidos" },
         cartera: { titulo: "Cartera", subtitulo: "Lo que te deben los clientes" },
@@ -150,9 +120,15 @@
 
         if (SECCIONES_ACTIVAS.has(nombre)) {
             document.getElementById(`seccion-${nombre}`).classList.add("activa");
-            if (nombre === "inventario") cargarInventario();
+            // Inventario puede traer miles de productos y esa consulta congela
+            // la ventana un momento. `usarCache: true` hace que al volver a
+            // entrar se pinte al instante desde lo que ya está en memoria: en
+            // una app de un solo usuario el inventario solo cambia por acciones
+            // de la propia app (crear/editar/borrar producto, producción,
+            // ajuste, venta) y todas ésas ya vuelven a llamar aquí sin
+            // usarCache. El clic derecho -> Actualizar recarga a la fuerza.
+            if (nombre === "inventario") cargarInventario({ usarCache: true });
             if (nombre === "personas") cargarPersonas();
-            if (nombre === "ubicaciones") cargarUbicaciones();
             if (nombre === "ventas") cargarResumenVentasHoy();
             if (nombre === "facturas") cargarFacturas();
             if (nombre === "cartera") cargarCartera();
@@ -690,102 +666,149 @@
     // ---------- Inventario ----------
     let productosInventario = [];
 
+    // El catalogo puede tener miles de productos: sin paginar, cada busqueda
+    // tendria que pintar (y el navegador que sostener) todas las filas que
+    // coincidan de una vez. Paginando, la tabla nunca tiene mas de un puñado
+    // de filas reales sin importar que tan grande sea el inventario.
+    const PRODUCTOS_POR_PAGINA = 200;
+    let paginaInventario = 0;
+
     function renderizarInventario() {
-        const filtro = document.getElementById("input-buscar-producto").value.trim().toLowerCase();
+        // Sin tildes ni distincion de mayusculas: igual que en Clientes, nadie
+        // va a escribir "Café" con acento para buscarlo, y antes sin esto
+        // "cafe" no encontraba nada.
+        const filtro = normalizarBusqueda(document.getElementById("input-buscar-producto").value.trim());
         const productos = filtro
             ? productosInventario.filter(
                   (p) =>
-                      p.nombre.toLowerCase().includes(filtro) ||
-                      (p.codigo || "").toLowerCase().includes(filtro) ||
-                      (p.codigo_barras || "").toLowerCase().includes(filtro) ||
-                      (p.categoria || "").toLowerCase().includes(filtro)
+                      normalizarBusqueda(p.nombre).includes(filtro) ||
+                      normalizarBusqueda(p.codigo || "").includes(filtro) ||
+                      normalizarBusqueda(p.codigo_barras || "").includes(filtro) ||
+                      normalizarBusqueda(p.categoria || "").includes(filtro)
               )
             : productosInventario;
 
         const tbody = document.getElementById("tabla-inventario-body");
         const vacio = document.getElementById("vacio-inventario");
         const vacioBusqueda = document.getElementById("vacio-busqueda-inventario");
-        tbody.innerHTML = "";
+        const paginacion = document.getElementById("paginacion-inventario");
 
         if (productosInventario.length === 0) {
+            tbody.innerHTML = "";
             vacio.style.display = "block";
             vacioBusqueda.style.display = "none";
+            paginacion.style.display = "none";
             return;
         }
         vacio.style.display = "none";
 
         if (productos.length === 0) {
+            tbody.innerHTML = "";
             vacioBusqueda.style.display = "block";
+            paginacion.style.display = "none";
             return;
         }
         vacioBusqueda.style.display = "none";
 
-        productos.forEach((p) => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${p.codigo || ""}</td>
-                <td>${p.nombre}</td>
-                <td>${p.categoria || "—"}</td>
-                <td>${formatoMoneda(p.precio)}</td>
-                <td class="${p.bajo_stock ? "badge-stock-bajo" : ""}">${p.stock} ${p.unidad_texto || ""}</td>
-                <td>${p.stock_minimo}</td>
-                <td>
-                    <div class="acciones-fila-tabla">
-                        <button class="btn-icono-editar btn-producir icono-css icono-mas" data-id="${p.id}" title="Registrar producción"></button>
-                        <button class="btn-icono-editar btn-ajustar icono-css icono-ajustar" data-id="${p.id}" title="Ajustar stock"></button>
-                        <button class="btn-icono-editar icono-css icono-editar" data-id="${p.id}" title="Editar"></button>
-                        <button class="btn-icono-eliminar icono-css icono-borrar" data-id="${p.id}" title="Eliminar"></button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
+        const totalPaginas = Math.max(1, Math.ceil(productos.length / PRODUCTOS_POR_PAGINA));
+        if (paginaInventario >= totalPaginas) paginaInventario = totalPaginas - 1;
+        if (paginaInventario < 0) paginaInventario = 0;
+        const inicio = paginaInventario * PRODUCTOS_POR_PAGINA;
+        const productosPagina = productos.slice(inicio, inicio + PRODUCTOS_POR_PAGINA);
 
-        tbody.querySelectorAll(".btn-producir").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const p = productosInventario.find((x) => x.id === parseInt(btn.dataset.id, 10));
-                if (p) abrirModalProduccion(p);
-            });
-        });
+        paginacion.style.display = totalPaginas > 1 ? "flex" : "none";
+        document.getElementById("texto-paginacion-inventario").textContent =
+            `Página ${paginaInventario + 1} de ${totalPaginas} (${productos.length} productos)`;
+        document.getElementById("btn-inventario-pagina-anterior").disabled = paginaInventario === 0;
+        document.getElementById("btn-inventario-pagina-siguiente").disabled = paginaInventario >= totalPaginas - 1;
 
-        tbody.querySelectorAll(".btn-ajustar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const p = productosInventario.find((x) => x.id === parseInt(btn.dataset.id, 10));
-                if (p) abrirModalAjuste(p);
-            });
-        });
-
-        // El de editar es el único .btn-icono-editar sin clase propia.
-        tbody.querySelectorAll(".btn-icono-editar:not(.btn-producir):not(.btn-ajustar)").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const producto = productosInventario.find((p) => p.id === parseInt(btn.dataset.id, 10));
-                if (producto) abrirModal(producto);
-            });
-        });
-
-        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                bridge.eliminarProducto(parseInt(btn.dataset.id, 10), (json) => {
-                    const r = JSON.parse(json);
-                    if (!r.ok) {
-                        mostrarAviso(r.titulo, r.error, r.detalles);
-                        return;
-                    }
-                    cargarInventario();
-                    cargarNotificaciones();
-                });
-            });
-        });
+        // Con un catalogo grande (cientos de productos), armar cada <tr> y
+        // meterlo al DOM uno por uno obliga al navegador a recalcular el
+        // layout de la tabla en cada appendChild -- se nota como lentitud al
+        // buscar. Se arma todo el HTML en un solo string y se pinta de una
+        // sola vez, que es una sola pasada de layout sin importar cuantas
+        // filas traiga.
+        tbody.innerHTML = productosPagina
+            .map(
+                (p) => `
+                <tr data-id="${p.id}">
+                    <td>${esc(p.codigo) || ""}</td>
+                    <td>${esc(p.nombre)}</td>
+                    <td>${esc(p.categoria) || "—"}</td>
+                    <td>${formatoMoneda(p.precio)}</td>
+                    <td class="${p.bajo_stock ? "badge-stock-bajo" : ""}">${p.stock} ${esc(p.unidad_texto) || ""}</td>
+                    <td>${p.stock_minimo}</td>
+                    <td>
+                        <div class="acciones-fila-tabla">
+                            <button class="btn-icono-editar btn-producir icono-css icono-mas" title="Registrar producción"></button>
+                            <button class="btn-icono-editar btn-ajustar icono-css icono-ajustar" title="Ajustar stock"></button>
+                            <button class="btn-icono-editar btn-editar-producto icono-css icono-editar" title="Editar"></button>
+                            <button class="btn-icono-eliminar icono-css icono-borrar" title="Eliminar"></button>
+                        </div>
+                    </td>
+                </tr>
+            `
+            )
+            .join("");
     }
 
-    function cargarInventario() {
+    // Un solo listener para toda la tabla, puesto una sola vez (no en cada
+    // render): con cientos de filas, volver a enganchar cuatro listeners por
+    // fila en cada busqueda era el otro punto lento. El boton que se toco se
+    // identifica subiendo hasta la fila (data-id) y mirando que clase trae.
+    document.getElementById("tabla-inventario-body").addEventListener("click", (e) => {
+        const boton = e.target.closest("button");
+        if (!boton) return;
+        const fila = boton.closest("tr[data-id]");
+        if (!fila) return;
+        const producto = productosInventario.find((x) => x.id === parseInt(fila.dataset.id, 10));
+        if (!producto) return;
+
+        if (boton.classList.contains("btn-producir")) {
+            abrirModalProduccion(producto);
+        } else if (boton.classList.contains("btn-ajustar")) {
+            abrirModalAjuste(producto);
+        } else if (boton.classList.contains("btn-editar-producto")) {
+            abrirModal(producto);
+        } else if (boton.classList.contains("btn-icono-eliminar")) {
+            bridge.eliminarProducto(producto.id, (json) => {
+                const r = JSON.parse(json);
+                if (!r.ok) {
+                    mostrarAviso(r.titulo, r.error, r.detalles);
+                    return;
+                }
+                cargarInventario();
+                cargarNotificaciones();
+            });
+        }
+    });
+
+    function cargarInventario(opciones) {
+        if (opciones && opciones.usarCache && productosInventario.length) {
+            renderizarInventario();
+            return;
+        }
         bridge.listarProductos((json) => {
             productosInventario = JSON.parse(json);
             renderizarInventario();
         });
     }
 
-    document.getElementById("input-buscar-producto").addEventListener("input", alDejarDeEscribir(renderizarInventario));
+    document.getElementById("input-buscar-producto").addEventListener(
+        "input",
+        alDejarDeEscribir(() => {
+            paginaInventario = 0; // una busqueda nueva siempre empieza en la primera pagina
+            renderizarInventario();
+        })
+    );
+    document.getElementById("btn-inventario-pagina-anterior").addEventListener("click", () => {
+        paginaInventario -= 1;
+        renderizarInventario();
+    });
+    document.getElementById("btn-inventario-pagina-siguiente").addEventListener("click", () => {
+        paginaInventario += 1;
+        renderizarInventario();
+    });
 
     // ---------- Modal nuevo / editar producto ----------
     const overlay = document.getElementById("overlay-producto");
@@ -873,6 +896,41 @@
         });
     });
 
+    // ----- "Se controla en": desplegable de unidades + opción "Otra" para
+    // escribir una que no esté en la lista. El valor guardado es siempre texto
+    // libre, así que una unidad rara de un producto ya existente se mete sola
+    // en el campo de "Otra" al abrir el formulario.
+    const selectUnidadBase = document.getElementById("input-unidad-base-producto");
+    const inputUnidadOtra = document.getElementById("input-unidad-base-otra");
+
+    function alternarCampoUnidadOtra() {
+        const esOtra = selectUnidadBase.value === "__otra__";
+        inputUnidadOtra.style.display = esOtra ? "block" : "none";
+        if (!esOtra) inputUnidadOtra.value = "";
+    }
+    selectUnidadBase.addEventListener("change", alternarCampoUnidadOtra);
+
+    function fijarUnidadBase(valor) {
+        const unidad = (valor || "unidad").trim();
+        const enLista = [...selectUnidadBase.options].some(
+            (o) => o.value === unidad && o.value !== "__otra__"
+        );
+        if (enLista) {
+            selectUnidadBase.value = unidad;
+        } else {
+            selectUnidadBase.value = "__otra__";
+            inputUnidadOtra.value = unidad;
+        }
+        alternarCampoUnidadOtra();
+    }
+
+    function leerUnidadBase() {
+        if (selectUnidadBase.value === "__otra__") {
+            return inputUnidadOtra.value.trim() || "unidad";
+        }
+        return selectUnidadBase.value;
+    }
+
     // `prellenado` es para el flujo de escaneo: abre el formulario de producto
     // NUEVO (no edición) con el código de barras y, si se encontró en un
     // servicio externo, el nombre ya escritos, para que solo falte revisar y
@@ -896,7 +954,7 @@
         document.getElementById("input-precio-producto").value = producto ? producto.precio : "";
         document.getElementById("input-stock-producto").value = "";
         document.getElementById("input-stock-minimo-producto").value = producto ? producto.stock_minimo : "";
-        document.getElementById("input-unidad-base-producto").value = producto ? producto.unidad_base : "unidad";
+        fijarUnidadBase(producto ? producto.unidad_base : "unidad");
         document.getElementById("fila-nueva-categoria").style.display = "none";
 
         limpiarPresentaciones();
@@ -977,7 +1035,7 @@
         const stock = parseFloat(document.getElementById("input-stock-producto").value) || 0;
         const minimo = parseFloat(document.getElementById("input-stock-minimo-producto").value) || 15;
         const categoriaId = parseInt(document.getElementById("input-categoria-producto").value, 10) || 0;
-        const unidadBase = document.getElementById("input-unidad-base-producto").value;
+        const unidadBase = leerUnidadBase();
         const presentaciones = JSON.stringify(leerPresentaciones());
 
         if (!codigo) return mostrarErrorProducto("El código del producto es obligatorio.");
@@ -1575,308 +1633,6 @@
         });
     }
 
-    // ---------- Ubicaciones (catálogo compartido) ----------
-    let ubicacionesData = [];
-    let ubicacionEditandoId = null;
-
-    function opcionesOrdenadas(lista) {
-        return [...new Set(lista)].sort((a, b) => a.localeCompare(b, "es"));
-    }
-
-    function departamentosUnicos() {
-        return opcionesOrdenadas(ubicacionesData.map((u) => u.departamento));
-    }
-
-    function municipiosDe(departamento) {
-        return opcionesOrdenadas(
-            ubicacionesData.filter((u) => u.departamento === departamento).map((u) => u.municipio)
-        );
-    }
-
-    // Centro poblado, corregimiento y barrio salen del catálogo de Ubicaciones,
-    // igual que departamento y municipio. Siguen siendo opcionales, así que
-    // llevan una opción vacía delante: un desplegable sin ella obligaría a
-    // elegir algo aunque el cliente no tenga barrio.
-    const SIN_ESPECIFICAR = "— Sin especificar —";
-
-    function llenarSelectOpcional(select, opciones, valorActual) {
-        const valores = valorActual && !opciones.includes(valorActual) ? [valorActual, ...opciones] : opciones;
-        select.innerHTML =
-            `<option value="">${SIN_ESPECIFICAR}</option>` +
-            valores.map((v) => `<option value="${v}">${v}</option>`).join("");
-        select.value = valorActual || "";
-    }
-
-    // Cada nivel se filtra por lo elegido en los de arriba. Si arriba no hay nada
-    // elegido, ese nivel no filtra: así la lista nunca sale vacía solo porque el
-    // catálogo no tenga esa combinación exacta registrada.
-    function opcionesNivel(campo, prefix) {
-        const valor = (id) => {
-            const el = document.getElementById(`${prefix}-${id}`);
-            return el ? el.value : "";
-        };
-        const depto = valor("departamento");
-        const muni = valor("municipio");
-        const centro = valor("centro-poblado");
-        const corregimiento = valor("corregimiento");
-
-        let filas = ubicacionesData.filter((u) => u.departamento === depto && u.municipio === muni);
-        if (campo !== "centro_poblado" && centro) {
-            filas = filas.filter((u) => (u.centro_poblado || "") === centro);
-        }
-        if (campo === "barrio" && corregimiento) {
-            filas = filas.filter((u) => (u.corregimiento || "") === corregimiento);
-        }
-        return opcionesOrdenadas(filas.map((u) => u[campo]).filter(Boolean));
-    }
-
-    function refrescarNivelesFinos(prefix, valores) {
-        valores = valores || {};
-        llenarSelectOpcional(
-            document.getElementById(`${prefix}-centro-poblado`),
-            opcionesNivel("centro_poblado", prefix),
-            valores.centro_poblado
-        );
-        llenarSelectOpcional(
-            document.getElementById(`${prefix}-corregimiento`),
-            opcionesNivel("corregimiento", prefix),
-            valores.corregimiento
-        );
-        llenarSelectOpcional(
-            document.getElementById(`${prefix}-barrio`),
-            opcionesNivel("barrio", prefix),
-            valores.barrio
-        );
-    }
-
-    function refrescarSelectoresUbicacionCliente(prefix, departamentoActual, municipioActual, finos) {
-        const selectDepto = document.getElementById(`${prefix}-departamento`);
-        const selectMuni = document.getElementById(`${prefix}-municipio`);
-        const departamentos = departamentosUnicos();
-
-        // Opcionales, como los niveles finos: sin esto, con el catalogo de
-        // Ubicaciones vacio (el caso normal en una tienda recien instalada) el
-        // desplegable de Departamento salia sin ninguna opcion, ni siquiera una
-        // para dejarlo en blanco, y quedaba imposible de usar.
-        llenarSelectOpcional(selectDepto, departamentos, departamentoActual);
-        llenarSelectOpcional(selectMuni, municipiosDe(selectDepto.value), municipioActual);
-        refrescarNivelesFinos(prefix, finos);
-    }
-
-    ["natural"].forEach((prefix) => {
-        document.getElementById(`${prefix}-departamento`).addEventListener("change", (e) => {
-            llenarSelectOpcional(document.getElementById(`${prefix}-municipio`), municipiosDe(e.target.value), null);
-            refrescarNivelesFinos(prefix);
-        });
-        document.getElementById(`${prefix}-municipio`).addEventListener("change", () => {
-            refrescarNivelesFinos(prefix);
-        });
-        // Al cambiar un nivel se rehacen los de abajo, no los de arriba: si no,
-        // elegir un barrio borraría el corregimiento que se acaba de escoger.
-        //
-        // Lo de abajo conserva su valor solo si sigue siendo válido. Sin esa
-        // comprobación, al cambiar de centro poblado quedaba puesto el
-        // corregimiento anterior —que ahí ya no existe— y eso dejaba la lista de
-        // barrios vacía.
-        const rehacerNivel = (campo, id) => {
-            const select = document.getElementById(`${prefix}-${id}`);
-            const opciones = opcionesNivel(campo, prefix);
-            llenarSelectOpcional(select, opciones, opciones.includes(select.value) ? select.value : "");
-        };
-
-        document.getElementById(`${prefix}-centro-poblado`).addEventListener("change", () => {
-            rehacerNivel("corregimiento", "corregimiento");
-            rehacerNivel("barrio", "barrio");
-        });
-        document.getElementById(`${prefix}-corregimiento`).addEventListener("change", () => {
-            rehacerNivel("barrio", "barrio");
-        });
-    });
-
-    // El catalogo es una tabla, con una columna que dice a que zona pertenece cada
-    // lugar. La zona se elige al crear la ubicacion, no fila por fila.
-    let zonasSimples = [];
-
-    function renderizarUbicaciones() {
-        const filtro = document.getElementById("input-buscar-ubicacion").value.trim().toLowerCase();
-        const ubicaciones = filtro
-            ? ubicacionesData.filter((u) =>
-                  [u.zona, u.departamento, u.municipio, u.centro_poblado, u.corregimiento, u.barrio]
-                      .filter(Boolean)
-                      .some((v) => v.toLowerCase().includes(filtro))
-              )
-            : ubicacionesData;
-
-        const tbody = document.getElementById("tabla-ubicaciones-body");
-        const vacio = document.getElementById("vacio-ubicaciones");
-        const vacioBusqueda = document.getElementById("vacio-busqueda-ubicaciones");
-        tbody.innerHTML = "";
-
-        if (ubicacionesData.length === 0) {
-            vacio.style.display = "block";
-            vacioBusqueda.style.display = "none";
-            return;
-        }
-        vacio.style.display = "none";
-
-        if (ubicaciones.length === 0) {
-            vacioBusqueda.style.display = "block";
-            return;
-        }
-        vacioBusqueda.style.display = "none";
-
-        ubicaciones.forEach((u) => {
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-                <td>${
-                    u.zona
-                        ? `<span class="badge-zona">${esc(u.zona)}</span>`
-                        : `<span class="sin-numero">Sin zona</span>`
-                }</td>
-                <td>${esc(u.departamento) || "-"}</td>
-                <td>${esc(u.municipio) || "-"}</td>
-                <td>${esc(u.centro_poblado) || "-"}</td>
-                <td>${esc(u.corregimiento) || "-"}</td>
-                <td>${esc(u.barrio) || "-"}</td>
-                <td>
-                    <div class="acciones-fila-tabla">
-                        <button class="btn-icono-editar" data-id="${u.id}" title="Editar">${ICONO_EDITAR}</button>
-                        <button class="btn-icono-eliminar" data-id="${u.id}" title="Eliminar">${ICONO_ELIMINAR}</button>
-                    </div>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-
-        tbody.querySelectorAll(".btn-icono-editar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const u = ubicacionesData.find((x) => x.id === parseInt(btn.dataset.id, 10));
-                if (u) abrirModalUbicacion(u);
-            });
-        });
-
-        tbody.querySelectorAll(".btn-icono-eliminar").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                bridge.eliminarUbicacion(parseInt(btn.dataset.id, 10), () => cargarUbicaciones());
-            });
-        });
-    }
-
-    function cargarUbicaciones() {
-        bridge.listarZonasSimples((json) => {
-            zonasSimples = JSON.parse(json);
-        });
-        bridge.listarUbicacionesConZona((json) => {
-            ubicacionesData = JSON.parse(json);
-            renderizarUbicaciones();
-        });
-    }
-
-    document.getElementById("input-buscar-ubicacion").addEventListener("input", alDejarDeEscribir(renderizarUbicaciones));
-
-    // ----- Modal de zona: solo el nombre -----
-    const overlayZona = document.getElementById("overlay-zona");
-
-    function abrirModalZona() {
-        document.getElementById("zona-nombre").value = "";
-        document.getElementById("error-zona").style.display = "none";
-        overlayZona.classList.add("abierto");
-    }
-
-    const cerrarModalZona = () => overlayZona.classList.remove("abierto");
-
-    document.getElementById("btn-nueva-zona").addEventListener("click", abrirModalZona);
-    document.getElementById("btn-cancelar-zona").addEventListener("click", cerrarModalZona);
-    overlayZona.addEventListener("click", (e) => { if (e.target === overlayZona) cerrarModalZona(); });
-
-    document.getElementById("btn-guardar-zona").addEventListener("click", () => {
-        const error = document.getElementById("error-zona");
-        const nombre = document.getElementById("zona-nombre").value.trim();
-        if (!nombre) {
-            error.textContent = "Ponle un nombre a la zona.";
-            error.style.display = "block";
-            return;
-        }
-        bridge.crearZona(nombre, "", (json) => {
-            const res = JSON.parse(json);
-            if (!res.ok) {
-                error.textContent = res.error;
-                error.style.display = "block";
-                return;
-            }
-            cerrarModalZona();
-            cargarUbicaciones();
-        });
-    });
-
-    // ----- Modal de ubicacion -----
-    const overlayUbicacion = document.getElementById("overlay-ubicacion");
-
-    function abrirModalUbicacion(ubicacion) {
-        ubicacionEditandoId = ubicacion ? ubicacion.id : null;
-        document.getElementById("titulo-modal-ubicacion").textContent = ubicacion ? "Editar ubicación" : "Nueva ubicación";
-        document.getElementById("btn-guardar-ubicacion").textContent = ubicacion ? "Guardar cambios" : "Guardar";
-
-        // La zona se elige aqui: es el unico momento en que hace falta decidirla.
-        const select = document.getElementById("ubicacion-zona");
-        select.innerHTML =
-            `<option value="">Sin zona</option>` +
-            zonasSimples.map((z) => `<option value="${z.id}">${esc(z.nombre)}</option>`).join("");
-        select.value = ubicacion && ubicacion.zona_id ? String(ubicacion.zona_id) : "";
-
-        document.getElementById("ubicacion-departamento").value = ubicacion ? ubicacion.departamento : "";
-        document.getElementById("ubicacion-municipio").value = ubicacion ? ubicacion.municipio : "";
-        document.getElementById("ubicacion-centro-poblado").value = ubicacion ? ubicacion.centro_poblado || "" : "";
-        document.getElementById("ubicacion-corregimiento").value = ubicacion ? ubicacion.corregimiento || "" : "";
-        document.getElementById("ubicacion-barrio").value = ubicacion ? ubicacion.barrio || "" : "";
-        document.getElementById("error-ubicacion").style.display = "none";
-
-        overlayUbicacion.classList.add("abierto");
-    }
-    const cerrarModalUbicacion = () => overlayUbicacion.classList.remove("abierto");
-
-    document.getElementById("btn-nueva-ubicacion").addEventListener("click", () => abrirModalUbicacion(null));
-    document.getElementById("btn-cancelar-ubicacion").addEventListener("click", cerrarModalUbicacion);
-    overlayUbicacion.addEventListener("click", (e) => { if (e.target === overlayUbicacion) cerrarModalUbicacion(); });
-
-    document.getElementById("btn-guardar-ubicacion").addEventListener("click", () => {
-        const error = document.getElementById("error-ubicacion");
-        const datos = {
-            zona_id: parseInt(document.getElementById("ubicacion-zona").value, 10) || 0,
-            departamento: document.getElementById("ubicacion-departamento").value.trim(),
-            municipio: document.getElementById("ubicacion-municipio").value.trim(),
-            centro_poblado: document.getElementById("ubicacion-centro-poblado").value.trim(),
-            corregimiento: document.getElementById("ubicacion-corregimiento").value.trim(),
-            barrio: document.getElementById("ubicacion-barrio").value.trim(),
-        };
-
-        const alTerminar = (json) => {
-            const res = JSON.parse(json);
-            if (!res.ok) {
-                error.textContent = res.error;
-                error.style.display = "block";
-                return;
-            }
-            // Se queda abierto al crear: casi siempre se cargan varias seguidas de
-            // la misma zona, y cerrarlo obligaria a volver a entrar cada vez.
-            if (ubicacionEditandoId === null) {
-                ["departamento", "municipio", "centro-poblado", "corregimiento", "barrio"].forEach((c) => {
-                    document.getElementById(`ubicacion-${c}`).value = "";
-                });
-                document.getElementById("ubicacion-departamento").focus();
-            } else {
-                cerrarModalUbicacion();
-            }
-            cargarUbicaciones();
-        };
-
-        if (ubicacionEditandoId !== null) {
-            bridge.editarUbicacion(ubicacionEditandoId, JSON.stringify(datos), alTerminar);
-        } else {
-            bridge.crearUbicacion(JSON.stringify(datos), alTerminar);
-        }
-    });
-
     // ---------- Clientes ----------
     let clientesData = [];
     let clienteEditandoId = null;
@@ -1891,10 +1647,8 @@
         // Sin tildes: nadie va a escribir «Martínez» con acento para buscarlo, y
         // hasta ahora sin el acento no aparecia.
         const filtro = normalizarBusqueda(document.getElementById("input-buscar-persona").value.trim());
-        const zona = document.getElementById("filtro-persona-zona").value;
         const tipoTienda = document.getElementById("filtro-persona-tienda").value;
         return personasUnificadas()
-            .filter((p) => !zona || (p.zona || "") === zona)
             .filter((p) => !tipoTienda || (tipoTienda === "tienda" ? p.es_tienda : !p.es_tienda))
             .filter(
                 (p) =>
@@ -1906,8 +1660,6 @@
     }
 
     function renderizarPersonas() {
-        poblarFiltroZonaPersonas();
-
         const todas = personasUnificadas();
         const personas = personasEnPantalla();
 
@@ -2051,12 +1803,7 @@
 
     function cargarPersonas() {
         mostrarVistaPersonas();
-        cargarZonasParaFichas();
         cargarClientes();
-        // El catalogo de Ubicaciones se sigue cargando aqui porque el modal de
-        // "Nuevo cliente" lo usa para sugerir Departamento/Municipio; ya no hay
-        // filtros de ubicacion en esta pantalla que tambien lo necesiten.
-        if (ubicacionesData.length === 0) cargarUbicaciones();
     }
 
     function cargarClientes() {
@@ -2067,31 +1814,15 @@
     }
 
     document.getElementById("input-buscar-persona").addEventListener("input", alDejarDeEscribir(renderizarPersonas));
-    document.getElementById("filtro-persona-zona").addEventListener("change", renderizarPersonas);
     document.getElementById("filtro-persona-tienda").addEventListener("change", renderizarPersonas);
-
-    // Las zonas del filtro salen de la gente que hay, no de un listado aparte:
-    // asi el filtro nunca ofrece una zona en la que no hay nadie.
-    function poblarFiltroZonaPersonas() {
-        const select = document.getElementById("filtro-persona-zona");
-        const actual = select.value;
-        const zonas = [...new Set(personasUnificadas().map((p) => p.zona).filter(Boolean))].sort(
-            (a, b) => a.localeCompare(b, "es")
-        );
-        select.innerHTML =
-            `<option value="">Todas</option>` +
-            zonas.map((z) => `<option value="${esc(z)}">${esc(z)}</option>`).join("");
-        select.value = zonas.includes(actual) ? actual : "";
-    }
 
     document.getElementById("btn-nuevo-cliente").addEventListener("click", () => abrirModalNatural(null));
 
     // La Ubicacion solo importa si se le va a llevar el pedido a domicilio; a un
     // cliente de mostrador (la mayoria en una tienda de barrio) le sobra ese
-    // formulario, y encima pide escoger de un catalogo de Ubicaciones que casi
-    // nadie llena de entrada. Se muestra/oculta segun el checkbox de tienda:
-    // reparto y tienda eran dos preguntas que en la practica se contestaban
-    // igual (a las dos hay que poder ubicarlas), asi que quedo una sola.
+    // formulario. Se muestra/oculta segun el checkbox de tienda: reparto y
+    // tienda eran dos preguntas que en la practica se contestaban igual (a las
+    // dos hay que poder ubicarlas), asi que quedo una sola.
     function alternarBloqueUbicacionCliente(prefijo) {
         const marcado = document.getElementById(`${prefijo}-es-tienda`).checked;
         document.getElementById(`${prefijo}-bloque-ubicacion`).style.display = marcado ? "" : "none";
@@ -2114,22 +1845,12 @@
         document.getElementById("natural-telefono").value = cliente ? cliente.telefono : "";
         document.getElementById("natural-telefono-alterno").value = cliente ? cliente.telefono_alterno || "" : "";
         document.getElementById("natural-es-tienda").checked = cliente ? !!cliente.es_tienda : false;
-        // Los tres niveles finos se pasan aqui para que el desplegable ya se
-        // abra con lo que tenia el registro, aunque esa combinacion ya no este
-        // en el catalogo de Ubicaciones.
-        refrescarSelectoresUbicacionCliente(
-            "natural",
-            cliente ? cliente.departamento : "",
-            cliente ? cliente.municipio : "",
-            cliente
-                ? {
-                      centro_poblado: cliente.centro_poblado || "",
-                      corregimiento: cliente.corregimiento || "",
-                      barrio: cliente.barrio || "",
-                  }
-                : null
-        );
-        llenarSelectZona("natural-zona", cliente ? cliente.zona : "");
+        document.getElementById("natural-departamento").value = cliente ? cliente.departamento || "" : "";
+        document.getElementById("natural-municipio").value = cliente ? cliente.municipio || "" : "";
+        document.getElementById("natural-centro-poblado").value = cliente ? cliente.centro_poblado || "" : "";
+        document.getElementById("natural-corregimiento").value = cliente ? cliente.corregimiento || "" : "";
+        document.getElementById("natural-barrio").value = cliente ? cliente.barrio || "" : "";
+        document.getElementById("natural-zona").value = cliente ? cliente.zona || "" : "";
         document.getElementById("natural-direccion").value = cliente ? cliente.direccion : "";
         document.getElementById("natural-referencia").value = cliente ? cliente.referencia || "" : "";
         alternarBloqueUbicacionCliente("natural");
@@ -2172,8 +1893,8 @@
             // mismo que "es tienda" en la practica), se lo hacemos seguir.
             es_reparto: esTienda,
             es_tienda: esTienda,
-            departamento: document.getElementById("natural-departamento").value,
-            municipio: document.getElementById("natural-municipio").value,
+            departamento: document.getElementById("natural-departamento").value.trim(),
+            municipio: document.getElementById("natural-municipio").value.trim(),
             centro_poblado: document.getElementById("natural-centro-poblado").value.trim(),
             corregimiento: document.getElementById("natural-corregimiento").value.trim(),
             barrio: document.getElementById("natural-barrio").value.trim(),
@@ -2214,7 +1935,6 @@
     });
 
     document.getElementById("btn-limpiar-filtros-persona").addEventListener("click", () => {
-        document.getElementById("filtro-persona-zona").value = "";
         document.getElementById("filtro-persona-tienda").value = "";
         renderizarPersonas();
     });
@@ -2811,19 +2531,9 @@
     // ---------- Configuración ----------
 
     function cargarConfiguracion() {
-        bridge.obtenerConfiguracion((json) => {
-            const c = JSON.parse(json);
-            const campo = document.getElementById("config-dias-plazo");
-            campo.value = c.dias_plazo_fiado;
-            campo.min = c.plazo_minimo;
-            campo.max = c.plazo_maximo;
-            document.getElementById("error-config-plazo").style.display = "none";
-            document.getElementById("ok-config-plazo").style.display = "none";
-
-            // La confirmacion de borrado no se hereda entre visitas: si quedara
-            // escrita, volver a Configuracion dejaria el boton ya armado.
-            reiniciarConfirmacionBorrado();
-        });
+        // La confirmacion de borrado no se hereda entre visitas: si quedara
+        // escrita, volver a Configuracion dejaria el boton ya armado.
+        reiniciarConfirmacionBorrado();
     }
 
     // ----- Borrar la base de datos -----
@@ -2874,31 +2584,6 @@
             // Todo lo que hay en pantalla quedo obsoleto de golpe.
             cargarBackups();
             cargarDashboard();
-        });
-    });
-
-    document.getElementById("btn-guardar-plazo").addEventListener("click", () => {
-        const error = document.getElementById("error-config-plazo");
-        const ok = document.getElementById("ok-config-plazo");
-        error.style.display = "none";
-        ok.style.display = "none";
-
-        const dias = parseInt(document.getElementById("config-dias-plazo").value, 10);
-        if (!dias) {
-            error.textContent = "Escribe cuántos días de plazo.";
-            error.style.display = "block";
-            return;
-        }
-
-        bridge.guardarDiasPlazoFiado(dias, (json) => {
-            const res = JSON.parse(json);
-            if (!res.ok) {
-                error.textContent = res.error;
-                error.style.display = "block";
-                return;
-            }
-            ok.textContent = `Listo: los clientes tienen ${res.dias_plazo_fiado} días para pagar.`;
-            ok.style.display = "block";
         });
     });
 
@@ -4010,9 +3695,15 @@
         `;
     }
 
+    // Limite del desplegable: con un catalogo de varios cientos de productos,
+    // una busqueda muy abierta (o el campo recien enfocado, sin nada escrito)
+    // podria traer cientos de filas de una vez. Eso no ayuda a nadie a elegir
+    // mas rapido -- ayuda a escribir un poco mas la busqueda, que es gratis.
+    const MAX_RESULTADOS_DIRECTA = 30;
+
     function productosParaVenta(filtro) {
         const q = normalizarBusqueda(filtro);
-        return directaDisponibles
+        const resultados = directaDisponibles
             .map((p) => ({ ...p, restante: p.disponible - cantidadEnDirecta(p.producto_id) }))
             .filter(
                 (p) =>
@@ -4020,6 +3711,7 @@
                     normalizarBusqueda(p.nombre).includes(q) ||
                     normalizarBusqueda(p.codigo).includes(q)
             );
+        return resultados.slice(0, MAX_RESULTADOS_DIRECTA);
     }
 
     function abrirResultadosDirecta() {
@@ -4036,32 +3728,43 @@
         resultadosBusquedaDirecta = productosParaVenta(buscadorProductoDirecta.value);
         const tbody = document.getElementById("resultados-productos-directa-body");
         const vacio = document.getElementById("resultados-directa-vacio");
-        tbody.innerHTML = "";
 
         if (indiceResaltadoDirecta < 0 || indiceResaltadoDirecta >= resultadosBusquedaDirecta.length) {
             indiceResaltadoDirecta = resultadosBusquedaDirecta.findIndex((p) => p.restante > 0);
         }
 
-        resultadosBusquedaDirecta.forEach((p, idx) => {
-            const sinStock = p.restante <= 0;
-            const tr = document.createElement("tr");
-            tr.className = `${idx === indiceResaltadoDirecta ? "resaltado " : ""}${sinStock ? "sin-stock" : ""}`.trim();
-            tr.innerHTML = `
-                <td>${celdaProducto(esc(p.nombre), esc(p.categoria || ""))}</td>
-                <td>${formatoMoneda(p.precio)}</td>
-                <td class="${sinStock ? "badge-stock-bajo" : ""}">${p.restante}</td>
-            `;
-            if (!sinStock) {
-                tr.addEventListener("mousedown", (e) => {
-                    e.preventDefault();
-                    elegirProductoParaVenta(p);
-                });
-            }
-            tbody.appendChild(tr);
-        });
+        // Este desplegable se vuelve a pintar en cada tecla que se escribe
+        // (con debounce, pero aun asi varias veces por segundo mientras se
+        // busca): un solo innerHTML de una pasada, en vez de un
+        // appendChild por fila, es lo que lo mantiene fluido con el
+        // catalogo grande.
+        tbody.innerHTML = resultadosBusquedaDirecta
+            .map((p, idx) => {
+                const sinStock = p.restante <= 0;
+                const clase = `${idx === indiceResaltadoDirecta ? "resaltado " : ""}${sinStock ? "sin-stock" : ""}`.trim();
+                return `
+                    <tr data-idx="${idx}" class="${clase}">
+                        <td>${celdaProducto(esc(p.nombre), esc(p.categoria || ""))}</td>
+                        <td>${formatoMoneda(p.precio)}</td>
+                        <td class="${sinStock ? "badge-stock-bajo" : ""}">${p.restante}</td>
+                    </tr>
+                `;
+            })
+            .join("");
 
         vacio.style.display = resultadosBusquedaDirecta.length === 0 ? "block" : "none";
     }
+
+    // Un solo listener para todo el desplegable en vez de uno por fila: se
+    // engancha una sola vez aqui, no en cada render.
+    document.getElementById("resultados-productos-directa-body").addEventListener("mousedown", (e) => {
+        const fila = e.target.closest("tr[data-idx]");
+        if (!fila) return;
+        const p = resultadosBusquedaDirecta[parseInt(fila.dataset.idx, 10)];
+        if (!p || p.restante <= 0) return;
+        e.preventDefault();
+        elegirProductoParaVenta(p);
+    });
 
     function moverResaltadoDirecta(paso) {
         const n = resultadosBusquedaDirecta.length;
@@ -4974,6 +4677,5 @@
             tituloBienvenida.textContent = `¡Bienvenido, ${rolCapitalizado}!`;
         });
         cargarInventario();
-        cargarUbicaciones();
     });
 })();

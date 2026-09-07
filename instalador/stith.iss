@@ -4,7 +4,7 @@
 ; PyInstaller haya dejado la aplicacion en dist\Stith.
 
 #define NombreApp        "Stith"
-#define VersionApp       "1.0.0"
+#define VersionApp       "1.0.3"
 #define Publicador       "Stith"
 #define EjecutableApp    "Stith.exe"
 

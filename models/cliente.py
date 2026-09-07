@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Integer, String, ForeignKey, Enum, Boolean
+from sqlalchemy import Integer, String, Enum, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -50,6 +50,11 @@ class Cliente(Base):
     # Ubicacion. Solo obligatoria para reparto a domicilio: un cliente de
     # mostrador (la mayoria en una tienda de barrio) no tiene por que traer
     # direccion registrada solo para poder venderle.
+    #
+    # Todo esto es texto libre, escrito a mano: Stith no tiene (ni necesita)
+    # un catalogo de lugares como el que traia Bluss para repartir rutas de
+    # vendedor. Que un dato no tenga con que compararse no lo hace menos
+    # valido -- lo unico que se pierde es la sugerencia automatica al escribir.
     departamento: Mapped[str | None] = mapped_column(String(100), nullable=True)
     municipio: Mapped[str | None] = mapped_column(String(100), nullable=True)
     centro_poblado: Mapped[str | None] = mapped_column(String(150), nullable=True)
@@ -57,8 +62,9 @@ class Cliente(Base):
     barrio: Mapped[str | None] = mapped_column(String(150), nullable=True)
     direccion: Mapped[str | None] = mapped_column(String(200), nullable=True)
     referencia: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    # Opcional: un cliente de mostrador sin reparto no necesita zona.
-    zona_id: Mapped[int | None] = mapped_column(ForeignKey("zonas.id"), nullable=True)
+    # Igual que lo de arriba: una etiqueta libre para agrupar clientes, no una
+    # fila de un catalogo. Antes era una tabla "zonas" aparte con su propio
+    # CRUD; sin pantalla que la mantenga era una capa de mas para lo mismo.
+    zona: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
-    zona: Mapped["Zona"] = relationship(back_populates="clientes")
     deudas: Mapped[list["Deuda"]] = relationship(back_populates="cliente")

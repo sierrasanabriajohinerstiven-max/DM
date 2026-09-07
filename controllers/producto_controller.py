@@ -1,7 +1,7 @@
 from datetime import date
 
 from sqlalchemy import func
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from config import EMPRESA
 from database.db import SessionLocal
@@ -60,7 +60,16 @@ class ProductoController:
         with SessionLocal() as session:
             return list(
                 session.query(Producto)
-                .options(joinedload(Producto.categoria), joinedload(Producto.presentaciones))
+                # categoria: joinedload (uno a uno, no multiplica filas).
+                # presentaciones: selectinload -- una segunda consulta en lote,
+                # en vez de un LEFT JOIN que devuelve una fila por presentacion
+                # y obliga a SQLAlchemy a deduplicar miles de filas en Python.
+                # Con un catalogo de miles de productos esa diferencia se nota
+                # al abrir Inventario.
+                .options(
+                    joinedload(Producto.categoria),
+                    selectinload(Producto.presentaciones),
+                )
                 .order_by(Producto.nombre)
                 .all()
             )

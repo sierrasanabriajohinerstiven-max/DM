@@ -11,10 +11,8 @@ from controllers.dashboard_controller import DashboardController
 from controllers.producto_controller import ProductoController
 from controllers.categoria_controller import CategoriaController
 from controllers.cliente_controller import ClienteController
-from controllers.ubicacion_controller import UbicacionController
 from controllers.venta_controller import VentaController
 from controllers.deuda_controller import DeudaController
-from controllers.configuracion_controller import ConfiguracionController
 from controllers.recibo_controller import ReciboController
 from controllers.historial_controller import HistorialController
 from controllers.backup_controller import BackupController
@@ -39,10 +37,8 @@ class AppBridge(QObject):
         self.producto_controller = ProductoController()
         self.categoria_controller = CategoriaController()
         self.cliente_controller = ClienteController()
-        self.ubicacion_controller = UbicacionController()
         self.venta_controller = VentaController()
         self.deuda_controller = DeudaController()
-        self.configuracion_controller = ConfiguracionController()
         self.recibo_controller = ReciboController()
         self.historial_controller = HistorialController()
         self.backup_controller = BackupController()
@@ -264,7 +260,7 @@ class AppBridge(QObject):
                     "barrio": c.barrio,
                     "direccion": c.direccion,
                     "referencia": c.referencia,
-                    "zona": c.zona.nombre if c.zona else "",
+                    "zona": c.zona or "",
                 }
                 for c in clientes
             ]
@@ -287,26 +283,6 @@ class AppBridge(QObject):
         return json.dumps(self.venta_controller.historial_cliente(cliente_id))
 
     @Slot(result=str)
-    def listarUbicaciones(self):
-        ubicaciones = self.ubicacion_controller.listar()
-        return json.dumps(
-            [
-                {
-                    "id": u.id,
-                    "zona_id": u.zona_id,
-                    "departamento": u.departamento,
-                    "municipio": u.municipio,
-                    "centro_poblado": u.centro_poblado,
-                    "corregimiento": u.corregimiento,
-                    "barrio": u.barrio,
-                }
-                for u in ubicaciones
-            ]
-        )
-
-    # ---------- Zonas: el territorio repartido, con lo que cubre cada una ----------
-
-    @Slot(result=str)
     def obtenerCabeceraListadoClientes(self):
         return json.dumps(self.cliente_controller.datos_listado())
 
@@ -315,58 +291,8 @@ class AppBridge(QObject):
         return json.dumps(self.producto_controller.datos_listado())
 
     @Slot(result=str)
-    def listarUbicacionesConZona(self):
-        return json.dumps(self.ubicacion_controller.listar_con_zona())
-
-    @Slot(result=str)
-    def listarZonasSimples(self):
-        return json.dumps(self.ubicacion_controller.zonas_simples())
-
-    @Slot(result=str)
-    def listarZonasConUbicaciones(self):
-        return json.dumps(self.ubicacion_controller.listar_zonas())
-
-    @Slot(str, str, result=str)
-    def crearZona(self, nombre, ubicacion_json):
-        ubicacion = json.loads(ubicacion_json) if ubicacion_json else None
-        return json.dumps(self.ubicacion_controller.crear_zona(nombre, ubicacion))
-
-    @Slot(int, str, result=str)
-    def renombrarZona(self, zona_id, nombre):
-        return json.dumps(self.ubicacion_controller.renombrar_zona(zona_id, nombre))
-
-    @Slot(int, result=str)
-    def eliminarZona(self, zona_id):
-        return json.dumps(self.ubicacion_controller.eliminar_zona(zona_id))
-
-    # zona_id en 0 significa sacarla de su zona: QWebChannel no transporta None.
-    @Slot(int, int, result=str)
-    def asignarZonaUbicacion(self, ubicacion_id, zona_id):
-        return json.dumps(self.ubicacion_controller.asignar_zona(ubicacion_id, zona_id or None))
-
-    @Slot(str, result=str)
-    def crearUbicacion(self, datos_json):
-        return json.dumps(self.ubicacion_controller.crear(json.loads(datos_json)))
-
-    @Slot(int, str, result=str)
-    def editarUbicacion(self, ubicacion_id, datos_json):
-        return json.dumps(self.ubicacion_controller.editar(ubicacion_id, json.loads(datos_json)))
-
-    @Slot(int)
-    def eliminarUbicacion(self, ubicacion_id):
-        self.ubicacion_controller.eliminar(ubicacion_id)
-
-    @Slot(result=str)
     def obtenerListadoDeudores(self):
         return json.dumps(self.deuda_controller.datos_listado_deudores())
-
-    @Slot(result=str)
-    def obtenerConfiguracion(self):
-        return json.dumps(self.configuracion_controller.obtener())
-
-    @Slot(int, result=str)
-    def guardarDiasPlazoFiado(self, dias):
-        return json.dumps(self.configuracion_controller.guardar_dias_plazo_fiado(dias))
 
     def _describir_impresora(self, printer) -> str:
         """Lo que hace falta saber de un trabajo que no salio: quien iba a

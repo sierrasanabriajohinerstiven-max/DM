@@ -1,7 +1,22 @@
 import logging
+import os
 import sys
 from pathlib import Path
 
+# Tiene que ir ANTES de importar cualquier cosa de PySide6: QtWebEngine lee esta
+# variable al arrancar su motor y despues ya no.
+#
+# La interfaz de Stith es una pagina web sencilla (formularios y tablas, sin
+# video ni 3D). En varios equipos Windows la capa de composicion por GPU de
+# QtWebEngine falla al llevar el cuadro a pantalla: al pasar el raton por
+# encima parpadea, se queda en blanco o muestra restos de otro apartado. El
+# contenido se dibuja bien (un screenshot interno sale perfecto), lo que falla
+# es solo la presentacion por GPU. Se pasa TODO el dibujado a software:
+# desaparece el parpadeo por completo y, para una UI como esta, no se nota
+# ninguna lentitud.
+os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --disable-partial-raster")
+
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWidgets import QApplication
@@ -46,6 +61,18 @@ def main():
     except Exception:  # noqa: BLE001
         log.exception("No se pudo asegurar el usuario de acceso")
 
+    # Igual que el usuario: solo siembra si la base todavia no tiene ni un
+    # producto. En una base ya en uso no hace nada, sea que el inventario
+    # tenga la semilla, lo que el dueno haya cargado a mano, o ambos.
+    try:
+        from controllers.inventario_semilla import asegurar_inventario_semilla
+
+        creados = asegurar_inventario_semilla()
+        if creados:
+            log.info("Inventario inicial sembrado: %d productos.", creados)
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudo sembrar el inventario inicial")
+
     # Una copia por dia, apenas se abre el programa. Va aqui y no en un boton
     # para que el respaldo no dependa de que alguien se acuerde de hacerlo.
     # Si falla no se interrumpe el arranque: sin base no se puede trabajar,
@@ -56,6 +83,12 @@ def main():
         BackupController().crear_automatica_del_dia()
     except Exception:  # noqa: BLE001
         log.exception("No se pudo crear la copia de seguridad automática")
+
+    # Igual que los flags de Chromium de arriba, pero para la superficie de Qt
+    # que sostiene la vista web: sin GPU tampoco por este lado, si no la mitad
+    # sigue componiendose por hardware y el parpadeo vuelve. Debe fijarse antes
+    # de crear la QApplication.
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_UseSoftwareOpenGL)
 
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(ICONO_PATH)))
