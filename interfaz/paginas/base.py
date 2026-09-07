@@ -27,6 +27,9 @@ class PaginaBase(QWidget):
     titulo: str = ""
     #: La frase de "para qué sirve". La pone cada pantalla.
     proposito: str = ""
+    #: Si es True, se refresca CADA vez que se abre (no solo la primera).
+    #: Historial lo usa: ahí importa ver lo último.
+    refresca_siempre: bool = False
 
     def __init__(self, servicio: ServicioDatos, parent: QWidget | None = None):
         super().__init__(parent)
@@ -73,7 +76,7 @@ class PaginaBase(QWidget):
 
         La primera vez fuerza una carga; las siguientes solo refrescan si la
         pantalla lo pide (Historial sí, Inventario no — vive de la caché)."""
-        if not self._cargada_una_vez:
+        if self.refresca_siempre or not self._cargada_una_vez:
             self._cargada_una_vez = True
             self.refrescar()
 

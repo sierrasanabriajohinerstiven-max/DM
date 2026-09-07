@@ -38,7 +38,12 @@ def rango_busqueda(texto: str, *, codigo: str, nombre: str) -> int | None:
 
 def ordenar_por_busqueda(texto: str, items: list, *, codigo, nombre) -> list:
     """Filtra y ordena `items` por relevancia. `codigo`/`nombre` sacan esos
-    campos de cada item (callables)."""
+    campos de cada item (callables).
+
+    Sin texto de búsqueda no se reordena: se respeta el orden con que vino la
+    lista (que el controller ya dejó como corresponde: por fecha, por nombre…)."""
+    if not normalizar(texto):
+        return list(items)
     puntuados = []
     for it in items:
         r = rango_busqueda(texto, codigo=codigo(it), nombre=nombre(it))
