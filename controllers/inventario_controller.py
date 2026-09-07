@@ -71,7 +71,7 @@ class InventarioController:
 
         self.historial.registrar(
             TipoAccionHistorial.PRODUCCION,
-            f"Se produjeron {cantidad} unidades de {nombre} (quedan {stock})",
+            f"Entró mercancía: {cantidad:g} de {nombre} (quedan {stock:g})",
             nombre,
         )
         return {"ok": True, "stock": stock}
@@ -105,7 +105,7 @@ class InventarioController:
         signo = "+" if diferencia > 0 else ""
         self.historial.registrar(
             TipoAccionHistorial.AJUSTE_INVENTARIO,
-            f"Ajuste de inventario en {nombre}: {signo}{diferencia} unidades ({motivo})",
+            f"Ajuste de {nombre}: {signo}{diferencia:g} (queda en {stock_real:g}) — {motivo}",
             nombre,
         )
         return {"ok": True, "diferencia": diferencia, "stock": stock_real}

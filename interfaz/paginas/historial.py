@@ -46,9 +46,9 @@ class PaginaHistorial(PaginaBase):
 
         self.tabla = TablaLista(
             [
-                Columna("Fecha", "fecha", ancho=140),
+                Columna("Fecha", "fecha", ancho=160),
                 Columna("Qué pasó", "descripcion", estirar=True),
-                Columna("Quién", "involucrados"),
+                Columna("Quién", "involucrados", ancho=190),
             ],
             placeholder="Busca en el historial…",
             buscar_en=("involucrados", "descripcion"),
