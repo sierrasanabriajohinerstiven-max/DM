@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QMessageBox, QPushButto
 
 from controllers.cliente_controller import ClienteController
 from controllers.venta_controller import VentaController
-from interfaz import tema
+from interfaz import iconos, tema
 from interfaz.dialogos.cliente import DialogoCliente, DialogoHistorialCliente
 from interfaz.paginas.base import PaginaBase
 from interfaz.widgets.barra_acciones import BarraAcciones
@@ -61,8 +61,10 @@ class PaginaClientes(PaginaBase):
 
         # ---- barra ----
         barra = QHBoxLayout()
-        self._btn_nuevo = QPushButton("Nuevo cliente")
+        self._btn_nuevo = QPushButton("  Nuevo cliente")
         self._btn_nuevo.setObjectName("primario")
+        self._btn_nuevo.setIcon(iconos.icono("mas", "#FFFFFF", 18))
+        self._btn_nuevo.setToolTip("Registrar un cliente  (Ctrl+N)")
         self._btn_nuevo.clicked.connect(self._nuevo)
         barra.addWidget(self._btn_nuevo)
         barra.addSpacing(20)
@@ -138,6 +140,9 @@ class PaginaClientes(PaginaBase):
         self.tabla.cargar(filas)
 
     # ------------------------------------------------------------------ acciones
+
+    def accion_nueva(self) -> None:
+        self._nuevo()
 
     def _nuevo(self) -> None:
         if DialogoCliente(None, self).exec():

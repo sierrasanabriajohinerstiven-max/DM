@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QEvent, QTimer
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
 from interfaz import avisos as _avisos
@@ -52,6 +52,11 @@ class VentanaPrincipal(QMainWindow):
 
         self._por_id: dict[str, int] = {}
         self._construir_paginas()
+
+        # ---- atajos de teclado ----
+        # Ctrl+N: "nuevo" en la pantalla que esté abierta (Inventario, Clientes).
+        atajo_nuevo = QShortcut(QKeySequence.StandardKey.New, self)
+        atajo_nuevo.activated.connect(self._nuevo_en_pagina_actual)
 
         # ---- avisos ----
         self._gestor_avisos = GestorAvisos(self)
@@ -194,6 +199,13 @@ class VentanaPrincipal(QMainWindow):
                 )
             indice = self.paginas.addWidget(pagina)
             self._por_id[spec["id"]] = indice
+
+    # --------------------------------------------------------------- atajos
+
+    def _nuevo_en_pagina_actual(self) -> None:
+        pagina = self.paginas.currentWidget()
+        if hasattr(pagina, "accion_nueva"):
+            pagina.accion_nueva()
 
     # --------------------------------------------------------------- navegación
 

@@ -91,6 +91,10 @@ class PaginaBase(QWidget):
     def refrescar(self) -> None:
         """Vuelve a pedir los datos. Cada pantalla lo implementa."""
 
+    def accion_nueva(self) -> None:
+        """Atajo Ctrl+N. Las pantallas con un botón "Nuevo…" (Inventario,
+        Clientes) lo enganchan aquí; las demás lo dejan en blanco."""
+
     # --------------------------------------------------------------- utilidades
 
     def agregar(self, widget: QWidget, estirar: int = 0) -> None:
