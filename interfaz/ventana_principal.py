@@ -56,8 +56,8 @@ class VentanaPrincipal(QMainWindow):
     # ------------------------------------------------------------------ páginas
 
     def _construir_paginas(self) -> None:
-        """Marcadores de Fase 1. Cada uno hace una consulta real distinta para
-        demostrar que TODOS los controllers responden a través del servicio."""
+        """Cada apartado: su pantalla real si ya está, o un marcador que al menos
+        prueba que su controller responde a través del servicio."""
         from controllers.dashboard_controller import DashboardController
         from controllers.producto_controller import ProductoController
         from controllers.cliente_controller import ClienteController
@@ -65,6 +65,13 @@ class VentanaPrincipal(QMainWindow):
         from controllers.recibo_controller import ReciboController
         from controllers.historial_controller import HistorialController
         from controllers.backup_controller import BackupController
+
+        from interfaz.paginas.vender import PaginaVender
+
+        # id -> clase de página real (recibe solo `servicio`). El resto: marcador.
+        REALES = {
+            "vender": PaginaVender,
+        }
 
         def _fmt_pesos(v) -> str:
             return f"${float(v or 0):,.0f}".replace(",", ".")
@@ -134,13 +141,17 @@ class VentanaPrincipal(QMainWindow):
         ]
 
         for spec in specs:
-            pagina = PaginaMarcador(
-                self.servicio,
-                titulo=spec["titulo"],
-                proposito=spec["proposito"],
-                consulta=spec["consulta"],
-                describir=spec["describir"],
-            )
+            clase_real = REALES.get(spec["id"])
+            if clase_real is not None:
+                pagina = clase_real(self.servicio)
+            else:
+                pagina = PaginaMarcador(
+                    self.servicio,
+                    titulo=spec["titulo"],
+                    proposito=spec["proposito"],
+                    consulta=spec["consulta"],
+                    describir=spec["describir"],
+                )
             indice = self.paginas.addWidget(pagina)
             self._por_id[spec["id"]] = indice
 
