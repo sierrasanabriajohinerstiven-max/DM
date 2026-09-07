@@ -172,7 +172,7 @@ class PaginaVender(PaginaBase):
         lay.setSpacing(10)
 
         self._campo_busqueda = QLineEdit()
-        self._campo_busqueda.setPlaceholderText("Busca por nombre o código, o escanea el código de barras…")
+        self._campo_busqueda.setPlaceholderText("Busca un producto por nombre o código…")
         self._campo_busqueda.setClearButtonEnabled(True)
         self._campo_busqueda.addAction(iconos.icono("buscar", tema.TEXTO_TENUE, 18),
                                        QLineEdit.ActionPosition.LeadingPosition)
@@ -353,19 +353,12 @@ class PaginaVender(PaginaBase):
             self._agregar(producto)
 
     def _enter_busqueda(self) -> None:
-        """Enter en el buscador: si hay un producto cuyo código de barras es
-        exactamente lo escrito (lo típico de un lector), lo agrega; si no,
-        agrega el primer resultado de la lista."""
-        texto = self._campo_busqueda.text().strip()
-        if not texto:
+        """Enter en el buscador: agrega el primer resultado de la lista."""
+        if not self._campo_busqueda.text().strip() or self._resultados.count() < 1:
             return
-        exacto = next((p for p in self._catalogo if p.get("codigo_barras") == texto), None)
-        if exacto is None and self._resultados.count() == 1:
-            exacto = self._resultados.item(0).data(Qt.ItemDataRole.UserRole)
-        elif exacto is None and self._resultados.count() >= 1:
-            exacto = self._resultados.item(0).data(Qt.ItemDataRole.UserRole)
-        if isinstance(exacto, dict):
-            self._agregar(exacto)
+        primero = self._resultados.item(0).data(Qt.ItemDataRole.UserRole)
+        if isinstance(primero, dict):
+            self._agregar(primero)
             self._campo_busqueda.clear()
             self._campo_busqueda.setFocus()
 
@@ -485,6 +478,7 @@ class PaginaVender(PaginaBase):
         consecutivo = resultado["consecutivo"]
         venta_id = resultado["venta_id"]
         self._limpiar()
+        self.window().avisar(f"Venta N.º {consecutivo:04d} registrada.")
 
         caja = QMessageBox(self)
         caja.setWindowTitle("Venta registrada")

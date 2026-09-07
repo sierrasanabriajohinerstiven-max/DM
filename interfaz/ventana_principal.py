@@ -8,14 +8,16 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QEvent
+from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
+from interfaz import avisos as _avisos
 from interfaz import tema
 from interfaz.barra_lateral import BarraLateral
 from interfaz.paginas.marcador import PaginaMarcador
 from interfaz.servicio_datos import ServicioDatos
+from interfaz.widgets.aviso import GestorAvisos
 from utils.recursos import ruta_recurso
 from utils.tema_ventana import aplicar_barra_titulo_azul
 
@@ -51,7 +53,29 @@ class VentanaPrincipal(QMainWindow):
         self._por_id: dict[str, int] = {}
         self._construir_paginas()
 
+        # ---- avisos ----
+        self._gestor_avisos = GestorAvisos(self)
+        self._timer_avisos = QTimer(self)
+        self._timer_avisos.setInterval(90_000)   # revisa cada minuto y medio
+        self._timer_avisos.timeout.connect(self.refrescar_avisos)
+        self._timer_avisos.start()
+
         self.mostrar("inicio")
+        self.refrescar_avisos()
+
+    # ------------------------------------------------------------------ avisos
+
+    def avisar(self, texto: str, tipo: str = "ok") -> None:
+        """Toast abajo a la derecha. Lo llaman las pantallas con
+        `self.window().avisar(...)`."""
+        self._gestor_avisos.avisar(texto, tipo)
+
+    def refrescar_avisos(self) -> None:
+        self.servicio.ejecutar(
+            _avisos.recolectar,
+            al_terminar=self.barra.campana.actualizar,
+            al_fallar=lambda _m: None,
+        )
 
     # ------------------------------------------------------------------ páginas
 
@@ -183,6 +207,10 @@ class VentanaPrincipal(QMainWindow):
         pagina = self.paginas.currentWidget()
         if hasattr(pagina, "al_entrar"):
             pagina.al_entrar()
+        # cada vez que se navega, se revisan los avisos (por si una venta o un
+        # abono cambió algo)
+        if getattr(self, "_gestor_avisos", None) is not None:
+            self.refrescar_avisos()
 
     # ------------------------------------------------------------------ Windows
 

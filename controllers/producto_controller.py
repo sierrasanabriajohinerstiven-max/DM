@@ -115,12 +115,6 @@ class ProductoController:
                 .first()
             )
 
-    def buscar_dict_por_codigo_barras(self, codigo_barras: str) -> dict | None:
-        """Como `buscar_por_codigo_barras` pero devuelve el dict listo (para
-        pasarlo entre hilos sin arrastrar el objeto ORM)."""
-        p = self.buscar_por_codigo_barras(codigo_barras)
-        return self.a_dict(p) if p is not None else None
-
     def buscar_info_externa(self, codigo_barras: str) -> dict | None:
         """Autocompletar para un producto nuevo que no esta en el inventario.
 

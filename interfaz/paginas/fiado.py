@@ -85,4 +85,5 @@ class PaginaFiado(PaginaBase):
         )
         dlg.exec()
         if dlg.hubo_cambios:
+            self.window().avisar(f"Abono de {fila['nombre']} registrado.")
             self.refrescar()

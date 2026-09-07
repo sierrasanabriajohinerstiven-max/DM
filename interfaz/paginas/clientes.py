@@ -141,10 +141,12 @@ class PaginaClientes(PaginaBase):
 
     def _nuevo(self) -> None:
         if DialogoCliente(None, self).exec():
+            self.window().avisar("Cliente registrado.")
             self.refrescar()
 
     def _editar(self, fila: dict | None) -> None:
         if fila and DialogoCliente(fila, self).exec():
+            self.window().avisar("Cambios del cliente guardados.")
             self.refrescar()
 
     def _historial(self, fila: dict | None) -> None:
@@ -172,6 +174,7 @@ class PaginaClientes(PaginaBase):
 
     def _resultado_borrar(self, res: dict) -> None:
         if res.get("ok"):
+            self.window().avisar("Cliente borrado.", "info")
             self.refrescar()
             return
         detalle = ""
