@@ -10,6 +10,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QLabel, QMessageBox
 
 from controllers.deuda_controller import DeudaController
+from interfaz import tema
 from interfaz.dialogos.fiado import DialogoFiadoCliente
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
@@ -44,8 +45,9 @@ class PaginaFiado(PaginaBase):
                 Columna("Cliente", "nombre", estirar=True),
                 Columna("Teléfono", "telefono"),
                 Columna("Debe", "monto", formato=pesos, alinear_derecha=True),
-                Columna("", "bloqueado",
-                        formato=lambda v: "🔒 bloqueado por mora" if v else ""),
+                Columna("Estado", "bloqueado", ancho=170,
+                        formato=lambda v: "Bloqueado por mora" if v else "",
+                        color=lambda f: tema.PELIGRO if f.get("bloqueado") else None),
             ],
             placeholder="Busca un cliente…",
             buscar_en=("identificacion", "nombre"),

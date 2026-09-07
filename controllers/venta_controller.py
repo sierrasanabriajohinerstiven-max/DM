@@ -290,7 +290,7 @@ class VentaController:
                 },
                 "cliente": {
                     "nombre": cliente.nombre,
-                    "documento": cliente.identificacion,
+                    "documento": cliente.identificacion or "",
                     "telefono": cliente.telefono or "",
                     "ciudad": ciudad,
                     "barrio": cliente.barrio or "",

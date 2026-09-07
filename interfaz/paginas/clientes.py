@@ -16,9 +16,9 @@ from PySide6.QtWidgets import (
 
 from controllers.cliente_controller import ClienteController
 from controllers.venta_controller import VentaController
+from interfaz import tema
 from interfaz.dialogos.cliente import DialogoCliente, DialogoHistorialCliente
 from interfaz.paginas.base import PaginaBase
-from interfaz.util import pesos
 from interfaz.widgets.tabla import Columna, TablaLista
 
 
@@ -37,8 +37,8 @@ def _cargar_clientes() -> list[dict]:
         filas.append({
             "id": c.id,
             "nombre": c.nombre,
-            "identificacion": c.identificacion,
-            "tipo_documento": c.tipo_documento.value,
+            "identificacion": c.identificacion or "",
+            "tipo_documento": c.tipo_documento.value if c.tipo_documento else "",
             "telefono": c.telefono,
             "telefono_alterno": c.telefono_alterno,
             "correo": c.correo,
@@ -66,14 +66,14 @@ class PaginaClientes(PaginaBase):
 
         # ---- barra ----
         barra = QHBoxLayout()
-        self._btn_nuevo = QPushButton("＋  Nuevo cliente")
+        self._btn_nuevo = QPushButton("Nuevo cliente")
         self._btn_nuevo.setObjectName("primario")
         self._btn_nuevo.clicked.connect(self._nuevo)
         barra.addWidget(self._btn_nuevo)
         barra.addSpacing(20)
 
         self._grupo_filtro = QButtonGroup(self)
-        for clave, texto in [("todos", "Todos"), ("mostrador", "De mostrador"), ("tienda", "Tiendas")]:
+        for clave, texto in [("todos", "Todos"), ("mostrador", "De mostrador"), ("tienda", "Tiendas (mayoristas)")]:
             b = QPushButton(texto)
             b.setCheckable(True)
             b.setChecked(clave == "todos")
@@ -87,14 +87,15 @@ class PaginaClientes(PaginaBase):
         self.tabla = TablaLista(
             [
                 Columna("Nombre", "nombre", estirar=True),
-                Columna("Teléfono", "telefono"),
-                Columna("Documento", "identificacion"),
-                Columna("Tipo", "clase"),
-                Columna("", "bloqueado",
-                        formato=lambda v: "🔒 bloqueado por mora" if v else ""),
+                Columna("Teléfono", "telefono", ancho=140),
+                Columna("Zona", "zona", ancho=150),
+                Columna("Tipo", "clase", ancho=110),
+                Columna("Estado", "bloqueado", ancho=170,
+                        formato=lambda v: "Bloqueado por mora" if v else "",
+                        color=lambda f: tema.PELIGRO if f.get("bloqueado") else None),
             ],
-            placeholder="Busca por nombre o documento…",
-            buscar_en=("identificacion", "nombre"),
+            placeholder="Busca por nombre o teléfono…",
+            buscar_en=("telefono", "nombre"),
         )
         self.tabla.seleccion.connect(lambda f: self._acciones.setEnabled(f is not None))
         self.tabla.elegida.connect(self._editar)

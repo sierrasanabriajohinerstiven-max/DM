@@ -15,6 +15,16 @@ def _en_plural(cantidad: int, singular: str, plural: str) -> str:
     return f"{cantidad} {singular if cantidad == 1 else plural}"
 
 
+def _doc(valor) -> TipoDocumento | None:
+    """El tipo de documento, o None si el cliente no trae documento."""
+    valor = (valor or "").strip()
+    return TipoDocumento(valor) if valor else None
+
+
+def _identificacion(valor) -> str | None:
+    return (valor or "").strip() or None
+
+
 # Cliente generico para la venta de mostrador: en un supermercado no todo el que
 # compra se registra, y obligarlo dejaria la fila parada. Se usa un documento fijo
 # para que sea siempre el mismo registro (se crea la primera vez que hace falta) y
@@ -28,7 +38,10 @@ class ClienteController:
         with SessionLocal() as session:
             return list(
                 session.query(Cliente)
-                .filter(Cliente.identificacion != IDENTIFICACION_MOSTRADOR)
+                # coalesce: un cliente sin documento tiene identificacion NULL, y
+                # en SQL `NULL != '0000000000'` no es verdadero -> sin esto los
+                # clientes sin documento desaparecerian de la lista.
+                .filter(func.coalesce(Cliente.identificacion, "") != IDENTIFICACION_MOSTRADOR)
                 .order_by(Cliente.nombre)
                 .all()
             )
@@ -57,14 +70,20 @@ class ClienteController:
         excepcion dentro del slot de Qt: sin esto, un documento repetido moria
         en silencio y en pantalla no pasaba nada (mismo problema que ya se
         habia resuelto para eliminar())."""
+        nombre = (datos.get("nombre") or "").strip()
+        telefono = (datos.get("telefono") or "").strip()
+        if not nombre:
+            return {"ok": False, "error": "El nombre del cliente es obligatorio."}
+        if not telefono:
+            return {"ok": False, "error": "El teléfono del cliente es obligatorio."}
         try:
             with SessionLocal() as session:
                 cliente = Cliente(
-                    tipo=TipoCliente(datos["tipo"]),
-                    nombre=datos["nombre"],
-                    tipo_documento=TipoDocumento(datos["tipo_documento"]),
-                    identificacion=datos["identificacion"],
-                    telefono=datos["telefono"],
+                    tipo=TipoCliente(datos.get("tipo") or "natural"),
+                    nombre=nombre,
+                    tipo_documento=_doc(datos.get("tipo_documento")),
+                    identificacion=_identificacion(datos.get("identificacion")),
+                    telefono=telefono,
                     telefono_alterno=datos.get("telefono_alterno") or None,
                     es_reparto=bool(datos.get("es_reparto")),
                     es_tienda=bool(datos.get("es_tienda")),
@@ -85,21 +104,27 @@ class ClienteController:
         except IntegrityError:
             return {
                 "ok": False,
-                "error": f"Ya existe un cliente con el documento {datos.get('identificacion')}.",
+                "error": f"Ya hay otro cliente con el documento {datos.get('identificacion')}.",
             }
 
     def editar(self, cliente_id: int, datos: dict) -> dict:
+        nombre = (datos.get("nombre") or "").strip()
+        telefono = (datos.get("telefono") or "").strip()
+        if not nombre:
+            return {"ok": False, "error": "El nombre del cliente es obligatorio."}
+        if not telefono:
+            return {"ok": False, "error": "El teléfono del cliente es obligatorio."}
         try:
             with SessionLocal() as session:
                 cliente = session.get(Cliente, cliente_id)
                 if cliente is None:
                     return {"ok": False, "error": "Ese cliente ya no existe."}
 
-                cliente.tipo = TipoCliente(datos["tipo"])
-                cliente.nombre = datos["nombre"]
-                cliente.tipo_documento = TipoDocumento(datos["tipo_documento"])
-                cliente.identificacion = datos["identificacion"]
-                cliente.telefono = datos["telefono"]
+                cliente.tipo = TipoCliente(datos.get("tipo") or "natural")
+                cliente.nombre = nombre
+                cliente.tipo_documento = _doc(datos.get("tipo_documento"))
+                cliente.identificacion = _identificacion(datos.get("identificacion"))
+                cliente.telefono = telefono
                 cliente.telefono_alterno = datos.get("telefono_alterno") or None
                 cliente.es_reparto = bool(datos.get("es_reparto"))
                 cliente.es_tienda = bool(datos.get("es_tienda"))
@@ -119,7 +144,7 @@ class ClienteController:
         except IntegrityError:
             return {
                 "ok": False,
-                "error": f"Ya existe un cliente con el documento {datos.get('identificacion')}.",
+                "error": f"Ya hay otro cliente con el documento {datos.get('identificacion')}.",
             }
 
     def eliminar(self, cliente_id: int) -> dict:

@@ -24,6 +24,7 @@ from controllers.cliente_controller import ClienteController
 from interfaz.dialogos.base import botonera, botonera_cerrar
 from interfaz.util import pesos
 
+SIN_DOCUMENTO = "— Sin documento —"
 TIPOS_DOCUMENTO = [
     ("CC", "Cédula de ciudadanía"),
     ("CE", "Cédula de extranjería"),
@@ -42,23 +43,18 @@ class DialogoCliente(QDialog):
         self.setMinimumWidth(540)
 
         raiz = QVBoxLayout(self)
-        raiz.setContentsMargins(20, 20, 20, 16)
-        raiz.setSpacing(12)
+        raiz.setContentsMargins(22, 22, 22, 18)
+        raiz.setSpacing(14)
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(10)
         raiz.addLayout(form)
 
         self.nombre = QLineEdit()
-        form.addRow("Nombre completo*", self.nombre)
-
-        self.tipo_doc = QComboBox()
-        for cod, etiqueta in TIPOS_DOCUMENTO:
-            self.tipo_doc.addItem(etiqueta, userData=cod)
-        form.addRow("Tipo de documento", self.tipo_doc)
-
-        self.documento = QLineEdit()
-        form.addRow("Número de documento*", self.documento)
+        self.nombre.setPlaceholderText("nombre y apellido, o el de la tienda")
+        form.addRow("Nombre*", self.nombre)
 
         self.telefono = QLineEdit()
         form.addRow("Teléfono*", self.telefono)
@@ -67,21 +63,43 @@ class DialogoCliente(QDialog):
         self.correo.setPlaceholderText("opcional")
         form.addRow("Correo", self.correo)
 
-        self.zona = QLineEdit()
-        self.zona.setPlaceholderText("opcional — un barrio o sector")
-        form.addRow("Zona", self.zona)
+        # ---- documento: opcional ----
+        self.tipo_doc = QComboBox()
+        self.tipo_doc.addItem(SIN_DOCUMENTO, userData=None)
+        for cod, etiqueta in TIPOS_DOCUMENTO:
+            self.tipo_doc.addItem(etiqueta, userData=cod)
+        self.tipo_doc.currentIndexChanged.connect(self._toggle_documento)
+        form.addRow("Documento", self.tipo_doc)
 
-        self.es_tienda = QCheckBox("Es una tienda (me compra para revender)")
+        self.documento = QLineEdit()
+        self.documento.setPlaceholderText("número de documento")
+        self._fila_doc = self.documento
+        form.addRow("", self.documento)
+
+        # ---- es tienda -> zona ----
+        self.es_tienda = QCheckBox("Es una tienda (me compra al por mayor para revender)")
+        self.es_tienda.toggled.connect(self._toggle_zona)
         raiz.addWidget(self.es_tienda)
 
+        self._caja_zona = QWidget()
+        zlay = QFormLayout(self._caja_zona)
+        zlay.setContentsMargins(24, 2, 0, 2)
+        zlay.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        zlay.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        self.zona = QLineEdit()
+        self.zona.setPlaceholderText("un barrio, vereda o sector — lo escribes a mano")
+        zlay.addRow("Zona", self.zona)
+        raiz.addWidget(self._caja_zona)
+        self._caja_zona.hide()
+
+        # ---- reparto -> dirección ----
         self.es_reparto = QCheckBox("Le llevo el pedido a domicilio")
         self.es_reparto.toggled.connect(self._toggle_direccion)
         raiz.addWidget(self.es_reparto)
 
-        # ---- dirección (solo si es reparto) ----
         self._campos_dir = QWidget()
         dir_form = QFormLayout(self._campos_dir)
-        dir_form.setContentsMargins(18, 4, 0, 4)
+        dir_form.setContentsMargins(24, 2, 0, 2)
         dir_form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         dir_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.direccion = QLineEdit()
@@ -98,8 +116,21 @@ class DialogoCliente(QDialog):
         botones.rejected.connect(self.reject)
         raiz.addWidget(botones)
 
+        self._toggle_documento()
         if not self.es_nuevo:
             self._rellenar()
+
+    # ------------------------------------------------------------------ toggles
+
+    def _toggle_documento(self) -> None:
+        tiene = self.tipo_doc.currentData() is not None
+        self.documento.setVisible(tiene)
+        if not tiene:
+            self.documento.clear()
+
+    def _toggle_zona(self, on: bool) -> None:
+        self._caja_zona.setVisible(on)
+        self.adjustSize()
 
     def _toggle_direccion(self, on: bool) -> None:
         self._campos_dir.setVisible(on)
@@ -108,37 +139,42 @@ class DialogoCliente(QDialog):
     def _rellenar(self) -> None:
         c = self.cliente
         self.nombre.setText(c["nombre"])
-        i = self.tipo_doc.findData(c.get("tipo_documento", "CC"))
-        if i >= 0:
-            self.tipo_doc.setCurrentIndex(i)
-        self.documento.setText(c["identificacion"])
         self.telefono.setText(c.get("telefono") or "")
         self.correo.setText(c.get("correo") or "")
+        cod = c.get("tipo_documento") or None
+        i = self.tipo_doc.findData(cod) if cod else 0
+        self.tipo_doc.setCurrentIndex(max(0, i))
+        self.documento.setText(c.get("identificacion") or "")
         self.es_tienda.setChecked(bool(c.get("es_tienda")))
         self.es_reparto.setChecked(bool(c.get("es_reparto")))
+        self.zona.setText(c.get("zona") or "")
         self.direccion.setText(c.get("direccion") or "")
         self.barrio.setText(c.get("barrio") or "")
         self.municipio.setText(c.get("municipio") or "")
-        self.zona.setText(c.get("zona") or "")
 
     def _guardar(self) -> None:
+        cod = self.tipo_doc.currentData()
         datos = {
-            "tipo": "empresa" if self.tipo_doc.currentData() == "NIT" else "natural",
+            "tipo": "empresa" if cod == "NIT" else "natural",
             "nombre": self.nombre.text().strip(),
-            "tipo_documento": self.tipo_doc.currentData(),
-            "identificacion": self.documento.text().strip(),
+            "tipo_documento": cod,
+            "identificacion": self.documento.text().strip() if cod else "",
             "telefono": self.telefono.text().strip(),
             "correo": self.correo.text().strip() or None,
             "es_tienda": self.es_tienda.isChecked(),
             "es_reparto": self.es_reparto.isChecked(),
+            "zona": self.zona.text().strip() or None,
             "direccion": self.direccion.text().strip() or None,
             "barrio": self.barrio.text().strip() or None,
             "municipio": self.municipio.text().strip() or None,
-            "zona": self.zona.text().strip() or None,
         }
-        if not datos["nombre"] or not datos["identificacion"] or not datos["telefono"]:
+        if not datos["nombre"] or not datos["telefono"]:
             QMessageBox.warning(self, "Faltan datos",
-                                "El nombre, el documento y el teléfono son obligatorios.")
+                                "El nombre y el teléfono son obligatorios. El documento es opcional.")
+            return
+        if cod and not datos["identificacion"]:
+            QMessageBox.warning(self, "Falta el número",
+                                "Elegiste un tipo de documento: escribe el número, o pon «Sin documento».")
             return
         if datos["es_reparto"] and not datos["direccion"]:
             QMessageBox.warning(self, "Falta la dirección",

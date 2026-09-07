@@ -72,10 +72,9 @@ class PaginaInicio(PaginaBase):
         super().__init__(servicio)
 
         # ---- botón grande ----
-        self._btn_vender = QPushButton("🛒   VENDER")
-        self._btn_vender.setObjectName("primario")
-        self._btn_vender.setMinimumHeight(64)
-        self._btn_vender.setStyleSheet("font-size: 16pt; font-weight: 700;")
+        self._btn_vender = QPushButton("VENDER")
+        self._btn_vender.setObjectName("botonGrande")
+        self._btn_vender.setMinimumHeight(58)
         self._btn_vender.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_vender.clicked.connect(lambda: self.navegar.emit("vender"))
         self.contenido.addWidget(self._btn_vender)
@@ -87,6 +86,7 @@ class PaginaInicio(PaginaBase):
         self._t_deben = _Tarjeta("Te deben", "fiado")
         self._t_acabar = _Tarjeta("Productos por acabarse", "inventario")
         for t in (self._t_hoy, self._t_deben, self._t_acabar):
+            t.setFixedHeight(108)
             t.clic.connect(lambda _=False, w=t: self.navegar.emit(w.ir_a))
             cifras.addWidget(t)
         self.contenido.addLayout(cifras)
@@ -97,11 +97,15 @@ class PaginaInicio(PaginaBase):
 
         self._atencion_caja = QFrame()
         self._atencion_caja.setObjectName("tarjeta")
+        self._atencion_caja.setMinimumHeight(230)
         av = QVBoxLayout(self._atencion_caja)
+        av.setContentsMargins(18, 16, 18, 16)
         titulo_a = QLabel("Necesita tu atención")
-        titulo_a.setStyleSheet("font-weight: 600;")
+        titulo_a.setObjectName("seccionTitulo")
         av.addWidget(titulo_a)
+        av.addSpacing(4)
         self._atencion = QVBoxLayout()
+        self._atencion.setSpacing(2)
         av.addLayout(self._atencion)
         av.addStretch(1)
         grid.addWidget(self._atencion_caja, 0, 0)
@@ -109,7 +113,11 @@ class PaginaInicio(PaginaBase):
         ventas_caja = QFrame()
         ventas_caja.setObjectName("tarjeta")
         vv = QVBoxLayout(ventas_caja)
-        vv.addWidget(QLabel("Últimas ventas de hoy"))
+        vv.setContentsMargins(18, 16, 18, 16)
+        t_v = QLabel("Últimas ventas de hoy")
+        t_v.setObjectName("seccionTitulo")
+        vv.addWidget(t_v)
+        vv.addSpacing(4)
         self._ultimas = TablaLista(
             [
                 Columna("N.º", "numero", ancho=70),
@@ -119,11 +127,16 @@ class PaginaInicio(PaginaBase):
             placeholder="",
         )
         self._ultimas.busqueda.hide()
+        self._ultimas.contador.hide()
         vv.addWidget(self._ultimas)
+        self._sin_ventas = QLabel("Todavía no has vendido nada hoy.")
+        self._sin_ventas.setObjectName("ayuda")
+        vv.addWidget(self._sin_ventas)
         grid.addWidget(ventas_caja, 0, 1)
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
-        self.contenido.addLayout(grid, 1)
+        self.contenido.addLayout(grid)
+        self.contenido.addStretch(1)
 
     # ------------------------------------------------------------------ datos
 
@@ -155,6 +168,9 @@ class PaginaInicio(PaginaBase):
         for f in filas[:6]:
             self._atencion.addWidget(self._fila_atencion(f))
 
+        hay_ventas = bool(d["ventas_hoy"])
+        self._ultimas.setVisible(hay_ventas)
+        self._sin_ventas.setVisible(not hay_ventas)
         self._ultimas.cargar(d["ventas_hoy"])
 
     def _fila_atencion(self, f: dict) -> QWidget:

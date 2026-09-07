@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
 )
 
 from controllers.backup_controller import BackupController
+from interfaz import tema
+from interfaz.dialogos.base import confirmar_escribiendo
 from interfaz.paginas.base import PaginaBase
 from interfaz.widgets.tabla import Columna, TablaLista
 
@@ -145,13 +147,13 @@ class PaginaConfiguracion(PaginaBase):
     def _restaurar(self, fila: dict | None) -> None:
         if not fila:
             return
-        if QMessageBox.warning(
+        if not confirmar_escribiendo(
             self, "Restaurar copia",
             f"Vas a reemplazar TODOS los datos de ahora por los de la copia del "
-            f"{fila['fecha']}.\n\nSe guarda una copia de lo de ahora por si acaso. "
-            "Después tendrás que cerrar y volver a abrir DM.\n\n¿Seguir?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-        ) != QMessageBox.StandardButton.Yes:
+            f"<b>{fila['fecha']}</b>. Se guarda una copia de lo de ahora por si "
+            "acaso, y después tendrás que cerrar y volver a abrir DM.",
+            "RESTAURAR",
+        ):
             return
         self.servicio.ejecutar(
             self._bc.restaurar, fila["nombre"],
@@ -192,13 +194,13 @@ class PaginaConfiguracion(PaginaBase):
         )
 
     def _borrar_todo(self) -> None:
-        if QMessageBox.warning(
+        if not confirmar_escribiendo(
             self, "Borrar todos los datos",
-            "Esto deja DM como recién instalado: sin productos, sin clientes, "
-            "sin ventas ni fiados.\n\nPrimero te va a pedir dónde guardar una copia "
-            "de todo (obligatorio). Si no la guardas, no se borra nada.\n\n¿Seguir?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-        ) != QMessageBox.StandardButton.Yes:
+            "Esto deja DM como recién instalado: <b>sin productos, sin clientes, "
+            "sin ventas ni fiados</b>. Primero te pedirá dónde guardar una copia "
+            "de todo (obligatorio): si no la guardas, no se borra nada.",
+            "BORRAR TODO",
+        ):
             return
         sugerido = f"dm_antes_de_borrar_{datetime.now():%Y-%m-%d_%H%M%S}.db"
         ruta, _ = QFileDialog.getSaveFileName(
