@@ -66,8 +66,14 @@ class _Modelo(QAbstractTableModel):
         return len(self._cols)
 
     def headerData(self, sec, orient, role=Qt.ItemDataRole.DisplayRole):
-        if orient == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
+        if orient != Qt.Orientation.Horizontal:
+            return None
+        if role == Qt.ItemDataRole.DisplayRole:
             return self._cols[sec].titulo
+        if role == Qt.ItemDataRole.TextAlignmentRole:
+            der = self._cols[sec].alinear_derecha
+            return int((Qt.AlignmentFlag.AlignRight if der else Qt.AlignmentFlag.AlignLeft)
+                       | Qt.AlignmentFlag.AlignVCenter)
         return None
 
     def data(self, index: QModelIndex, role=Qt.ItemDataRole.DisplayRole):

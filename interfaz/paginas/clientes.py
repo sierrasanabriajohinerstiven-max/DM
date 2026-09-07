@@ -1,0 +1,190 @@
+"""Clientes — la libreta.
+
+Solo hace falta registrar a alguien cuando va a quedar debiendo o hay que
+llevarle el pedido; el resto de ventas caen en "Cliente de mostrador".
+"""
+
+from __future__ import annotations
+
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QMessageBox,
+    QPushButton,
+)
+
+from controllers.cliente_controller import ClienteController
+from controllers.venta_controller import VentaController
+from interfaz.dialogos.cliente import DialogoCliente, DialogoHistorialCliente
+from interfaz.paginas.base import PaginaBase
+from interfaz.util import pesos
+from interfaz.widgets.tabla import Columna, TablaLista
+
+
+def _cargar_clientes() -> list[dict]:
+    """Corre en un hilo. Cada cliente + si está bloqueado por mora (se calcula,
+    no se guarda: utils/bloqueo_clientes)."""
+    from controllers.configuracion_controller import dias_plazo_fiado
+    from database.db import SessionLocal
+    from utils.bloqueo_clientes import clientes_bloqueados
+
+    with SessionLocal() as session:
+        bloqueados = clientes_bloqueados(session, dias_plazo_fiado(session))
+
+    filas = []
+    for c in ClienteController().listar():
+        filas.append({
+            "id": c.id,
+            "nombre": c.nombre,
+            "identificacion": c.identificacion,
+            "tipo_documento": c.tipo_documento.value,
+            "telefono": c.telefono,
+            "telefono_alterno": c.telefono_alterno,
+            "correo": c.correo,
+            "es_tienda": c.es_tienda,
+            "es_reparto": c.es_reparto,
+            "direccion": c.direccion,
+            "barrio": c.barrio,
+            "municipio": c.municipio,
+            "zona": c.zona or "",
+            "bloqueado": c.id in bloqueados,
+            "clase": "Tienda" if c.es_tienda else "Mostrador",
+        })
+    return filas
+
+
+class PaginaClientes(PaginaBase):
+    titulo = "Clientes"
+    proposito = ("Tu libreta de clientes. Solo hace falta registrar a alguien "
+                 "cuando va a quedar debiendo o hay que llevarle el pedido.")
+
+    def __init__(self, servicio):
+        super().__init__(servicio)
+        self._todos: list[dict] = []
+        self._filtro = "todos"
+
+        # ---- barra ----
+        barra = QHBoxLayout()
+        self._btn_nuevo = QPushButton("＋  Nuevo cliente")
+        self._btn_nuevo.setObjectName("primario")
+        self._btn_nuevo.clicked.connect(self._nuevo)
+        barra.addWidget(self._btn_nuevo)
+        barra.addSpacing(20)
+
+        self._grupo_filtro = QButtonGroup(self)
+        for clave, texto in [("todos", "Todos"), ("mostrador", "De mostrador"), ("tienda", "Tiendas")]:
+            b = QPushButton(texto)
+            b.setCheckable(True)
+            b.setChecked(clave == "todos")
+            b.clicked.connect(lambda _=False, k=clave: self._cambiar_filtro(k))
+            self._grupo_filtro.addButton(b)
+            barra.addWidget(b)
+        barra.addStretch(1)
+        self.contenido.addLayout(barra)
+
+        # ---- tabla ----
+        self.tabla = TablaLista(
+            [
+                Columna("Nombre", "nombre", estirar=True),
+                Columna("Teléfono", "telefono"),
+                Columna("Documento", "identificacion"),
+                Columna("Tipo", "clase"),
+                Columna("", "bloqueado",
+                        formato=lambda v: "🔒 bloqueado por mora" if v else ""),
+            ],
+            placeholder="Busca por nombre o documento…",
+            buscar_en=("identificacion", "nombre"),
+        )
+        self.tabla.seleccion.connect(lambda f: self._acciones.setEnabled(f is not None))
+        self.tabla.elegida.connect(self._editar)
+        self.agregar(self.tabla, estirar=1)
+
+        # ---- acciones ----
+        self._acciones = QFrame()
+        fila = QHBoxLayout(self._acciones)
+        fila.setContentsMargins(0, 0, 0, 0)
+        self._accion(fila, "Editar", self._editar)
+        self._accion(fila, "Ver compras", self._historial)
+        fila.addStretch(1)
+        b_borrar = self._accion(fila, "Borrar", self._borrar)
+        b_borrar.setObjectName("peligro")
+        self.contenido.addWidget(self._acciones)
+        self._acciones.setEnabled(False)
+
+    def _accion(self, layout, texto, slot) -> QPushButton:
+        b = QPushButton(texto)
+        b.clicked.connect(lambda: slot(self.tabla.fila_activa()))
+        layout.addWidget(b)
+        return b
+
+    # ------------------------------------------------------------------ datos
+
+    def refrescar(self) -> None:
+        self.servicio.ejecutar(
+            _cargar_clientes,
+            al_terminar=self._datos,
+            al_fallar=lambda m: QMessageBox.warning(self, "Clientes", m),
+        )
+
+    def _datos(self, filas: list[dict]) -> None:
+        self._todos = filas
+        self._aplicar_filtro()
+
+    def _cambiar_filtro(self, clave: str) -> None:
+        self._filtro = clave
+        self._aplicar_filtro()
+
+    def _aplicar_filtro(self) -> None:
+        if self._filtro == "tienda":
+            filas = [c for c in self._todos if c["es_tienda"]]
+        elif self._filtro == "mostrador":
+            filas = [c for c in self._todos if not c["es_tienda"]]
+        else:
+            filas = self._todos
+        self.tabla.cargar(filas)
+
+    # ------------------------------------------------------------------ acciones
+
+    def _nuevo(self) -> None:
+        if DialogoCliente(None, self).exec():
+            self.refrescar()
+
+    def _editar(self, fila: dict | None) -> None:
+        if fila and DialogoCliente(fila, self).exec():
+            self.refrescar()
+
+    def _historial(self, fila: dict | None) -> None:
+        if not fila:
+            return
+        self.servicio.ejecutar(
+            VentaController().historial_cliente, fila["id"],
+            al_terminar=lambda compras: DialogoHistorialCliente(fila, compras, self).exec(),
+            al_fallar=lambda m: QMessageBox.warning(self, "Compras", m),
+        )
+
+    def _borrar(self, fila: dict | None) -> None:
+        if not fila:
+            return
+        if QMessageBox.question(
+            self, "Borrar cliente",
+            f"¿Borrar a «{fila['nombre']}»? No se puede deshacer.",
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self.servicio.ejecutar(
+            ClienteController().eliminar, fila["id"],
+            al_terminar=self._resultado_borrar,
+            al_fallar=lambda m: QMessageBox.warning(self, "Borrar", m),
+        )
+
+    def _resultado_borrar(self, res: dict) -> None:
+        if res.get("ok"):
+            self.refrescar()
+            return
+        detalle = ""
+        if res.get("detalles"):
+            detalle = "\n\n" + "\n".join(f"• {d}" for d in res["detalles"])
+        QMessageBox.warning(
+            self, res.get("titulo", "No se puede borrar"),
+            res.get("error", "No se pudo borrar.") + detalle,
+        )

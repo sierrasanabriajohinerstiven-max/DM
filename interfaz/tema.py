@@ -178,6 +178,7 @@ def qss() -> str:
     QPushButton:hover   {{ border-color: {MARCA}; background: {SUPERFICIE_2}; }}
     QPushButton:pressed {{ background: {FONDO}; }}
     QPushButton:disabled{{ color: {TEXTO_TENUE}; border-color: {BORDE}; }}
+    QPushButton:checked {{ background: {MARCA_SUAVE}; border-color: {MARCA}; color: {MARCA_CLARA}; }}
 
     QPushButton#primario {{
         background: {MARCA};
