@@ -289,7 +289,8 @@ class PaginaVender(PaginaBase):
     def _cargar_datos() -> dict:
         productos = [p for p in ProductoController().listar_dict() if p["stock"] > 0]
         clientes = [
-            {"id": c.id, "nombre": c.nombre, "identificacion": c.identificacion}
+            {"id": c.id, "nombre": c.nombre, "identificacion": c.identificacion or "",
+             "telefono": c.telefono or ""}
             for c in ClienteController().listar()
         ]
         return {"productos": productos, "clientes": clientes}
@@ -300,7 +301,9 @@ class PaginaVender(PaginaBase):
         self._cliente.clear()
         self._cliente.addItem(MOSTRADOR, userData=None)
         for c in self._clientes:
-            self._cliente.addItem(f"{c['nombre']}  ({c['identificacion']})", userData=c["id"])
+            extra = c["identificacion"] or c["telefono"]
+            etiqueta = f"{c['nombre']}  ({extra})" if extra else c["nombre"]
+            self._cliente.addItem(etiqueta, userData=c["id"])
         self._filtrar()
 
     def _error_carga(self, mensaje: str) -> None:

@@ -27,8 +27,13 @@ class Cliente(Base):
 
     # Nombre completo (natural) o nombre de la empresa
     nombre: Mapped[str] = mapped_column(String(150), nullable=False)
-    tipo_documento: Mapped[TipoDocumento] = mapped_column(Enum(TipoDocumento), nullable=False)
-    identificacion: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
+
+    # El documento es OPCIONAL: en una tienda de barrio, de la mayoría de
+    # clientes solo se sabe el nombre y el teléfono. Si se pone, no puede
+    # repetirse (el índice único deja pasar varios sin documento porque en
+    # SQLite dos NULL no chocan entre sí).
+    tipo_documento: Mapped[TipoDocumento | None] = mapped_column(Enum(TipoDocumento), nullable=True)
+    identificacion: Mapped[str | None] = mapped_column(String(30), nullable=True, unique=True)
 
     telefono: Mapped[str] = mapped_column(String(30), nullable=False)
     telefono_alterno: Mapped[str | None] = mapped_column(String(30), nullable=True)

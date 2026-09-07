@@ -138,7 +138,7 @@ class DialogoFiadoCliente(DialogoBase):
         self._enc.setText(f"{self.cliente['nombre']} te debe {pesos(total)}")
 
         if not grupos:
-            ok = QLabel("Ya no debe nada. 🎉")
+            ok = QLabel("Ya no debe nada.")
             ok.setObjectName("chipExito")
             self._lista.insertWidget(0, ok)
             return

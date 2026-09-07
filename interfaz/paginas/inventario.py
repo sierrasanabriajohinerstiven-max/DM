@@ -35,7 +35,7 @@ class PaginaInventario(PaginaBase):
 
         # ---- barra de arriba ----
         barra = QHBoxLayout()
-        self._btn_nuevo = QPushButton("＋  Nuevo producto")
+        self._btn_nuevo = QPushButton("Nuevo producto")
         self._btn_nuevo.setObjectName("primario")
         self._btn_nuevo.clicked.connect(self._nuevo)
         barra.addWidget(self._btn_nuevo)

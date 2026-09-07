@@ -366,7 +366,7 @@ class DialogoMovimientos(QDialog):
         tabla.verticalHeader().setVisible(False)
         tabla.setEditTriggers(tabla.EditTrigger.NoEditTriggers)
         for r, m in enumerate(movimientos):
-            cambio = f"{'+' if m['cantidad'] > 0 else ''}{m['cantidad']:g} → {m['stock_resultante']:g}"
+            cambio = f"{'+' if m['cantidad'] > 0 else ''}{m['cantidad']:g}  (queda {m['stock_resultante']:g})"
             for c, txt in enumerate([m["fecha"], m["tipo_etiqueta"], cambio, m["motivo"]]):
                 tabla.setItem(r, c, QTableWidgetItem(str(txt)))
         raiz.addWidget(tabla)

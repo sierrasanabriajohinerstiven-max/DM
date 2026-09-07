@@ -148,9 +148,9 @@ class TablaLista(QWidget):
                 cab.setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
         lay.addWidget(self.tabla, 1)
 
-        self._contador = QLabel("")
-        self._contador.setObjectName("ayuda")
-        lay.addWidget(self._contador)
+        self.contador = QLabel("")
+        self.contador.setObjectName("ayuda")
+        lay.addWidget(self.contador)
 
     # ------------------------------------------------------------------
 
@@ -162,12 +162,12 @@ class TablaLista(QWidget):
         texto = self.busqueda.text()
         filas = ordenar_por_busqueda(
             texto, self._todo,
-            codigo=lambda f: str(f.get(self._clave_codigo, "")),
-            nombre=lambda f: str(f.get(self._clave_nombre, "")),
+            codigo=lambda f: str(f.get(self._clave_codigo) or ""),
+            nombre=lambda f: str(f.get(self._clave_nombre) or ""),
         )
         self._modelo.poner(filas)
         total = len(self._todo)
-        self._contador.setText(
+        self.contador.setText(
             f"{len(filas)} de {total}" if texto else f"{total} en total"
         )
         self.seleccion.emit(None)

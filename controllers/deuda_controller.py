@@ -55,8 +55,8 @@ class DeudaController:
                     {
                         "id": d.cliente.id,
                         "nombre": d.cliente.nombre,
-                        "telefono": d.cliente.telefono,
-                        "identificacion": d.cliente.identificacion,
+                        "telefono": d.cliente.telefono or "",
+                        "identificacion": d.cliente.identificacion or "",
                         "monto": 0.0,
                     },
                 )

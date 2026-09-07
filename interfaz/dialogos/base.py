@@ -10,7 +10,15 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QLabel,
+    QLineEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
 
 def botonera(
@@ -38,6 +46,46 @@ def botonera_cerrar(texto: str = "Cerrar") -> QDialogButtonBox:
     caja = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
     caja.button(QDialogButtonBox.StandardButton.Close).setText(texto)
     return caja
+
+
+class _ConfirmarEscribiendo(QDialog):
+    def __init__(self, titulo: str, mensaje: str, palabra: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(titulo)
+        self.setMinimumWidth(460)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(22, 20, 22, 16)
+        lay.setSpacing(12)
+
+        m = QLabel(mensaje)
+        m.setWordWrap(True)
+        lay.addWidget(m)
+
+        pedir = QLabel(f'Para confirmar, escribe <b>{palabra}</b> aquí abajo:')
+        pedir.setWordWrap(True)
+        lay.addWidget(pedir)
+
+        self._campo = QLineEdit()
+        self._campo.textChanged.connect(self._revisar)
+        lay.addWidget(self._campo)
+
+        self._botones = botonera("Confirmar", primario=False)
+        self._ok = self._botones.button(QDialogButtonBox.StandardButton.Ok)
+        self._ok.setObjectName("peligro")
+        self._ok.setEnabled(False)
+        self._botones.accepted.connect(self.accept)
+        self._botones.rejected.connect(self.reject)
+        lay.addWidget(self._botones)
+        self._palabra = palabra
+
+    def _revisar(self, texto: str) -> None:
+        self._ok.setEnabled(texto.strip().upper() == self._palabra.upper())
+
+
+def confirmar_escribiendo(parent, titulo: str, mensaje: str, palabra: str) -> bool:
+    """Confirmación fuerte: el usuario tiene que escribir `palabra` exactamente.
+    Para las acciones que no se pueden deshacer."""
+    return _ConfirmarEscribiendo(titulo, mensaje, palabra, parent).exec() == QDialog.DialogCode.Accepted
 
 
 class DialogoBase(QDialog):

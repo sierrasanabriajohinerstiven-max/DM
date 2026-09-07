@@ -153,185 +153,201 @@ def qss() -> str:
     Se apoya en `objectName` para lo específico: un botón con
     `setObjectName("primario")` sale azul; el resto salen neutros.
     """
+    b = TAMANO_BASE
     return f"""
     QWidget {{
         color: {TEXTO};
         font-family: "{_familia_disponible()}";
-        font-size: {TAMANO_BASE}pt;
+        font-size: {b}pt;
     }}
     QMainWindow, QDialog, #lienzo {{ background: {FONDO}; }}
+    QLabel {{ background: transparent; }}
 
     /* ---- Texto con función ---- */
-    QLabel#titulo   {{ font-size: {TAMANO_TITULO}pt; font-weight: 600; }}
-    QLabel#subtitulo{{ color: {TEXTO_SUAVE}; }}
-    QLabel#ayuda    {{ color: {TEXTO_SUAVE}; font-size: {TAMANO_AYUDA}pt; }}
-    QLabel#cifra    {{ font-size: {TAMANO_CIFRA}pt; font-weight: 700; }}
+    QLabel#titulo    {{ font-size: {TAMANO_TITULO}pt; font-weight: 600; }}
+    QLabel#subtitulo {{ color: {TEXTO_SUAVE}; }}
+    QLabel#ayuda     {{ color: {TEXTO_SUAVE}; font-size: {TAMANO_AYUDA}pt; }}
+    QLabel#cifra     {{ font-size: {TAMANO_CIFRA}pt; font-weight: 700; }}
+    QLabel#seccionTitulo {{ font-size: {b + 1}pt; font-weight: 600; }}
 
     /* ---- Botones ---- */
     QPushButton {{
         background: {SUPERFICIE};
         border: 1px solid {BORDE_FUERTE};
         border-radius: 8px;
-        padding: 8px 16px;
-        min-height: 20px;
+        padding: 8px 15px;
+        min-height: 18px;
     }}
-    QPushButton:hover   {{ border-color: {MARCA}; background: {SUPERFICIE_2}; }}
+    QPushButton:hover   {{ border-color: {BORDE_FUERTE}; background: {SUPERFICIE_2}; }}
     QPushButton:pressed {{ background: {FONDO}; }}
-    QPushButton:disabled{{ color: {TEXTO_TENUE}; border-color: {BORDE}; }}
+    QPushButton:disabled{{ color: {TEXTO_TENUE}; border-color: {BORDE}; background: {FONDO}; }}
     QPushButton:checked {{ background: {MARCA_SUAVE}; border-color: {MARCA}; color: {MARCA_CLARA}; }}
 
     QPushButton#primario {{
-        background: {MARCA};
-        border: 1px solid {MARCA};
-        color: #FFFFFF;
-        font-weight: 600;
+        background: {MARCA}; border: 1px solid {MARCA}; color: #FFFFFF; font-weight: 600;
     }}
     QPushButton#primario:hover   {{ background: {MARCA_CLARA}; border-color: {MARCA_CLARA}; }}
     QPushButton#primario:pressed {{ background: {MARCA_PRESION}; border-color: {MARCA_PRESION}; }}
     QPushButton#primario:disabled{{ background: {BORDE_FUERTE}; border-color: {BORDE_FUERTE}; color: {TEXTO_TENUE}; }}
 
+    QPushButton#botonGrande {{
+        background: {MARCA}; border: 1px solid {MARCA}; color: #FFFFFF;
+        font-size: {b + 5}pt; font-weight: 700; letter-spacing: 3px; border-radius: 12px;
+    }}
+    QPushButton#botonGrande:hover   {{ background: {MARCA_CLARA}; border-color: {MARCA_CLARA}; }}
+    QPushButton#botonGrande:pressed {{ background: {MARCA_PRESION}; }}
+
     QPushButton#peligro {{ color: {PELIGRO}; }}
     QPushButton#peligro:hover {{ border-color: {PELIGRO}; background: {PELIGRO_FONDO}; }}
 
-    /* Botón "×" para quitar una fila (carrito de Vender). */
     QPushButton#quitarFila {{
-        padding: 0px;
-        border-radius: 6px;
-        color: {TEXTO_SUAVE};
-        font-size: 15pt;
-        border: 1px solid {BORDE};
-        background: {SUPERFICIE};
+        padding: 0px; border-radius: 6px; color: {TEXTO_SUAVE}; font-size: 15pt;
+        border: 1px solid {BORDE}; background: {SUPERFICIE};
     }}
     QPushButton#quitarFila:hover {{ color: {PELIGRO}; border-color: {PELIGRO}; background: {PELIGRO_FONDO}; }}
 
     QPushButton#enlace {{
         background: transparent; border: none; color: {MARCA_CLARA};
-        padding: 4px 6px; text-decoration: underline;
+        padding: 4px 6px; text-decoration: none; font-weight: 600;
     }}
-    QPushButton#enlace:hover {{ color: {MARCA_BRILLO}; background: transparent; }}
+    QPushButton#enlace:hover {{ color: {MARCA_BRILLO}; background: transparent; text-decoration: underline; }}
 
     /* ---- Campos ---- */
     QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QPlainTextEdit, QTextEdit {{
         background: {SUPERFICIE};
         border: 1px solid {BORDE_FUERTE};
         border-radius: 8px;
-        padding: 7px 10px;
+        padding: 8px 11px;
         selection-background-color: {MARCA};
         selection-color: #FFFFFF;
     }}
+    QLineEdit:hover, QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover, QDateEdit:hover {{
+        border-color: {TEXTO_TENUE};
+    }}
     QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,
     QDateEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {{
-        border: 2px solid {MARCA};
-        padding: 6px 9px;
+        border-color: {MARCA};
+        background: {SUPERFICIE_2};
     }}
-    QLineEdit:disabled, QComboBox:disabled {{ background: {FONDO}; color: {TEXTO_TENUE}; }}
-    QComboBox::drop-down {{ border: none; width: 22px; }}
+    QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ background: {FONDO}; color: {TEXTO_TENUE}; }}
+    QComboBox::drop-down {{ border: none; width: 24px; }}
     QComboBox QAbstractItemView {{
         background: {SUPERFICIE_2};
         border: 1px solid {BORDE_FUERTE};
+        border-radius: 8px;
+        padding: 4px;
         selection-background-color: {MARCA};
         selection-color: #FFFFFF;
         outline: none;
     }}
+    QComboBox QAbstractItemView::item {{ padding: 7px 10px; border-radius: 5px; min-height: 20px; }}
+    QSpinBox::up-button, QDoubleSpinBox::up-button,
+    QSpinBox::down-button, QDoubleSpinBox::down-button {{ width: 18px; border: none; background: transparent; }}
 
-    /* ---- Tablas ---- */
-    QTableView, QTreeView, QListView {{
+    /* ---- Tablas y listas ---- */
+    QTableView, QTreeView, QListView, QListWidget {{
         background: {SUPERFICIE};
         border: 1px solid {BORDE};
         border-radius: 10px;
-        gridline-color: {BORDE};
+        gridline-color: transparent;
         selection-background-color: {MARCA_SUAVE};
         selection-color: {TEXTO};
-        alternate-background-color: {SUPERFICIE_2};
+        alternate-background-color: {SUPERFICIE};
+        outline: none;
     }}
-    QTableView::item, QTreeView::item, QListView::item {{ padding: 6px 8px; }}
+    QTableView::item, QTreeView::item {{
+        padding: 9px 10px; border-bottom: 1px solid {BORDE};
+    }}
+    QTableView::item:hover, QTreeView::item:hover {{ background: {SUPERFICIE_2}; }}
+    QTableView::item:selected, QTreeView::item:selected {{
+        background: {MARCA_SUAVE}; color: {TEXTO};
+    }}
+    QListView::item, QListWidget::item {{
+        padding: 10px 12px; border-radius: 7px; margin: 1px 4px;
+    }}
+    QListView::item:hover, QListWidget::item:hover {{ background: {SUPERFICIE_2}; }}
+    QListView::item:selected, QListWidget::item:selected {{
+        background: {MARCA_SUAVE}; color: {TEXTO};
+    }}
     QHeaderView::section {{
-        background: {SUPERFICIE_2};
-        color: {TEXTO_SUAVE};
+        background: {SUPERFICIE};
+        color: {TEXTO_TENUE};
         border: none;
-        border-bottom: 1px solid {BORDE};
-        padding: 8px;
-        font-weight: 600;
+        border-bottom: 1px solid {BORDE_FUERTE};
+        padding: 10px 10px;
+        font-size: {TAMANO_AYUDA}pt;
+        font-weight: 700;
     }}
-    QTableCornerButton::section {{ background: {SUPERFICIE_2}; border: none; }}
+    QHeaderView::section:first {{ border-top-left-radius: 10px; }}
+    QHeaderView::section:last  {{ border-top-right-radius: 10px; }}
+    QTableCornerButton::section {{ background: {SUPERFICIE}; border: none; }}
 
     /* ---- Tarjetas / paneles ---- */
-    QFrame#tarjeta {{
+    QFrame#tarjeta, QFrame#tarjetaLink {{
         background: {SUPERFICIE};
         border: 1px solid {BORDE};
         border-radius: 12px;
     }}
-    /* Tarjeta que además es un enlace (las cifras de Inicio). */
-    QFrame#tarjetaLink {{
-        background: {SUPERFICIE};
-        border: 1px solid {BORDE};
-        border-radius: 12px;
-    }}
-    QFrame#tarjetaLink:hover {{
-        border-color: {MARCA};
-        background: {SUPERFICIE_2};
-    }}
+    QFrame#tarjetaLink:hover {{ border-color: {MARCA}; background: {SUPERFICIE_2}; }}
 
     /* ---- Barra lateral ---- */
-    #barraLateral {{ background: {LATERAL_FONDO}; }}
+    #barraLateral {{ background: {LATERAL_FONDO}; border-right: 1px solid {BORDE}; }}
     QPushButton#navItem {{
         background: {LATERAL_FONDO};
-        border-top: none;
-        border-right: none;
-        border-bottom: none;
+        border: none;
         border-left: 3px solid {LATERAL_FONDO};
         border-radius: 0px;
         outline: none;
         color: {LATERAL_TEXTO};
         text-align: left;
-        padding: 12px 18px 12px 15px;
-        font-size: {TAMANO_BASE + 1}pt;
+        padding: 13px 16px 13px 17px;
+        font-size: {b + 1}pt;
     }}
-    QPushButton#navItem:hover {{
-        background: {LATERAL_ACTIVO_FONDO};
-        color: {LATERAL_TEXTO_ACTIVO};
-    }}
+    QPushButton#navItem:hover {{ background: {LATERAL_ACTIVO_FONDO}; color: {LATERAL_TEXTO_ACTIVO}; }}
     QPushButton#navItem:checked {{
         background: {LATERAL_ACTIVO_FONDO};
         color: {LATERAL_TEXTO_ACTIVO};
         border-left: 3px solid {MARCA};
         font-weight: 600;
     }}
-    QLabel#marca {{ color: #FFFFFF; font-size: {TAMANO_TITULO}pt; font-weight: 700; letter-spacing: 2px; }}
+    QLabel#marca {{
+        color: #FFFFFF; font-size: {TAMANO_TITULO + 4}pt; font-weight: 800; letter-spacing: 4px;
+    }}
 
-    /* ---- Chips de estado ---- */
-    QLabel#chipExito      {{ background: {EXITO_FONDO};       color: {EXITO};       border-radius: 10px; padding: 3px 10px; }}
-    QLabel#chipAdvertencia{{ background: {ADVERTENCIA_FONDO}; color: {ADVERTENCIA}; border-radius: 10px; padding: 3px 10px; }}
-    QLabel#chipPeligro    {{ background: {PELIGRO_FONDO};     color: {PELIGRO};     border-radius: 10px; padding: 3px 10px; }}
+    /* ---- Chips de estado (píldoras) ---- */
+    QLabel#chipExito       {{ background: {EXITO_FONDO};       color: {EXITO};       border-radius: 11px; padding: 4px 12px; font-weight: 600; }}
+    QLabel#chipAdvertencia {{ background: {ADVERTENCIA_FONDO}; color: {ADVERTENCIA}; border-radius: 11px; padding: 4px 12px; font-weight: 600; }}
+    QLabel#chipPeligro     {{ background: {PELIGRO_FONDO};     color: {PELIGRO};     border-radius: 11px; padding: 4px 12px; font-weight: 600; }}
 
-    /* ---- Barras de desplazamiento discretas ---- */
-    QScrollBar:vertical   {{ background: transparent; width: 12px; margin: 2px; }}
-    QScrollBar::handle:vertical {{ background: {BORDE_FUERTE}; border-radius: 5px; min-height: 30px; }}
+    /* ---- Barras de desplazamiento ---- */
+    QScrollBar:vertical {{ background: transparent; width: 10px; margin: 4px 2px; }}
+    QScrollBar::handle:vertical {{ background: {BORDE_FUERTE}; border-radius: 4px; min-height: 40px; }}
     QScrollBar::handle:vertical:hover {{ background: {TEXTO_TENUE}; }}
-    QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
-    QScrollBar:horizontal {{ background: transparent; height: 12px; margin: 2px; }}
-    QScrollBar::handle:horizontal {{ background: {BORDE_FUERTE}; border-radius: 5px; min-width: 30px; }}
+    QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px 4px; }}
+    QScrollBar::handle:horizontal {{ background: {BORDE_FUERTE}; border-radius: 4px; min-width: 40px; }}
+    QScrollBar::handle:horizontal:hover {{ background: {TEXTO_TENUE}; }}
+    QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; background: none; border: none; }}
+    QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
 
     QToolTip {{
-        background: {SUPERFICIE_2};
-        color: {TEXTO};
-        border: 1px solid {BORDE_FUERTE};
-        padding: 6px 8px;
-        border-radius: 6px;
+        background: {SUPERFICIE_2}; color: {TEXTO};
+        border: 1px solid {BORDE_FUERTE}; padding: 6px 9px; border-radius: 6px;
     }}
 
-    QCheckBox {{ spacing: 8px; }}
+    QCheckBox {{ spacing: 9px; }}
     QCheckBox::indicator {{
-        width: 18px; height: 18px;
-        border: 1px solid {BORDE_FUERTE};
-        border-radius: 5px;
-        background: {SUPERFICIE};
+        width: 18px; height: 18px; border: 1px solid {BORDE_FUERTE};
+        border-radius: 5px; background: {SUPERFICIE};
     }}
-    QCheckBox::indicator:checked {{
-        background: {MARCA};
-        border-color: {MARCA};
-        image: none;
+    QCheckBox::indicator:hover {{ border-color: {MARCA}; }}
+    QCheckBox::indicator:checked {{ background: {MARCA}; border-color: {MARCA}; image: none; }}
+
+    QProgressDialog {{ background: {SUPERFICIE}; }}
+    QProgressBar {{
+        border: 1px solid {BORDE_FUERTE}; border-radius: 6px; background: {FONDO};
+        text-align: center; min-height: 16px;
     }}
+    QProgressBar::chunk {{ background: {MARCA}; border-radius: 5px; }}
     """
 
 
