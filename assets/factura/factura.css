@@ -3,10 +3,10 @@
 html, body { margin: 0; padding: 0; background: #fff; }
 @page { size: letter; margin: 0; }
 :root {
-  --azul-oscuro: #4c1d95;
-  --azul-medio: #8b5cf6;
-  --azul-claro: #a855f7;
-  --verde: #10b981;
+  --azul-oscuro: #1F4E9C;
+  --azul-medio: #2E7DFF;
+  --azul-claro: #4C93FF;
+  --verde: #1E9E5A;
 }
 
 /* ---------- Factura de venta ----------
