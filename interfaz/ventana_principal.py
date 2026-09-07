@@ -67,10 +67,12 @@ class VentanaPrincipal(QMainWindow):
         from controllers.backup_controller import BackupController
 
         from interfaz.paginas.vender import PaginaVender
+        from interfaz.paginas.inventario import PaginaInventario
 
         # id -> clase de página real (recibe solo `servicio`). El resto: marcador.
         REALES = {
             "vender": PaginaVender,
+            "inventario": PaginaInventario,
         }
 
         def _fmt_pesos(v) -> str:
