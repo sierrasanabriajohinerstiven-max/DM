@@ -32,10 +32,13 @@ class _Tarjeta(QFrame):
 
     def __init__(self, etiqueta: str, ir_a: str = ""):
         super().__init__()
-        self.setObjectName("tarjeta")
         self.ir_a = ir_a
         if ir_a:
+            self.setObjectName("tarjetaLink")
             self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        else:
+            self.setObjectName("tarjeta")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(20, 18, 20, 18)
         self._valor = QLabel("—")

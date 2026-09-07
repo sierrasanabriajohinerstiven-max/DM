@@ -13,7 +13,6 @@ from datetime import date, datetime
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
-    QDialogButtonBox,
     QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
@@ -29,6 +28,8 @@ from PySide6.QtWidgets import (
 from controllers.configuracion_controller import dias_plazo_fiado
 from controllers.deuda_controller import DeudaController
 from controllers.recibo_controller import ReciboController
+from interfaz import tema
+from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
 from interfaz.util import pesos
 
 MENSAJE_BLOQUEO = ("Bloqueado por mora: tiene plazos vencidos. No se le puede "
@@ -68,11 +69,7 @@ class DialogoAbono(QDialog):
         self.obs.setPlaceholderText("Observación (opcional)")
         raiz.addWidget(self.obs)
 
-        botones = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        b = botones.button(QDialogButtonBox.StandardButton.Ok)
-        b.setText("Registrar abono")
-        b.setObjectName("primario")
+        botones = botonera("Registrar abono")
         botones.accepted.connect(self.accept)
         botones.rejected.connect(self.reject)
         raiz.addWidget(botones)
@@ -81,7 +78,7 @@ class DialogoAbono(QDialog):
         return float(self.monto.value()), self.obs.text().strip()
 
 
-class DialogoFiadoCliente(QDialog):
+class DialogoFiadoCliente(DialogoBase):
     def __init__(self, servicio, cliente: dict, bloqueado: bool,
                  motor_getter, parent: QWidget | None = None):
         super().__init__(parent)
@@ -92,9 +89,11 @@ class DialogoFiadoCliente(QDialog):
         self.hubo_cambios = False
 
         self.setWindowTitle(f"Fiado de {cliente['nombre']}")
-        self.resize(560, 560)
+        self.resize(560, 520)
 
         raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(20, 18, 20, 14)
+        raiz.setSpacing(12)
         self._enc = QLabel()
         self._enc.setObjectName("titulo")
         raiz.addWidget(self._enc)
@@ -114,7 +113,7 @@ class DialogoFiadoCliente(QDialog):
         area.setWidget(self._cont)
         raiz.addWidget(area, 1)
 
-        cerrar = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        cerrar = botonera_cerrar()
         cerrar.rejected.connect(self.accept)
         raiz.addWidget(cerrar)
 
@@ -125,8 +124,8 @@ class DialogoFiadoCliente(QDialog):
     def _recargar(self) -> None:
         self.servicio.ejecutar(
             DeudaController().listar_deudas_por_cliente, self.cliente["id"],
-            al_terminar=self._pintar,
-            al_fallar=lambda m: QMessageBox.warning(self, "Fiado", m),
+            al_terminar=self.seguro(self._pintar),
+            al_fallar=self.seguro(lambda m: QMessageBox.warning(self, "Fiado", m)),
         )
 
     def _pintar(self, grupos: list[dict]) -> None:
@@ -165,8 +164,9 @@ class DialogoFiadoCliente(QDialog):
         lay.addLayout(cab)
 
         for p in g["productos"]:
-            lay.addWidget(QLabel(
-                f"   {p['cantidad']:g} × {p['nombre']} — {pesos(p['subtotal'])}"))
+            fila = QLabel(f"    •  {p['nombre']}  ({p['cantidad']:g})")
+            fila.setStyleSheet(f"color: {tema.TEXTO_SUAVE};")
+            lay.addWidget(fila)
 
         btn = QPushButton("Registrar abono")
         btn.setObjectName("primario")
@@ -182,8 +182,8 @@ class DialogoFiadoCliente(QDialog):
         self.servicio.ejecutar(
             DeudaController().registrar_abono,
             self.cliente["id"], g["id"], monto, obs,
-            al_terminar=self._abono_hecho,
-            al_fallar=lambda m: QMessageBox.warning(self, "Abono", m),
+            al_terminar=self.seguro(self._abono_hecho),
+            al_fallar=self.seguro(lambda m: QMessageBox.warning(self, "Abono", m)),
         )
 
     def _abono_hecho(self, res: dict) -> None:
@@ -203,8 +203,8 @@ class DialogoFiadoCliente(QDialog):
     def _recibo(self, abono_id: int) -> None:
         self.servicio.ejecutar(
             ReciboController().datos_abono_cliente, abono_id,
-            al_terminar=self._con_recibo,
-            al_fallar=lambda m: QMessageBox.warning(self, "Recibo", m),
+            al_terminar=self.seguro(self._con_recibo),
+            al_fallar=self.seguro(lambda m: QMessageBox.warning(self, "Recibo", m)),
         )
 
     def _con_recibo(self, datos: dict) -> None:

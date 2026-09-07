@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QDialogButtonBox,
     QFormLayout,
     QLabel,
     QLineEdit,
@@ -22,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from controllers.cliente_controller import ClienteController
+from interfaz.dialogos.base import botonera, botonera_cerrar
 from interfaz.util import pesos
 
 TIPOS_DOCUMENTO = [
@@ -39,11 +39,14 @@ class DialogoCliente(QDialog):
         self.cliente = cliente
         self.es_nuevo = cliente is None
         self.setWindowTitle("Nuevo cliente" if self.es_nuevo else f"Editar · {cliente['nombre']}")
-        self.setMinimumWidth(480)
+        self.setMinimumWidth(540)
 
         raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(20, 20, 20, 16)
+        raiz.setSpacing(12)
         form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         raiz.addLayout(form)
 
         self.nombre = QLineEdit()
@@ -64,35 +67,33 @@ class DialogoCliente(QDialog):
         self.correo.setPlaceholderText("opcional")
         form.addRow("Correo", self.correo)
 
-        self.es_tienda = QCheckBox("Es otra tienda que me compra para revender")
-        form.addRow("", self.es_tienda)
+        self.zona = QLineEdit()
+        self.zona.setPlaceholderText("opcional — un barrio o sector")
+        form.addRow("Zona", self.zona)
+
+        self.es_tienda = QCheckBox("Es una tienda (me compra para revender)")
+        raiz.addWidget(self.es_tienda)
 
         self.es_reparto = QCheckBox("Le llevo el pedido a domicilio")
         self.es_reparto.toggled.connect(self._toggle_direccion)
-        form.addRow("", self.es_reparto)
+        raiz.addWidget(self.es_reparto)
 
         # ---- dirección (solo si es reparto) ----
         self._campos_dir = QWidget()
         dir_form = QFormLayout(self._campos_dir)
-        dir_form.setContentsMargins(0, 0, 0, 0)
+        dir_form.setContentsMargins(18, 4, 0, 4)
+        dir_form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        dir_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.direccion = QLineEdit()
         self.barrio = QLineEdit()
         self.municipio = QLineEdit()
         dir_form.addRow("Dirección", self.direccion)
         dir_form.addRow("Barrio", self.barrio)
         dir_form.addRow("Municipio", self.municipio)
-        form.addRow("", self._campos_dir)
+        raiz.addWidget(self._campos_dir)
         self._campos_dir.hide()
 
-        self.zona = QLineEdit()
-        self.zona.setPlaceholderText("opcional — un barrio o sector, para agrupar clientes")
-        form.addRow("Zona", self.zona)
-
-        botones = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-        b = botones.button(QDialogButtonBox.StandardButton.Save)
-        b.setText("Guardar")
-        b.setObjectName("primario")
+        botones = botonera("Guardar")
         botones.accepted.connect(self._guardar)
         botones.rejected.connect(self.reject)
         raiz.addWidget(botones)
@@ -184,6 +185,6 @@ class DialogoHistorialCliente(QDialog):
                     tabla.setItem(r, c, QTableWidgetItem(str(txt)))
             raiz.addWidget(tabla)
 
-        cerrar = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        cerrar = botonera_cerrar()
         cerrar.rejected.connect(self.reject)
         raiz.addWidget(cerrar)

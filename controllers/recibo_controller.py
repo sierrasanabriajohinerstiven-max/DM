@@ -38,8 +38,6 @@ LEGAL_ABONO = [
     "Este documento no tiene efectos tributarios y no reemplaza la factura de venta.",
     "Conserve este documento, es la prueba de su abono y puede ser requerido para "
     "cualquier verificación.",
-    "Responsable de IVA - Actividad económica principal: Fabricación y comercialización "
-    "de jabones y detergentes.",
 ]
 
 

@@ -6,8 +6,21 @@ from utils.similitud import normalizar
 
 
 def pesos(valor: float | int | None) -> str:
-    """"$1.234" — sin decimales, punto de miles, como en el resto de Stith."""
+    """"$1.234" — sin decimales, punto de miles."""
     return "$" + f"{round(float(valor or 0)):,}".replace(",", ".")
+
+
+def cant_unidad(n: float, unidad: str) -> str:
+    """"1 unidad" / "29 unidades" / "3 litros" — pluralización simple del español."""
+    n_txt = f"{n:g}"
+    u = (unidad or "").strip()
+    if not u or abs(n) == 1:
+        return f"{n_txt} {u}".strip()
+    if u[-1] in "aeiouAEIOU":
+        return f"{n_txt} {u}s"
+    if u.endswith("z"):
+        return f"{n_txt} {u[:-1]}ces"
+    return f"{n_txt} {u}es"
 
 
 def rango_busqueda(texto: str, *, codigo: str, nombre: str) -> int | None:
