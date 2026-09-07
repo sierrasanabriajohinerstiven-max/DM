@@ -711,7 +711,6 @@ body {
     overflow: hidden;
     pointer-events: none;
     z-index: 0;
-    perspective: 600px;
 }
 
 .seccion {
@@ -731,23 +730,15 @@ body {
     box-shadow:
         0 0 5px 1.5px rgba(59, 130, 246, 0.7),
         0 0 12px 4px rgba(59, 130, 246, 0.3);
-    transform-style: preserve-3d;
-    animation-name: flotar-burbuja;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-    animation-direction: alternate;
 }
 
-/* Sube, gira sobre sus ejes y se acerca: el rotateX/rotateY con la perspectiva
-   del contenedor es lo que le da el volumen, no un simple desplazamiento. */
-@keyframes flotar-burbuja {
-    from {
-        transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg);
-    }
-    to {
-        transform: translate3d(6px, -22px, 60px) rotateX(180deg) rotateY(180deg);
-    }
-}
+/* Los puntos van QUIETOS a proposito.
+   Antes flotaban con una animacion 3D infinita (translate3d en Z + rotateX/Y
+   sobre una capa `fixed` a pantalla completa). En Windows eso mantiene al
+   compositor de QtWebEngine repintando sin parar, y al cambiar de apartado o
+   al pasar el raton por un boton calculaba mal la zona a redibujar: quedaban
+   restos del apartado anterior superpuestos ("fantasmas" de pantalla). Sin la
+   animacion el fondo se dibuja una sola vez y el problema desaparece. */
 
 .encabezado-dashboard {
     display: flex;
@@ -1335,6 +1326,21 @@ button[id^="btn-volver"] {
     overflow: hidden;
 }
 
+.paginacion-tabla {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 14px;
+    font-size: 12.5px;
+    color: var(--texto-secundario);
+}
+
+.paginacion-tabla button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
 table.tabla-inventario {
     width: 100%;
     border-collapse: collapse;
@@ -1546,10 +1552,11 @@ table.tabla-inventario tr:last-child td {
 .overlay-modal {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    /* Difumina lo que queda detrás en vez de solo oscurecerlo. */
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    /* Oscurece el fondo con un velo opaco. Antes usaba backdrop-filter: blur(),
+       pero en Windows QtWebEngine el difuminado sobre una capa a pantalla
+       completa hace parpadear y dejar restos de imagen al abrir/cerrar el
+       modal. Un velo mas oscuro logra el mismo efecto de "atras no importa". */
+    background: rgba(12, 17, 30, 0.62);
     display: none;
     align-items: center;
     justify-content: center;
@@ -1644,6 +1651,15 @@ table.tabla-inventario tr:last-child td {
     margin: 4px 0 12px;
     font-size: 11.5px;
     color: var(--texto-secundario);
+}
+
+/* Frase corta debajo del titulo de Configuracion, antes de las tarjetas: dice
+   para que es la pantalla sin que haya que abrir cada tarjeta para saberlo. */
+.config-intro {
+    margin: -4px 0 18px;
+    font-size: 13px;
+    color: var(--texto-secundario);
+    max-width: 640px;
 }
 
 .ayuda-modal strong {
@@ -2411,8 +2427,8 @@ table.tabla-inventario tr:last-child td {
 
 .lista-facturas .estado-vacio { padding: 18px; font-size: 12.5px; }
 
-/* La zona en la tabla de ubicaciones: es la columna por la que se reparte el
-   territorio, asi que se lee como etiqueta y no como texto mas. */
+/* La zona de un cliente en la tabla de Clientes: se lee como etiqueta y no
+   como una columna de texto mas. */
 .badge-zona {
     display: inline-block;
     padding: 2px 9px;
@@ -3050,9 +3066,8 @@ table.tabla-inventario tr:last-child td {
 .overlay-panel {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    /* Velo opaco en vez de backdrop-filter: blur() (ver .overlay-modal). */
+    background: rgba(12, 17, 30, 0.62);
     display: none;
     align-items: center;
     justify-content: center;
@@ -3429,37 +3444,6 @@ table.tabla-inventario tr:last-child td {
     justify-content: center;
 }
 
-.aviso-vencimiento {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 16px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    margin-bottom: 16px;
-}
-
-.aviso-vencimiento.ok {
-    background: #dcfce7;
-    color: #15803d;
-}
-
-.aviso-vencimiento.pronto {
-    background: #fef3c7;
-    color: #92400e;
-}
-
-.aviso-vencimiento.vencido {
-    background: #fee2e2;
-    color: #b91c1c;
-}
-
-.aviso-vencimiento.sin-fecha {
-    background: var(--bg-card-hover);
-    color: var(--texto-secundario);
-}
-
 /* ---------- Areas imprimibles (ocultas en pantalla, se activa una sola al imprimir) ---------- */
 
 .area-imprimible {
@@ -3833,18 +3817,10 @@ table.tabla-inventario tr:last-child td {
 .panel-configuracion {
     padding: 18px 20px;
     /* A todo lo ancho, como el panel de copias de seguridad: media pantalla
-       vacia al lado se veia como un error de maquetacion. Los campos de dentro
-       llevan su propio ancho (ver .campo-plazo), asi que no se estiran. */
+       vacia al lado se veia como un error de maquetacion. */
     /* Va debajo de la tabla de copias de seguridad, que no trae margen
        propio: sin esto los dos quedaban pegados. */
     margin-top: 16px;
-}
-
-/* El plazo son dos o tres dígitos: un campo a todo lo ancho invita a escribir
-   cualquier cosa y hace ver el número perdido en el panel. */
-.campo-plazo {
-    max-width: 180px;
-    margin-bottom: 14px;
 }
 
 /* ----- Interruptor de sí/no ----- */

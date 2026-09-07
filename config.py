@@ -36,9 +36,10 @@ EMPRESA = {
     ],
 }
 
-# Dias que tiene un cliente para pagar un fiado, mientras nadie lo haya cambiado
-# desde la aplicacion. El valor en uso vive en la tabla de configuracion; este es
-# solo el punto de partida de una base recien creada.
+# Dias que tiene un cliente para pagar un fiado. De aqui sale la fecha de
+# vencimiento y el semaforo de colores del listado de clientes deudores. No es
+# un ajuste de la aplicacion (ver controllers/configuracion_controller.py):
+# para cambiarlo hay que tocar este numero y volver a generar el instalador.
 DIAS_PLAZO_FIADO = 15
 
 # Texto legal del listado de clientes deudores. Dice otra cosa que el de la factura:

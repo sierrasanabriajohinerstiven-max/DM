@@ -24,8 +24,6 @@ def init_db():
     import models.producto  # noqa: F401 (registra los modelos en Base.metadata)
     import models.categoria  # noqa: F401
     import models.presentacion_producto  # noqa: F401
-    import models.zona  # noqa: F401
-    import models.ubicacion  # noqa: F401
     import models.cliente  # noqa: F401
     import models.deuda  # noqa: F401
     import models.venta  # noqa: F401
@@ -44,6 +42,7 @@ def init_db():
     _migrar_ventas_sin_vendedor()
     _migrar_clientes_ubicacion_opcional()
     _migrar_quitar_subsistema_vendedores()
+    _migrar_clientes_zona_texto()
 
 
 def _migrar_columnas_nuevas():
@@ -87,18 +86,6 @@ def _migrar_columnas_nuevas():
             "ON abonos_cliente (consecutivo)"
         )
         conn.commit()
-
-        # La ubicacion pasa a pertenecer a una zona: es asi como la empresa
-        # agrupa el territorio para repartir clientes. Las que ya estaban quedan
-        # sin zona; repartirlas a ojo seria inventar cobertura que nadie definio.
-        columnas_ubicaciones = {
-            fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ubicaciones)")
-        }
-        if "zona_id" not in columnas_ubicaciones:
-            conn.exec_driver_sql(
-                "ALTER TABLE ubicaciones ADD COLUMN zona_id INTEGER REFERENCES zonas(id)"
-            )
-            conn.commit()
 
         columnas_ventas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(ventas)")}
         if "monto_efectivo" not in columnas_ventas:
@@ -607,6 +594,68 @@ def _migrar_quitar_subsistema_vendedores():
             "empleados",
         ):
             conn.exec_driver_sql(f"DROP TABLE IF EXISTS {tabla}")
+
+        conn.commit()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+
+def _migrar_clientes_zona_texto():
+    """La zona deja de ser un catalogo aparte (tabla 'zonas' + FK, con su propia
+    pantalla de "Ubicaciones") y pasa a ser un campo de texto libre en el
+    cliente, igual que el municipio o el barrio.
+
+    Ese catalogo -- zonas, y el de 'ubicaciones' que las detallaba por
+    departamento/municipio/barrio -- era del reparto por rutas de Bluss, donde
+    hacia falta para asignarle territorio a cada vendedor. Stith no tiene esa
+    pantalla, asi que la unica zona que existia en la practica era la que el
+    cliente ya traia escrita; se preserva ese nombre antes de tirar la tabla.
+    """
+    with engine.connect() as conn:
+        columnas_clientes = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(clientes)")}
+        if "zona_id" not in columnas_clientes:
+            return
+
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.exec_driver_sql(
+            """
+            CREATE TABLE clientes_nueva (
+                id INTEGER NOT NULL,
+                tipo VARCHAR(7) NOT NULL,
+                nombre VARCHAR(150) NOT NULL,
+                tipo_documento VARCHAR(3) NOT NULL,
+                identificacion VARCHAR(30) NOT NULL,
+                telefono VARCHAR(30) NOT NULL,
+                telefono_alterno VARCHAR(30),
+                es_reparto BOOLEAN NOT NULL,
+                es_tienda BOOLEAN NOT NULL DEFAULT 0,
+                representante VARCHAR(150),
+                correo VARCHAR(150),
+                departamento VARCHAR(100),
+                municipio VARCHAR(100),
+                centro_poblado VARCHAR(150),
+                corregimiento VARCHAR(150),
+                barrio VARCHAR(150),
+                direccion VARCHAR(200),
+                referencia VARCHAR(200),
+                zona VARCHAR(100),
+                PRIMARY KEY (id),
+                UNIQUE (identificacion)
+            )
+            """
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO clientes_nueva SELECT c.id, c.tipo, c.nombre, c.tipo_documento, "
+            "c.identificacion, c.telefono, c.telefono_alterno, c.es_reparto, c.es_tienda, "
+            "c.representante, c.correo, c.departamento, c.municipio, c.centro_poblado, "
+            "c.corregimiento, c.barrio, c.direccion, c.referencia, z.nombre "
+            "FROM clientes c LEFT JOIN zonas z ON z.id = c.zona_id"
+        )
+        conn.exec_driver_sql("DROP TABLE clientes")
+        conn.exec_driver_sql("ALTER TABLE clientes_nueva RENAME TO clientes")
+
+        # El catalogo entero se va con ella: nada mas lo usaba.
+        conn.exec_driver_sql("DROP TABLE IF EXISTS ubicaciones")
+        conn.exec_driver_sql("DROP TABLE IF EXISTS zonas")
 
         conn.commit()
         conn.exec_driver_sql("PRAGMA foreign_keys=ON")

@@ -36,8 +36,8 @@ TABLAS_ESPERADAS = {"productos", "clientes", "ventas", "deudas"}
 # tabla dejaria al usuario fuera de su propia aplicacion, con la terminal como
 # unica salida.
 #
-# "configuracion" son ajustes del negocio (plazo de los fiados), no datos del
-# dia a dia: perderlos solo seria una molestia.
+# "configuracion" es la tabla generica de ajustes del negocio (clave/valor),
+# no datos del dia a dia: perderlos solo seria una molestia.
 TABLAS_QUE_SOBREVIVEN = {"usuarios", "configuracion"}
 
 

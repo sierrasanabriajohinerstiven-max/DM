@@ -1,6 +1,5 @@
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import joinedload
 
 from datetime import date
 
@@ -10,7 +9,6 @@ from models.consecutivo import siguiente_numero_listado
 from models.cliente import Cliente, TipoCliente, TipoDocumento
 from models.deuda import Deuda
 from models.venta import Venta
-from models.zona import Zona
 
 
 def _en_plural(cantidad: int, singular: str, plural: str) -> str:
@@ -30,7 +28,6 @@ class ClienteController:
         with SessionLocal() as session:
             return list(
                 session.query(Cliente)
-                .options(joinedload(Cliente.zona))
                 .filter(Cliente.identificacion != IDENTIFICACION_MOSTRADOR)
                 .order_by(Cliente.nombre)
                 .all()
@@ -55,21 +52,6 @@ class ClienteController:
             session.flush()
         return cliente
 
-    def listar_zonas(self) -> list[Zona]:
-        with SessionLocal() as session:
-            return list(session.query(Zona).order_by(Zona.nombre).all())
-
-    def _obtener_o_crear_zona(self, session, nombre_zona: str) -> Zona | None:
-        nombre_zona = (nombre_zona or "").strip()
-        if not nombre_zona:
-            return None
-        zona = session.query(Zona).filter(Zona.nombre.ilike(nombre_zona)).first()
-        if zona is None:
-            zona = Zona(nombre=nombre_zona)
-            session.add(zona)
-            session.flush()
-        return zona
-
     def crear(self, datos: dict) -> dict:
         """Devuelve {"ok": False, "error": ...} en vez de dejar reventar una
         excepcion dentro del slot de Qt: sin esto, un documento repetido moria
@@ -77,7 +59,6 @@ class ClienteController:
         habia resuelto para eliminar())."""
         try:
             with SessionLocal() as session:
-                zona = self._obtener_o_crear_zona(session, datos.get("zona"))
                 cliente = Cliente(
                     tipo=TipoCliente(datos["tipo"]),
                     nombre=datos["nombre"],
@@ -96,7 +77,7 @@ class ClienteController:
                     barrio=datos.get("barrio") or None,
                     direccion=datos.get("direccion") or None,
                     referencia=datos.get("referencia") or None,
-                    zona_id=zona.id if zona else None,
+                    zona=(datos.get("zona") or "").strip() or None,
                 )
                 session.add(cliente)
                 session.commit()
@@ -113,8 +94,6 @@ class ClienteController:
                 cliente = session.get(Cliente, cliente_id)
                 if cliente is None:
                     return {"ok": False, "error": "Ese cliente ya no existe."}
-
-                zona = self._obtener_o_crear_zona(session, datos.get("zona"))
 
                 cliente.tipo = TipoCliente(datos["tipo"])
                 cliente.nombre = datos["nombre"]
@@ -133,7 +112,7 @@ class ClienteController:
                 cliente.barrio = datos.get("barrio") or None
                 cliente.direccion = datos.get("direccion") or None
                 cliente.referencia = datos.get("referencia") or None
-                cliente.zona_id = zona.id if zona else None
+                cliente.zona = (datos.get("zona") or "").strip() or None
 
                 session.commit()
                 return {"ok": True, "id": cliente.id}
