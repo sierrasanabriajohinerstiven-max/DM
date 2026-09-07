@@ -1,7 +1,8 @@
 """Abre DM sobre una COPIA de la base, para mirar y probar sin tocar los datos
 de verdad.
 
-    venv\\Scripts\\pythonw scripts\\abrir_prueba.py
+    venv\\Scripts\\pythonw scripts\\abrir_prueba.py            (reusa la copia)
+    venv\\Scripts\\pythonw scripts\\abrir_prueba.py --limpio   (copia fresca de la base real)
 
 La copia vive en  ..\\DM-sandbox\\  (al lado de esta carpeta). Se puede borrar
 esa carpeta cuando se quiera: no afecta nada.
@@ -20,13 +21,15 @@ SANDBOX = RAIZ.parent / "DM-sandbox"
 def _preparar() -> None:
     SANDBOX.mkdir(exist_ok=True)
 
-    # Base: siempre se refresca con la copia de la base real (así la prueba
-    # muestra los productos y ventas actuales).
-    real_db = Path.home() / "AppData" / "Local" / "DM" / "stith.db"
-    if not real_db.exists():
-        real_db = Path.home() / "AppData" / "Local" / "Stith" / "stith.db"
-    if real_db.exists():
-        shutil.copy2(real_db, SANDBOX / "stith.db")
+    # La base de prueba se copia de la real solo la primera vez (o con --limpio):
+    # así lo que se prueba de una sesión a otra no se pierde.
+    destino_db = SANDBOX / "stith.db"
+    if not destino_db.exists() or "--limpio" in sys.argv:
+        real_db = Path.home() / "AppData" / "Local" / "DM" / "stith.db"
+        if not real_db.exists():
+            real_db = Path.home() / "AppData" / "Local" / "Stith" / "stith.db"
+        if real_db.exists():
+            shutil.copy2(real_db, destino_db)
 
     # Copias de seguridad: se traen una vez, para que la pantalla de
     # Configuración no salga vacía.
