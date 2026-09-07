@@ -290,6 +290,18 @@ def qss() -> str:
     }}
     QFrame#tarjetaLink:hover {{ border-color: {MARCA}; background: {SUPERFICIE_2}; }}
 
+    /* Barra de acciones de la fila elegida (aparece bajo la tabla). */
+    QFrame#barraAcciones {{
+        background: {SUPERFICIE_2};
+        border: 1px solid {BORDE_FUERTE};
+        border-radius: 10px;
+    }}
+    QFrame#zonaPeligro {{
+        background: {PELIGRO_FONDO};
+        border: 1px solid {PELIGRO};
+        border-radius: 12px;
+    }}
+
     /* ---- Barra lateral ---- */
     #barraLateral {{ background: {LATERAL_FONDO}; border-right: 1px solid {BORDE}; }}
     QPushButton#navItem {{

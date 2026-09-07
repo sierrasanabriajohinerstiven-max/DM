@@ -89,10 +89,11 @@ class DialogoFiadoCliente(DialogoBase):
         self.hubo_cambios = False
 
         self.setWindowTitle(f"Fiado de {cliente['nombre']}")
-        self.resize(560, 520)
+        self.setMinimumWidth(540)
+        self.setMaximumHeight(680)
 
         raiz = QVBoxLayout(self)
-        raiz.setContentsMargins(20, 18, 20, 14)
+        raiz.setContentsMargins(22, 20, 22, 16)
         raiz.setSpacing(12)
         self._enc = QLabel()
         self._enc.setObjectName("titulo")
@@ -104,14 +105,16 @@ class DialogoFiadoCliente(DialogoBase):
             b.setWordWrap(True)
             raiz.addWidget(b)
 
-        area = QScrollArea()
-        area.setWidgetResizable(True)
+        self._area = QScrollArea()
+        self._area.setWidgetResizable(True)
+        self._area.setFrameShape(QScrollArea.Shape.NoFrame)
         self._cont = QWidget()
         self._lista = QVBoxLayout(self._cont)
+        self._lista.setContentsMargins(0, 0, 0, 0)
         self._lista.setSpacing(10)
         self._lista.addStretch(1)
-        area.setWidget(self._cont)
-        raiz.addWidget(area, 1)
+        self._area.setWidget(self._cont)
+        raiz.addWidget(self._area, 1)
 
         cerrar = botonera_cerrar()
         cerrar.rejected.connect(self.accept)
@@ -145,6 +148,11 @@ class DialogoFiadoCliente(DialogoBase):
 
         for g in grupos:
             self._lista.insertWidget(self._lista.count() - 1, self._tarjeta_grupo(g))
+
+        # el diálogo se ajusta a lo que hay (sin pasar del máximo)
+        self._cont.adjustSize()
+        alto = min(self.maximumHeight(), 170 + self._cont.sizeHint().height())
+        self.resize(self.width() or 560, alto)
 
     def _tarjeta_grupo(self, g: dict) -> QWidget:
         tarjeta = QFrame()

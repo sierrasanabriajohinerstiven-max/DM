@@ -8,20 +8,15 @@ controllers.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QMessageBox,
-    QPushButton,
-    QVBoxLayout,
-)
+from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton
 
 from controllers.inventario_controller import InventarioController
 from controllers.producto_controller import ProductoController
 from interfaz import tema
 from interfaz.dialogos.inventario import DialogoMovimientos, DialogoProducto, DialogoStock
 from interfaz.paginas.base import PaginaBase
-from interfaz.util import pesos
+from interfaz.util import cant_unidad, pesos
+from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
 
 
@@ -45,41 +40,35 @@ class PaginaInventario(PaginaBase):
         # ---- tabla ----
         self.tabla = TablaLista(
             [
-                Columna("Código", "codigo", ancho=90),
+                Columna("Código", "codigo", ancho=95),
                 Columna("Producto", "nombre", estirar=True),
-                Columna("Categoría", "categoria"),
-                Columna("Precio", "precio", formato=pesos, alinear_derecha=True),
+                Columna("Categoría", "categoria", ancho=170),
+                Columna("Precio", "precio", formato=pesos, alinear_derecha=True, ancho=110),
                 Columna("Stock", "stock",
-                        formato=lambda v: f"{v:g}", alinear_derecha=True,
+                        formato=lambda v: f"{v:g}", alinear_derecha=True, ancho=90,
                         color=lambda f: tema.ADVERTENCIA if f.get("bajo_stock") else None),
                 Columna("Mínimo", "stock_minimo",
-                        formato=lambda v: f"{v:g}", alinear_derecha=True),
+                        formato=lambda v: f"{v:g}", alinear_derecha=True, ancho=85),
             ],
-            placeholder="Busca un producto por nombre o código…",
+            placeholder="Busca por nombre o código, o escanea el código de barras…",
+            vacio="Todavía no tienes productos. Toca «Nuevo producto» para empezar.",
         )
+        acciones = [
+            ("Ingresó mercancía", self._ingreso),
+            ("Ajustar stock", self._ajuste),
+            ("Editar", self._editar),
+            ("Ver movimientos", self._movimientos),
+            ("Borrar", self._borrar),
+        ]
+        self.tabla.con_acciones(acciones)
         self.tabla.seleccion.connect(self._al_seleccionar)
-        self.tabla.elegida.connect(lambda f: self._editar(f))
+        self.tabla.elegida.connect(self._editar)
+        self.tabla.busqueda.returnPressed.connect(self._buscar_barras)
         self.agregar(self.tabla, estirar=1)
 
-        # ---- acciones sobre la fila elegida ----
-        self._acciones = QFrame()
-        fila = QHBoxLayout(self._acciones)
-        fila.setContentsMargins(0, 0, 0, 0)
-        self._btn_ingreso = self._accion(fila, "Ingresó mercancía", self._ingreso)
-        self._btn_ajuste = self._accion(fila, "Ajustar stock", self._ajuste)
-        self._btn_editar = self._accion(fila, "Editar", self._editar)
-        self._btn_movs = self._accion(fila, "Ver movimientos", self._movimientos)
-        fila.addStretch(1)
-        self._btn_borrar = self._accion(fila, "Borrar", self._borrar)
-        self._btn_borrar.setObjectName("peligro")
-        self.contenido.addWidget(self._acciones)
-        self._acciones.setEnabled(False)
-
-    def _accion(self, layout, texto, slot) -> QPushButton:
-        b = QPushButton(texto)
-        b.clicked.connect(lambda: slot(self.tabla.fila_activa()))
-        layout.addWidget(b)
-        return b
+        self._barra = BarraAcciones(
+            acciones, etiqueta=lambda f: f"{f['nombre']}  —  {cant_unidad(f['stock'], f['unidad_texto'])}")
+        self.contenido.addWidget(self._barra)
 
     # ------------------------------------------------------------------ datos
 
@@ -90,8 +79,30 @@ class PaginaInventario(PaginaBase):
             al_fallar=lambda m: QMessageBox.warning(self, "Inventario", m),
         )
 
+    def al_entrar(self) -> None:
+        super().al_entrar()
+        self.tabla.enfocar_busqueda()
+
     def _al_seleccionar(self, fila) -> None:
-        self._acciones.setEnabled(fila is not None)
+        self._barra.mostrar_para(fila)
+
+    def _buscar_barras(self) -> None:
+        """Si lo tecleado/escaneado es exactamente un código de barras, abre ese
+        producto (un lector USB escribe el código y da Enter)."""
+        codigo = self.tabla.busqueda.text().strip()
+        if len(codigo) < 6:
+            return
+        self.servicio.ejecutar(
+            ProductoController().buscar_dict_por_codigo_barras, codigo,
+            al_terminar=self._abrir_por_barras,
+        )
+
+    def _abrir_por_barras(self, prod: dict | None) -> None:
+        if prod is None:
+            return
+        self.tabla.busqueda.clear()
+        if DialogoProducto(self.servicio, prod, self).exec():
+            self.refrescar()
 
     # ------------------------------------------------------------------ acciones
 

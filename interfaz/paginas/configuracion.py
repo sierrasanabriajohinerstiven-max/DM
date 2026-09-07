@@ -24,6 +24,7 @@ from controllers.backup_controller import BackupController
 from interfaz import tema
 from interfaz.dialogos.base import confirmar_escribiendo
 from interfaz.paginas.base import PaginaBase
+from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
 
 ETIQUETA_TIPO = {"auto": "Automática", "manual": "Manual",
@@ -62,32 +63,35 @@ class PaginaConfiguracion(PaginaBase):
         self.tabla = TablaLista(
             [
                 Columna("Fecha", "fecha", estirar=True),
-                Columna("Tipo", "tipo_etiqueta"),
-                Columna("Tamaño", "tamano_kb",
+                Columna("Tipo", "tipo_etiqueta", ancho=170),
+                Columna("Tamaño", "tamano_kb", ancho=110,
                         formato=lambda v: f"{v:g} KB", alinear_derecha=True),
             ],
             placeholder="Busca una copia por fecha…",
             buscar_en=("nombre", "fecha"),
+            vacio="Todavía no hay copias de seguridad.",
         )
-        self.tabla.seleccion.connect(lambda f: self._acciones.setEnabled(f is not None))
+        acciones = [
+            ("Restaurar esta copia", self._restaurar),
+            ("Guardarla en otro lugar (USB, nube)", self._exportar),
+            ("Borrar esta copia", self._eliminar),
+        ]
+        self.tabla.con_acciones(acciones)
+        self.tabla.seleccion.connect(lambda f: self._barra.mostrar_para(f))
         self.agregar(self.tabla, estirar=1)
 
-        self._acciones = QFrame()
-        fila = QHBoxLayout(self._acciones)
-        fila.setContentsMargins(0, 0, 0, 0)
-        self._accion(fila, "Restaurar esta copia", self._restaurar)
-        self._accion(fila, "Guardarla en otro lugar (USB, nube)", self._exportar)
-        fila.addStretch(1)
-        b_del = self._accion(fila, "Borrar esta copia", self._eliminar)
-        b_del.setObjectName("peligro")
-        self.contenido.addWidget(self._acciones)
-        self._acciones.setEnabled(False)
+        self._barra = BarraAcciones(
+            acciones, etiqueta=lambda f: f"Copia del {f['fecha']}  ({f['tipo_etiqueta']})")
+        self.contenido.addWidget(self._barra)
 
         # ---- zona peligrosa ----
         peligro = QFrame()
-        peligro.setObjectName("tarjeta")
+        peligro.setObjectName("zonaPeligro")
         pl = QVBoxLayout(peligro)
-        pl.addWidget(QLabel("Empezar de cero"))
+        pl.setContentsMargins(16, 14, 16, 14)
+        t = QLabel("Zona peligrosa · Empezar de cero")
+        t.setStyleSheet(f"font-weight: 700; color: {tema.PELIGRO};")
+        pl.addWidget(t)
         aviso = QLabel("Borra todos los productos, clientes, ventas y fiados. Antes "
                        "te obliga a guardar una copia. No se puede deshacer.")
         aviso.setObjectName("ayuda")
@@ -98,12 +102,6 @@ class PaginaConfiguracion(PaginaBase):
         b_borrar.clicked.connect(self._borrar_todo)
         pl.addWidget(b_borrar, 0, Qt.AlignmentFlag.AlignLeft)
         self.contenido.addWidget(peligro)
-
-    def _accion(self, layout, texto, slot) -> QPushButton:
-        b = QPushButton(texto)
-        b.clicked.connect(lambda: slot(self.tabla.fila_activa()))
-        layout.addWidget(b)
-        return b
 
     # ------------------------------------------------------------------ datos
 

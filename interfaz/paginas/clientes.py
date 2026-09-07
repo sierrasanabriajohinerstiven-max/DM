@@ -6,19 +6,14 @@ llevarle el pedido; el resto de ventas caen en "Cliente de mostrador".
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import (
-    QButtonGroup,
-    QFrame,
-    QHBoxLayout,
-    QMessageBox,
-    QPushButton,
-)
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QMessageBox, QPushButton
 
 from controllers.cliente_controller import ClienteController
 from controllers.venta_controller import VentaController
 from interfaz import tema
 from interfaz.dialogos.cliente import DialogoCliente, DialogoHistorialCliente
 from interfaz.paginas.base import PaginaBase
+from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
 
 
@@ -96,28 +91,25 @@ class PaginaClientes(PaginaBase):
             ],
             placeholder="Busca por nombre o teléfono…",
             buscar_en=("telefono", "nombre"),
+            vacio="Todavía no tienes clientes registrados.",
         )
-        self.tabla.seleccion.connect(lambda f: self._acciones.setEnabled(f is not None))
+        acciones = [
+            ("Editar", self._editar),
+            ("Ver compras", self._historial),
+            ("Borrar", self._borrar),
+        ]
+        self.tabla.con_acciones(acciones)
+        self.tabla.seleccion.connect(lambda f: self._barra.mostrar_para(f))
         self.tabla.elegida.connect(self._editar)
         self.agregar(self.tabla, estirar=1)
 
-        # ---- acciones ----
-        self._acciones = QFrame()
-        fila = QHBoxLayout(self._acciones)
-        fila.setContentsMargins(0, 0, 0, 0)
-        self._accion(fila, "Editar", self._editar)
-        self._accion(fila, "Ver compras", self._historial)
-        fila.addStretch(1)
-        b_borrar = self._accion(fila, "Borrar", self._borrar)
-        b_borrar.setObjectName("peligro")
-        self.contenido.addWidget(self._acciones)
-        self._acciones.setEnabled(False)
+        self._barra = BarraAcciones(
+            acciones, etiqueta=lambda f: f"{f['nombre']}  ·  {f['telefono']}")
+        self.contenido.addWidget(self._barra)
 
-    def _accion(self, layout, texto, slot) -> QPushButton:
-        b = QPushButton(texto)
-        b.clicked.connect(lambda: slot(self.tabla.fila_activa()))
-        layout.addWidget(b)
-        return b
+    def al_entrar(self) -> None:
+        super().al_entrar()
+        self.tabla.enfocar_busqueda()
 
     # ------------------------------------------------------------------ datos
 

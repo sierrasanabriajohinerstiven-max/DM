@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from utils.similitud import normalizar
 
+#: minúsculas, sin tildes, sin espacios de más. Reexportado con un nombre claro.
+normalizar_texto = normalizar
+
 
 def pesos(valor: float | int | None) -> str:
     """"$1.234" — sin decimales, punto de miles."""
