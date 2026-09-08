@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
     QComboBox,
+    QCompleter,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -40,8 +41,6 @@ from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, ordenar_por_busqueda, pesos
 from interfaz.widgets.campos import SpinPesos
 from interfaz.widgets.etiqueta import EtiquetaCorta
-
-MOSTRADOR = "— Cliente de mostrador —"
 
 
 def _cargar_clientes_vender() -> list[dict]:
@@ -369,8 +368,19 @@ class PaginaVender(PaginaBase):
         self._cliente = QComboBox()
         self._cliente.setEditable(True)
         self._cliente.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self._cliente.addItem(MOSTRADOR, userData=None)
+        self._cliente.addItem("", userData=None)
+        le = self._cliente.lineEdit()
+        le.setPlaceholderText("Escribe el nombre del cliente…")
+        le.setClearButtonEnabled(True)
+        le.installEventFilter(self)          # al enfocar: selecciona todo (así al escribir se reemplaza)
+        # autocompletar por trozo (no solo por el principio del nombre)
+        comp = self._cliente.completer()
+        comp.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        comp.setFilterMode(Qt.MatchFlag.MatchContains)
+        comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self._cliente.currentIndexChanged.connect(lambda _: self._recalcular())
+        le.textChanged.connect(lambda _: self._recalcular())
+        le.editingFinished.connect(self._sincronizar_cliente)
         fila_cli.addWidget(self._cliente, 1)
         self._btn_nuevo_cli = QPushButton("+ Nuevo")
         self._btn_nuevo_cli.setObjectName("enlace")
@@ -426,14 +436,15 @@ class PaginaVender(PaginaBase):
 
     def _poblar_combo_cliente(self) -> None:
         """Llena el desplegable con los clientes que corresponden al modo:
-        «Un cliente» → los de mostrador; «Tienda mayorista» → las tiendas."""
+        «Un cliente» → los de mostrador; «Tienda mayorista» → las tiendas. El
+        primer ítem va en blanco: así el campo queda vacío y su placeholder
+        invita a escribir; el autocompletar filtra por trozo del nombre."""
         quiere_tienda = self._modo == "tienda"
         actual = self._cliente.currentData()
         self._cliente.blockSignals(True)
+        self._cliente.lineEdit().blockSignals(True)
         self._cliente.clear()
-        self._cliente.addItem(
-            "— Elige la tienda —" if quiere_tienda else "— Elige el cliente —",
-            userData=None)
+        self._cliente.addItem("", userData=None)
 
         de_este_modo = [c for c in self._clientes
                         if bool(c.get("es_tienda")) == quiere_tienda]
@@ -442,21 +453,37 @@ class PaginaVender(PaginaBase):
             etiqueta = f"{c['nombre']}  ({extra})" if extra else c["nombre"]
             self._cliente.addItem(etiqueta, userData=c["id"])
 
-        if not de_este_modo:
-            que = "tiendas mayoristas" if quiere_tienda else "clientes"
-            texto = (f"— No tienes {que} todavía. Toca «+ Nuevo» —"
-                     if getattr(self, "_clientes_cargados", False)
-                     else "— Cargando… —")
-            self._cliente.addItem(texto, userData=None)
-            it = self._cliente.model().item(self._cliente.count() - 1)
-            if it is not None:
-                it.setEnabled(False)
+        que = "tiendas mayoristas" if quiere_tienda else "clientes"
+        self._cliente.lineEdit().setPlaceholderText(
+            f"No tienes {que} — toca «+ Nuevo»"
+            if self._clientes_cargados and not de_este_modo
+            else f"Escribe el nombre {'de la tienda' if quiere_tienda else 'del cliente'}…")
 
-        if actual is not None:
-            i = self._cliente.findData(actual)
-            if i >= 0:
-                self._cliente.setCurrentIndex(i)
+        # conservar la selección si el mismo cliente sigue en la lista; si no,
+        # dejar el campo vacío
+        if actual is not None and self._cliente.findData(actual) >= 0:
+            self._cliente.setCurrentIndex(self._cliente.findData(actual))
+        else:
+            self._cliente.setCurrentIndex(0)
+            self._cliente.setEditText("")
+        self._cliente.lineEdit().blockSignals(False)
         self._cliente.blockSignals(False)
+
+    def eventFilter(self, obj, event):
+        from PySide6.QtCore import QEvent
+        if obj is self._cliente.lineEdit() and event.type() == QEvent.Type.FocusIn:
+            QTimer.singleShot(0, self._cliente.lineEdit().selectAll)
+        return super().eventFilter(obj, event)
+
+    def _sincronizar_cliente(self) -> None:
+        """Si lo escrito señala a un único cliente de la lista, lo selecciona."""
+        txt = self._cliente.currentText().strip().lower()
+        if not txt or self._cliente.currentData() is not None:
+            return
+        coincidencias = [i for i in range(1, self._cliente.count())
+                         if txt in self._cliente.itemText(i).lower()]
+        if len(coincidencias) == 1:
+            self._cliente.setCurrentIndex(coincidencias[0])
 
     def _cambiar_modo(self, modo: str) -> None:
         self._modo = modo
@@ -599,6 +626,7 @@ class PaginaVender(PaginaBase):
             self._efectivo.blockSignals(False)
 
     def _recalcular(self) -> None:
+        self._sincronizar_cliente()
         for linea in self._lineas:
             linea.refrescar_subtotal()
         total = self._total()
@@ -746,6 +774,7 @@ class PaginaVender(PaginaBase):
         for b in self._grupo_modo.buttons():
             b.setChecked(b.text() == "Mostrador")
         self._cliente.setCurrentIndex(0)
+        self._cliente.setEditText("")
         self._campo_busqueda.clear()
         self._filtrar()
         self._recalcular()
