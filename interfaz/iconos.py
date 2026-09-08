@@ -31,7 +31,12 @@ _TRAZOS = {
                      "M4.2 17l2.1-1.3M17.7 8.3l2.1-1.3M3 12h2.5M18.5 12H21'/>",
     "buscar":        "<circle cx='10.5' cy='10.5' r='6.5'/><path d='M20 20l-5-5'/>",
     "mas":           "<path d='M12 5v14M5 12h14'/>",
+    "menos":         "<path d='M5 12h14'/>",
     "check":         "<path d='M4 12.5 9.5 18 20 6.5'/>",
+    "caja":          "<path d='M3 8.5 12 4l9 4.5v7L12 20l-9-4.5z'/>"
+                     "<path d='M3 8.5 12 13l9-4.5M12 13v7'/>",
+    "pedidos":       "<path d='M4 5h13l3 4v10H4z'/><path d='M4 9h16'/>"
+                     "<path d='M9 13h6'/>",
     "campana":       "<path d='M18 8a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z'/>"
                      "<path d='M10.5 20a2 2 0 0 0 3 0'/>",
 }
