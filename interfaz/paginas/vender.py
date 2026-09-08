@@ -37,61 +37,72 @@ from controllers.venta_controller import VentaController
 from interfaz import iconos, tema
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, ordenar_por_busqueda, pesos
+from interfaz.widgets.campos import SpinPesos
 from interfaz.widgets.etiqueta import EtiquetaCorta
 
 MOSTRADOR = "— Cliente de mostrador —"
 
 
 class _Linea(QWidget):
-    """Una fila del carrito: los widgets de producto + presentación + cantidad +
-    precio. Es un QWidget solo para poder emitir señales; sus widgets se colocan
-    uno por celda en la tabla (no se muestra este contenedor)."""
+    """Una fila del carrito. Es un QWidget solo para emitir señales; sus celdas
+    se colocan una por columna en la tabla.
+
+    La celda "Producto" trae el nombre y, SOLO si el producto tiene
+    presentaciones (canastilla, paca…), un desplegable pequeño debajo para
+    elegir cómo se vende. Los productos normales no muestran nada de eso."""
 
     cambio = Signal()
     quitar = Signal(object)
 
+    ALTO_SIMPLE = 52
+    ALTO_CON_PRESENTACION = 74
+
     def __init__(self, producto: dict):
         super().__init__()
         self.producto = producto
+        presentaciones = producto.get("presentaciones") or []
 
+        # ---- celda "Producto": nombre (+ desplegable si hay presentaciones) ----
+        self.celda_producto = QWidget()
+        cp = QVBoxLayout(self.celda_producto)
+        cp.setContentsMargins(8, 4, 4, 4)
+        cp.setSpacing(3)
         self.nombre = EtiquetaCorta(producto["nombre"])
-        self.nombre.setContentsMargins(6, 0, 6, 0)
+        cp.addWidget(self.nombre)
 
-        self.combo = QComboBox()
-        self.combo.addItem(f"{producto['unidad_texto']} (suelta)", userData=None)
-        pre_sel = 0
-        for i, pr in enumerate(producto["presentaciones"], start=1):
-            self.combo.addItem(f"{pr['nombre']} × {pr['factor']:g}", userData=pr)
-            if pr["es_predeterminada"]:
-                pre_sel = i
-        self.combo.setCurrentIndex(pre_sel)
-        self.combo.currentIndexChanged.connect(self._presentacion_cambio)
+        if presentaciones:
+            self.combo = QComboBox()
+            self.combo.addItem(f"por {producto['unidad_texto']} suelta", userData=None)
+            pre_sel = 0
+            for i, pr in enumerate(presentaciones, start=1):
+                self.combo.addItem(f"por {pr['nombre']}  (×{pr['factor']:g})", userData=pr)
+                if pr["es_predeterminada"]:
+                    pre_sel = i
+            self.combo.setCurrentIndex(pre_sel)
+            self.combo.setStyleSheet(
+                "QComboBox { padding: 2px 8px; font-size: 9pt; }")
+            self.combo.currentIndexChanged.connect(self._presentacion_cambio)
+            cp.addWidget(self.combo)
+        else:
+            self.combo = None
 
-        # En el carrito las celdas son estrechas: los spin van sin flechitas y
-        # con poco relleno. Se puede escribir el número o usar ↑/↓ del teclado.
-        celda_qss = "QSpinBox { padding: 4px 6px; }"
-
+        # spin de cantidad: CON flechitas (subir de a uno es lo más común)
         self.cant = QSpinBox()
         self.cant.setRange(1, 99999)
         self.cant.setValue(1)
         self.cant.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.cant.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
-        self.cant.setStyleSheet(celda_qss)
         self.cant.valueChanged.connect(lambda _: self.cambio.emit())
 
-        self.precio = QSpinBox()
-        self.precio.setRange(0, 99_999_999)
-        self.precio.setSingleStep(50)
-        self.precio.setGroupSeparatorShown(True)
-        self.precio.setPrefix("$ ")
-        self.precio.setAlignment(Qt.AlignmentFlag.AlignRight)
+        # precio unitario: editable pero discreto (a veces se rebaja en el mostrador)
+        self.precio = SpinPesos()
         self.precio.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
-        self.precio.setStyleSheet(celda_qss)
+        self.precio.setToolTip("Precio por unidad. Se puede cambiar para esta venta.")
         self.precio.valueChanged.connect(lambda _: self.cambio.emit())
 
         self.subtotal = QLabel()
         self.subtotal.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.subtotal.setContentsMargins(6, 0, 10, 0)
+        self.subtotal.setStyleSheet("font-weight: 600;")
 
         self.btn_quitar = QPushButton("×")
         self.btn_quitar.setObjectName("quitarFila")
@@ -101,20 +112,24 @@ class _Linea(QWidget):
 
         self._presentacion_cambio()  # precio inicial
 
+    @property
+    def alto(self) -> int:
+        return self.ALTO_CON_PRESENTACION if self.combo is not None else self.ALTO_SIMPLE
+
     def celdas(self) -> list[QWidget]:
-        return [self.nombre, self.combo, self.cant, self.precio, self.subtotal, self.btn_quitar]
+        return [self.celda_producto, self.cant, self.precio, self.subtotal, self.btn_quitar]
 
     # ------------------------------------------------------------------
 
     def _presentacion_cambio(self) -> None:
-        pr = self.combo.currentData()
+        pr = self.combo.currentData() if self.combo is not None else None
         precio = pr["precio"] if pr else self.producto["precio"]
         self.precio.setValue(int(round(precio)))
         self.cambio.emit()
 
     @property
     def factor(self) -> float:
-        pr = self.combo.currentData()
+        pr = self.combo.currentData() if self.combo is not None else None
         return float(pr["factor"]) if pr else 1.0
 
     @property
@@ -128,7 +143,7 @@ class _Linea(QWidget):
         self.subtotal.setText(pesos(self.valor()))
 
     def a_item(self) -> dict:
-        pr = self.combo.currentData()
+        pr = self.combo.currentData() if self.combo is not None else None
         return {
             "producto_id": self.producto["id"],
             "cantidad": self.cant.value(),
@@ -141,8 +156,8 @@ class _Linea(QWidget):
 
 class PaginaVender(PaginaBase):
     titulo = "Vender"
-    proposito = ("Arma la venta producto por producto, cobra en efectivo o "
-                 "transferencia, y lo que quede sin pagar se anota como fiado.")
+    proposito = ("Busca los productos, revisa el total y cobra. Si el cliente no "
+                 "paga todo, elígelo abajo y el resto le queda fiado.")
 
     def __init__(self, servicio):
         super().__init__(servicio)
@@ -209,27 +224,27 @@ class PaginaVender(PaginaBase):
         lay.setContentsMargins(16, 16, 16, 16)
         lay.setSpacing(12)
 
-        self._tabla = QTableWidget(0, 6)
-        self._tabla.setHorizontalHeaderLabels(
-            ["Producto", "Presentación", "Cant.", "Precio", "Subtotal", ""]
-        )
+        # 5 columnas: Producto (con la presentación adentro) · Cant. · Precio ·
+        # Subtotal · quitar. Ya no hay columna aparte de "Presentación".
+        self._tabla = QTableWidget(0, 5)
+        self._tabla.setHorizontalHeaderLabels(["Producto", "Cant.", "Precio", "Subtotal", ""])
         self._tabla.verticalHeader().setVisible(False)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setShowGrid(False)
+        self._tabla.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._tabla.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._tabla.verticalHeader().setDefaultSectionSize(56)
         cab = self._tabla.horizontalHeader()
         cab.setStretchLastSection(False)
         cab.setMinimumSectionSize(34)
-        # "Producto" se lleva todo el ancho sobrante; el resto va justo.
         cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col, ancho in ((1, 120), (2, 56), (3, 96), (4, 92), (5, 32)):
+        for col, ancho in ((1, 78), (2, 116), (3, 104), (4, 34)):
             cab.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
             self._tabla.setColumnWidth(col, ancho)
         lay.addWidget(self._tabla, 1)
 
-        self._vacio = QLabel("Todavía no has agregado productos. Búscalos a la izquierda.")
+        self._vacio = QLabel("Busca un producto a la izquierda y dale doble clic (o Enter)\n"
+                             "para agregarlo a la venta.")
         self._vacio.setObjectName("ayuda")
         self._vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self._vacio)
@@ -237,56 +252,61 @@ class PaginaVender(PaginaBase):
         # ---- Total ----
         fila_total = QHBoxLayout()
         fila_total.addStretch(1)
-        fila_total.addWidget(QLabel("Total:"))
+        t = QLabel("Total a cobrar:")
+        t.setStyleSheet("font-size: 12pt;")
+        fila_total.addWidget(t)
         self._lbl_total = QLabel("$0")
         self._lbl_total.setObjectName("cifra")
         fila_total.addWidget(self._lbl_total)
         lay.addLayout(fila_total)
 
-        # ---- Cobro ----
-        cobro = QHBoxLayout()
-        cobro.setSpacing(10)
-        cobro.addWidget(QLabel("Efectivo"))
-        self._efectivo = QSpinBox()
-        self._efectivo.setRange(0, 999_999_999)
-        self._efectivo.setSingleStep(1000)
-        self._efectivo.setGroupSeparatorShown(True)
-        self._efectivo.setPrefix("$ ")
-        self._efectivo.valueChanged.connect(lambda _: self._recalcular())
-        cobro.addWidget(self._efectivo)
-        cobro.addWidget(QLabel("Transferencia"))
-        self._transfer = QSpinBox()
-        self._transfer.setRange(0, 999_999_999)
-        self._transfer.setSingleStep(1000)
-        self._transfer.setGroupSeparatorShown(True)
-        self._transfer.setPrefix("$ ")
-        self._transfer.valueChanged.connect(lambda _: self._recalcular())
-        cobro.addWidget(self._transfer)
-        self._btn_pago_total = QPushButton("Pagó todo")
-        self._btn_pago_total.clicked.connect(self._pago_total)
-        cobro.addWidget(self._btn_pago_total)
-        cobro.addStretch(1)
-        lay.addLayout(cobro)
+        # ---- Cómo paga ----
+        # Por defecto se asume que paga TODO en efectivo: el campo se llena solo
+        # con el total y "Cobrar" ya funciona. Solo se toca si paga distinto.
+        self._pago_tocado = False
+
+        fila_pago = QHBoxLayout()
+        fila_pago.setSpacing(10)
+        fila_pago.addWidget(QLabel("Paga en efectivo"))
+        self._efectivo = SpinPesos(maximo=999_999_999, paso=1000)
+        self._efectivo.setMinimumWidth(130)
+        self._efectivo.valueChanged.connect(self._pago_editado)
+        fila_pago.addWidget(self._efectivo)
+
+        self._lbl_transfer = QLabel("y transferencia")
+        fila_pago.addWidget(self._lbl_transfer)
+        self._transfer = SpinPesos(maximo=999_999_999, paso=1000)
+        self._transfer.setMinimumWidth(130)
+        self._transfer.valueChanged.connect(self._pago_editado)
+        fila_pago.addWidget(self._transfer)
+
+        self._btn_pago_exacto = QPushButton("Pago justo")
+        self._btn_pago_exacto.setObjectName("enlace")
+        self._btn_pago_exacto.setToolTip("Poner el efectivo igual al total")
+        self._btn_pago_exacto.clicked.connect(self._pago_exacto)
+        fila_pago.addWidget(self._btn_pago_exacto)
+        fila_pago.addStretch(1)
+        lay.addLayout(fila_pago)
+
+        for spin in (self._efectivo, self._transfer):
+            spin.lineEdit().returnPressed.connect(self._enter_en_pago)
 
         # ---- Estado del pago + cliente ----
         self._lbl_estado = QLabel("")
+        self._lbl_estado.setWordWrap(True)
         lay.addWidget(self._lbl_estado)
 
         fila_cli = QHBoxLayout()
         fila_cli.setSpacing(10)
-        self._lbl_cliente = QLabel("Cliente")
+        self._lbl_cliente = QLabel("¿Quién queda debiendo?")
         fila_cli.addWidget(self._lbl_cliente)
         self._cliente = QComboBox()
         self._cliente.setEditable(True)
         self._cliente.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self._cliente.addItem(MOSTRADOR, userData=None)
+        self._cliente.currentIndexChanged.connect(lambda _: self._recalcular())
         fila_cli.addWidget(self._cliente, 1)
         lay.addLayout(fila_cli)
-        self._ayuda_cliente = QLabel(
-            "Si el cliente va a quedar debiendo, elígelo aquí. Si paga todo, no hace falta."
-        )
-        self._ayuda_cliente.setObjectName("ayuda")
-        lay.addWidget(self._ayuda_cliente)
 
         fila_botones = QHBoxLayout()
         fila_botones.setSpacing(10)
@@ -296,11 +316,11 @@ class PaginaVender(PaginaBase):
         fila_botones.addWidget(self._btn_cancelar)
         self._btn_cobrar = QPushButton("  Cobrar")
         self._btn_cobrar.setObjectName("primario")
-        self._btn_cobrar.setMinimumHeight(44)
+        self._btn_cobrar.setMinimumHeight(46)
         self._btn_cobrar.setIcon(iconos.icono("check", "#FFFFFF", 20))
         self._btn_cobrar.setToolTip("Registrar la venta y sacar el recibo")
         self._btn_cobrar.clicked.connect(self._cobrar)
-        fila_botones.addWidget(self._btn_cobrar, 1)
+        fila_botones.addWidget(self._btn_cobrar, 2)
         lay.addLayout(fila_botones)
 
         return caja
@@ -391,10 +411,11 @@ class PaginaVender(PaginaBase):
         self._limpiar()
 
     def _agregar(self, producto: dict) -> None:
-        # Si ya está en la misma presentación, solo sube la cantidad.
+        # Si ya está en el carrito por unidad suelta, solo sube la cantidad.
         for linea in self._lineas:
-            if (linea.producto["id"] == producto["id"]
-                    and linea.combo.currentData() is None):
+            mismo = linea.producto["id"] == producto["id"]
+            suelto = linea.combo is None or linea.combo.currentData() is None
+            if mismo and suelto:
                 linea.cant.setValue(linea.cant.value() + 1)
                 return
         linea = _Linea(producto)
@@ -414,45 +435,85 @@ class PaginaVender(PaginaBase):
         for r, linea in enumerate(self._lineas):
             for c, widget in enumerate(linea.celdas()):
                 self._tabla.setCellWidget(r, c, widget)
+            self._tabla.setRowHeight(r, linea.alto)
         hay = bool(self._lineas)
         self._tabla.setVisible(hay)
         self._vacio.setVisible(not hay)
 
-    # ---------------------------------------------------------------- totales
+    # ---------------------------------------------------------------- pago
 
     def _total(self) -> int:
         return sum(linea.valor() for linea in self._lineas)
 
-    def _pago_total(self) -> None:
-        self._efectivo.setValue(max(0, self._total() - self._transfer.value()))
+    def _pago_editado(self, *_a) -> None:
+        # el usuario tocó a mano un campo de pago: dejar de autollenar
+        self._pago_tocado = True
+        self._recalcular()
+
+    def _pago_exacto(self) -> None:
+        self._pago_tocado = False
+        self._transfer.blockSignals(True)
+        self._transfer.setValue(0)
+        self._transfer.blockSignals(False)
+        self._autollenar_efectivo(forzar=True)
+        self._recalcular()
+
+    def _enter_en_pago(self) -> None:
+        if self._btn_cobrar.isEnabled():
+            self._cobrar()
+
+    def _autollenar_efectivo(self, forzar: bool = False) -> None:
+        """Mientras el usuario no toque los campos de pago, el efectivo sigue al
+        total (la venta normal: paga todo, en efectivo). Así "Cobrar" funciona
+        sin pasos extra."""
+        if self._pago_tocado and not forzar:
+            return
+        objetivo = max(0, self._total() - self._transfer.value())
+        if self._efectivo.value() != objetivo:
+            self._efectivo.blockSignals(True)
+            self._efectivo.setValue(objetivo)
+            self._efectivo.blockSignals(False)
 
     def _recalcular(self) -> None:
         for linea in self._lineas:
             linea.refrescar_subtotal()
         total = self._total()
+        self._lbl_total.setText(pesos(total))
+        self._autollenar_efectivo()
+
         recibido = self._efectivo.value() + self._transfer.value()
         falta = total - recibido
-        self._lbl_total.setText(pesos(total))
+        hay = bool(self._lineas)
+        cliente_id = self._cliente.currentData()
 
-        if not self._lineas:
+        if not hay:
             self._lbl_estado.setText("")
         elif recibido > total:
-            self._lbl_estado.setText(f"Cambio a devolver:  {pesos(recibido - total)}")
+            self._lbl_estado.setText(f"Recibe {pesos(recibido)} · devuelve {pesos(recibido - total)} de cambio.")
             self._lbl_estado.setStyleSheet(f"color: {tema.EXITO}; font-weight: 600;")
-        elif falta > 0:
-            self._lbl_estado.setText(f"Queda debiendo {pesos(falta)} — se anota como fiado.")
-            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA};")
+        elif falta <= 0:
+            self._lbl_estado.setText("Pagado completo. ✓")
+            self._lbl_estado.setStyleSheet(f"color: {tema.EXITO}; font-weight: 600;")
+        elif cliente_id is None:
+            self._lbl_estado.setText(
+                f"Falta cobrar {pesos(falta)}. Sube el efectivo, o elige un cliente "
+                "abajo para dejárselo fiado.")
+            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA}; font-weight: 600;")
         else:
-            self._lbl_estado.setText("Pagado completo.")
-            self._lbl_estado.setStyleSheet(f"color: {tema.EXITO};")
+            self._lbl_estado.setText(f"{self._cliente.currentText()} queda debiendo {pesos(falta)}.")
+            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA};")
 
-        pide_cliente = bool(self._lineas) and falta > 0
-        self._lbl_cliente.setVisible(pide_cliente)
-        self._cliente.setVisible(pide_cliente)
-        self._ayuda_cliente.setVisible(bool(self._lineas))
+        # los campos de "pago distinto" y el cliente solo aparecen cuando hacen falta
+        pago_parcial = hay and falta > 0
+        self._lbl_transfer.setVisible(hay)
+        self._transfer.setVisible(hay)
+        self._btn_pago_exacto.setVisible(hay and self._pago_tocado)
+        self._lbl_cliente.setVisible(pago_parcial)
+        self._cliente.setVisible(pago_parcial)
 
-        self._btn_cobrar.setEnabled(bool(self._lineas))
-        self._btn_cancelar.setEnabled(bool(self._lineas))
+        self._btn_cobrar.setEnabled(hay)
+        self._btn_cancelar.setEnabled(hay)
+        self._btn_cobrar.setText(f"  Cobrar   {pesos(total)}" if hay else "  Cobrar")
 
     # ---------------------------------------------------------------- cobrar
 
@@ -485,11 +546,10 @@ class PaginaVender(PaginaBase):
 
     def _venta_fallo(self, mensaje: str) -> None:
         self._btn_cobrar.setEnabled(True)
-        self._btn_cobrar.setText("Cobrar")
+        self._recalcular()
         QMessageBox.warning(self, "No se pudo cobrar", mensaje)
 
     def _venta_hecha(self, resultado: dict) -> None:
-        self._btn_cobrar.setText("Cobrar")
         if not resultado.get("ok"):
             self._venta_fallo(resultado.get("error", "No se pudo registrar la venta."))
             return
@@ -497,15 +557,20 @@ class PaginaVender(PaginaBase):
         consecutivo = resultado["consecutivo"]
         venta_id = resultado["venta_id"]
         self._limpiar()
-        self.window().avisar(f"Venta N.º {consecutivo:04d} registrada.")
+        self.window().avisar(f"Venta N.º {consecutivo:04d} registrada. Ya puedes cobrar la siguiente.")
 
+        # La mayoría de las ventas de mostrador no necesitan factura impresa:
+        # el aviso verde ya confirma, y quien la quiera la pide aquí. Enter o
+        # Esc cierran sin hacer nada.
         caja = QMessageBox(self)
-        caja.setWindowTitle("Venta registrada")
-        caja.setText(f"Venta N.º {consecutivo:04d} registrada.")
-        caja.setInformativeText("¿Quieres la factura?")
+        caja.setWindowTitle(f"Venta N.º {consecutivo:04d}")
+        caja.setText("Venta registrada.")
+        caja.setInformativeText("¿Necesitas la factura de esta venta?")
+        b_no = caja.addButton("No, gracias", QMessageBox.ButtonRole.RejectRole)
         b_pdf = caja.addButton("Guardar PDF", QMessageBox.ButtonRole.AcceptRole)
         b_imp = caja.addButton("Imprimir", QMessageBox.ButtonRole.ActionRole)
-        caja.addButton("Ahora no", QMessageBox.ButtonRole.RejectRole)
+        caja.setDefaultButton(b_no)
+        caja.setEscapeButton(b_no)
         caja.exec()
 
         if caja.clickedButton() is b_pdf:
@@ -516,8 +581,11 @@ class PaginaVender(PaginaBase):
     def _limpiar(self) -> None:
         self._lineas.clear()
         self._render_tabla()
-        self._efectivo.setValue(0)
-        self._transfer.setValue(0)
+        self._pago_tocado = False
+        for spin in (self._efectivo, self._transfer):
+            spin.blockSignals(True)
+            spin.setValue(0)
+            spin.blockSignals(False)
         self._cliente.setCurrentIndex(0)
         self._campo_busqueda.clear()
         self._recalcular()
