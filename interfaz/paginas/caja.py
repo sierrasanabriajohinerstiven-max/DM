@@ -70,6 +70,10 @@ class PaginaCaja(PaginaBase):
         b_sale.clicked.connect(lambda: self._nuevo("sale"))
         barra.addWidget(b_sale)
         barra.addStretch(1)
+        self._btn_lista = QPushButton("  Imprimir la libreta")
+        self._btn_lista.setIcon(iconos.icono("facturas", tema.TEXTO, 16))
+        self._btn_lista.clicked.connect(self._imprimir_lista)
+        barra.addWidget(self._btn_lista)
         self.contenido.addLayout(barra)
 
         self.tabla = TablaLista(
@@ -107,11 +111,16 @@ class PaginaCaja(PaginaBase):
                                al_fallar=lambda m: QMessageBox.warning(self, "Caja", m))
 
     def _pintar_resumen(self, r: dict) -> None:
+        self._resumen = r
         saldo = r["saldo"]
         self._c_saldo.poner(pesos(saldo),
                             tema.EXITO if saldo >= 0 else tema.PELIGRO)
         self._c_entra.poner("+ " + pesos(r["entra_mes"]), tema.EXITO)
         self._c_sale.poner("− " + pesos(r["sale_mes"]), tema.PELIGRO)
+
+    def _imprimir_lista(self) -> None:
+        from interfaz.impresion import previsualizar_caja
+        previsualizar_caja(self, list(self.tabla._todo), getattr(self, "_resumen", {}))
 
     # ------------------------------------------------------------------ acciones
 
