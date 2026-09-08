@@ -39,6 +39,9 @@ _TRAZOS = {
                      "<path d='M9 13h6'/>",
     "campana":       "<path d='M18 8a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z'/>"
                      "<path d='M10.5 20a2 2 0 0 0 3 0'/>",
+    "imprimir":      "<path d='M7 8V3h10v5'/>"
+                     "<path d='M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2'/>"
+                     "<path d='M7 14h10v7H7z'/>",
 }
 
 

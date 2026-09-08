@@ -81,6 +81,12 @@ class PaginaClientes(PaginaBase):
             self._grupo_filtro.addButton(b)
             barra.addWidget(b)
         barra.addStretch(1)
+        self._btn_imprimir = QPushButton("  Imprimir la lista")
+        self._btn_imprimir.setIcon(iconos.icono("imprimir", tema.TEXTO, 18))
+        self._btn_imprimir.setToolTip("Ver la lista de clientes en hoja carta y de ahí "
+                                      "imprimirla o guardarla en PDF")
+        self._btn_imprimir.clicked.connect(self._imprimir_lista)
+        barra.addWidget(self._btn_imprimir)
         self.contenido.addLayout(barra)
 
         # ---- tabla ----
@@ -133,6 +139,22 @@ class PaginaClientes(PaginaBase):
     def _cambiar_filtro(self, clave: str) -> None:
         self._filtro = clave
         self._aplicar_filtro()
+
+    def _imprimir_lista(self) -> None:
+        from interfaz.impresion import Reporte, ver_reporte
+        clientes = list(self.tabla._todo)
+        if not clientes:
+            QMessageBox.information(self, "Clientes", "No hay clientes para imprimir.")
+            return
+        titulo = {"tienda": "Clientes — tiendas (mayoristas)",
+                  "mostrador": "Clientes de mostrador"}.get(self._filtro, "Clientes")
+        filas = [[c["nombre"], c.get("telefono") or "", c.get("zona") or "",
+                  c["clase"], "Bloqueado por mora" if c.get("bloqueado") else ""]
+                 for c in clientes]
+        rep = Reporte(
+            titulo, ["Nombre", "Teléfono", "Zona", "Tipo", "Estado"], filas,
+            resumen=f"{len(filas)} cliente(s).")
+        ver_reporte(self, rep, "Lista de clientes")
 
     def _aplicar_filtro(self) -> None:
         if self._filtro == "tienda":
