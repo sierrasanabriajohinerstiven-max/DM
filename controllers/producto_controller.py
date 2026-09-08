@@ -95,6 +95,21 @@ class ProductoController:
             consulta = consulta.filter(Producto.id != producto_id)
         return consulta.first() is None
 
+    def siguiente_codigo(self) -> str:
+        """El código numérico más alto + 1, con 5 cifras ("02601"). Para
+        proponerlo al crear un producto; el usuario lo puede cambiar."""
+        with SessionLocal() as session:
+            maximo = 0
+            for (codigo,) in session.query(Producto.codigo).all():
+                digitos = "".join(c for c in (codigo or "") if c.isdigit())
+                if digitos and (codigo or "").strip().isdigit():
+                    maximo = max(maximo, int(digitos))
+            siguiente = maximo + 1
+            # por si el hueco ya estuviera ocupado por un código no numérico
+            while not self._codigo_libre(session, f"{siguiente:05d}"):
+                siguiente += 1
+            return f"{siguiente:05d}"
+
     def _codigo_barras_libre(self, session, codigo_barras: str, producto_id: int | None = None) -> bool:
         consulta = session.query(Producto).filter(Producto.codigo_barras == codigo_barras)
         if producto_id is not None:
@@ -156,10 +171,11 @@ class ProductoController:
         codigo = codigo.strip()
         nombre = nombre.strip()
         codigo_barras = (codigo_barras or "").strip() or None
-        if not codigo:
-            return {"ok": False, "error": "El código del producto es obligatorio."}
         if not nombre:
             return {"ok": False, "error": "El nombre del producto es obligatorio."}
+        if not codigo:
+            # sin código: se asigna el siguiente de la serie (00001, 00002…)
+            codigo = self.siguiente_codigo()
 
         with SessionLocal() as session:
             if not self._codigo_libre(session, codigo):

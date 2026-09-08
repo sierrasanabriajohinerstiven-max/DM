@@ -41,23 +41,24 @@ from controllers.producto_controller import ProductoController
 from interfaz import tema
 from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
 from interfaz.util import cant_unidad, pesos
+from interfaz.widgets.campos import SpinPesos
 
 UNIDADES_SUGERIDAS = ["unidad", "libra", "kilo", "litro", "gramo", "metro",
                       "docena", "paquete", "rollo", "bolsa", "caja"]
 
 
-def _spin_pesos(maximo: int = 99_999_999) -> QSpinBox:
-    s = QSpinBox()
-    s.setRange(0, maximo)
-    s.setSingleStep(50)
-    s.setGroupSeparatorShown(True)
-    s.setPrefix("$ ")
-    s.setAlignment(Qt.AlignmentFlag.AlignRight)
-    return s
+def _spin_pesos(maximo: int = 99_999_999) -> SpinPesos:
+    return SpinPesos(maximo=maximo)
 
 
-class _FilaPresentacion(QWidget):
-    """Una presentación: nombre × factor = tantas unidades, a tal precio."""
+class _FilaPresentacion(QFrame):
+    """Una forma de vender el producto además de la unidad suelta: una caja, una
+    canastilla, una paca… Se muestra como una tarjeta con frases claras:
+
+        Se llama  [Canastilla]                     [ Quitar ]
+        Una trae  [24] unidades          Precio de la canastilla  [$ 55.000]
+        ( ) Es la forma en que más lo vendo
+    """
 
     quitar = Signal(object)
     marcada_defecto = Signal(object)
@@ -65,52 +66,71 @@ class _FilaPresentacion(QWidget):
     def __init__(self, unidad_fn, nombre="", factor=1.0, precio=0, predet=False):
         super().__init__()
         self._unidad_fn = unidad_fn
-        fila = QHBoxLayout(self)
-        fila.setContentsMargins(0, 3, 0, 3)
-        fila.setSpacing(6)
+        self.setObjectName("tarjetaPresentacion")
+        self.setStyleSheet(
+            f"#tarjetaPresentacion {{ border: 1px solid {tema.BORDE}; "
+            f"border-radius: 8px; background: {tema.SUPERFICIE}; }}")
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(12, 10, 12, 10)
+        caja.setSpacing(8)
 
+        # todos los widgets primero; las señales al final (evita que un setValue
+        # de arranque dispare refrescar_unidad antes de tener las etiquetas)
         self.nombre = QLineEdit(nombre)
-        self.nombre.setPlaceholderText("canastilla, paca…")
-        self.nombre.setMinimumWidth(90)
-        fila.addWidget(self.nombre, 2)
-
-        fila.addWidget(QLabel("trae"))
+        self.nombre.setPlaceholderText("Canastilla, Paca, Caja…")
         self.factor = QDoubleSpinBox()
         self.factor.setRange(0.01, 100000)
         self.factor.setDecimals(2)
         self.factor.setValue(factor)
-        self.factor.setFixedWidth(78)
-        self.factor.valueChanged.connect(self.refrescar_unidad)
-        fila.addWidget(self.factor)
+        self.factor.setFixedWidth(90)
         self._u = QLabel()
         self._u.setStyleSheet(f"color: {tema.TEXTO_SUAVE};")
-        fila.addWidget(self._u)
-        self.refrescar_unidad()
-
-        fila.addWidget(QLabel("  a  "))
+        self._lbl_precio = QLabel("Precio")
         self.precio = _spin_pesos()
         self.precio.setValue(int(precio))
-        self.precio.setFixedWidth(122)
-        fila.addWidget(self.precio)
-
-        self.defecto = QCheckBox("por defecto")
+        self.precio.setFixedWidth(130)
+        self.defecto = QCheckBox("Es la forma en que más vendo este producto")
         self.defecto.setChecked(predet)
-        self.defecto.toggled.connect(lambda on: self.marcada_defecto.emit(self) if on else None)
-        fila.addWidget(self.defecto)
-
-        b = QPushButton("×")
-        b.setObjectName("quitarFila")
-        b.setFixedSize(28, 28)
+        b = QPushButton("Quitar")
+        b.setObjectName("enlace")
         b.setAutoDefault(False)
+
+        # --- fila 1: nombre + quitar ---
+        f1 = QHBoxLayout()
+        f1.setSpacing(8)
+        f1.addWidget(QLabel("Se llama"))
+        f1.addWidget(self.nombre, 1)
+        f1.addWidget(b)
+        caja.addLayout(f1)
+
+        # --- fila 2: cuántas trae + precio ---
+        f2 = QHBoxLayout()
+        f2.setSpacing(8)
+        f2.addWidget(QLabel("Una trae"))
+        f2.addWidget(self.factor)
+        f2.addWidget(self._u)
+        f2.addStretch(1)
+        f2.addWidget(self._lbl_precio)
+        f2.addWidget(self.precio)
+        caja.addLayout(f2)
+
+        # --- fila 3: la más común ---
+        caja.addWidget(self.defecto)
+
+        self.refrescar_unidad()
+        self.nombre.textChanged.connect(self.refrescar_unidad)
+        self.factor.valueChanged.connect(self.refrescar_unidad)
+        self.defecto.toggled.connect(
+            lambda on: self.marcada_defecto.emit(self) if on else None)
         b.clicked.connect(lambda: self.quitar.emit(self))
-        fila.addWidget(b)
 
     def refrescar_unidad(self) -> None:
-        """Muestra la unidad suelta ya en plural: "24,00 unidades sueltas"."""
         base = self._unidad_fn()
         plural = cant_unidad(self.factor.value(), base).split(" ", 1)[-1]
         sufijo = " sueltas" if base == "unidad" else ""
         self._u.setText(f"{plural}{sufijo}")
+        nom = self.nombre.text().strip().lower() or "esta presentación"
+        self._lbl_precio.setText(f"Precio de la {nom}")
 
     def datos(self) -> dict | None:
         nom = self.nombre.text().strip()
@@ -155,9 +175,11 @@ class DialogoProducto(DialogoBase):
         raiz.addLayout(form)
 
         self.codigo = QLineEdit()
-        form.addRow("Código*", self.codigo)
+        self.codigo.setPlaceholderText("se pone solo — lo puedes cambiar")
+        form.addRow("Código", self.codigo)
 
         self.nombre = QLineEdit()
+        self.nombre.setPlaceholderText("cómo lo conoces: «Arroz Diana 500 g»")
         form.addRow("Nombre*", self.nombre)
 
         self.categoria = QComboBox()
@@ -204,20 +226,24 @@ class DialogoProducto(DialogoBase):
                 "(se cambia con «Ingresó mercancía» o «Ajustar»)"))
 
         # ---- Presentaciones ----
-        et = QLabel("Presentaciones (canastilla, paca…) — opcional")
+        et = QLabel("¿También lo vendes por bulto, canastilla, paca…?")
         et.setObjectName("seccionTitulo")
+        et.setWordWrap(True)
         raiz.addWidget(et)
-        ayuda_p = QLabel("Formas de vender el producto además de la unidad suelta. "
-                         "«Trae N» = cuántas unidades sueltas hay en una.")
+        ayuda_p = QLabel("Esto es opcional. Sirve para vender de a varios de un solo "
+                         "toque: agregas la forma (ej. «Canastilla»), dices cuántas "
+                         "unidades trae (ej. 24) y su precio. Al descontar del stock "
+                         "la app hace la cuenta sola.")
         ayuda_p.setObjectName("ayuda")
         ayuda_p.setWordWrap(True)
         raiz.addWidget(ayuda_p)
 
         self._caja_pres = QVBoxLayout()
-        self._caja_pres.setSpacing(2)
+        self._caja_pres.setSpacing(8)
+        self._caja_pres.setContentsMargins(0, 4, 0, 4)
         raiz.addLayout(self._caja_pres)
 
-        b_add = QPushButton("＋  Agregar una presentación")
+        b_add = QPushButton("＋  Agregar una forma de vender")
         b_add.setObjectName("enlace")
         b_add.setAutoDefault(False)
         b_add.clicked.connect(lambda: self._fila_presentacion())
@@ -252,7 +278,13 @@ class DialogoProducto(DialogoBase):
         self.resize(780, 620)
 
         self._cargar_categorias()
-        if not self.es_nuevo:
+        if self.es_nuevo:
+            # el código se propone solo (el siguiente libre); el usuario lo cambia si quiere
+            self.servicio.ejecutar(
+                ProductoController().siguiente_codigo,
+                al_terminar=self.seguro(self._proponer_codigo),
+            )
+        else:
             self._rellenar()
         self.nombre.editingFinished.connect(self._buscar_duplicados)
 
@@ -281,6 +313,10 @@ class DialogoProducto(DialogoBase):
         for f in self._filas_pres:
             if f is not elegida and f.defecto.isChecked():
                 f.defecto.setChecked(False)
+
+    def _proponer_codigo(self, codigo: str) -> None:
+        if not self.codigo.text().strip():
+            self.codigo.setText(codigo)
 
     def _cargar_categorias(self) -> None:
         for c in CategoriaController().listar():
@@ -343,6 +379,8 @@ class DialogoProducto(DialogoBase):
         pres = self._presentaciones()
         cat = self.categoria.currentData()
         barras = self.barras.text().strip() or None
+        if self.es_nuevo and not self.codigo.text().strip():
+            self.codigo.setText(pc.siguiente_codigo())
         if self.es_nuevo:
             res = pc.crear(
                 self.codigo.text(), self.nombre.text(), float(self.precio.value()),
