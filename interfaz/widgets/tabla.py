@@ -8,17 +8,29 @@ derecho, el estado vacío y el contador de abajo.
 
 from __future__ import annotations
 
+import unicodedata
+from html import escape
 from typing import Any, Callable
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSettings, Qt, Signal
-from PySide6.QtGui import QAction, QColor
+from PySide6.QtGui import (
+    QAbstractTextDocumentLayout,
+    QAction,
+    QColor,
+    QPalette,
+    QTextDocument,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMenu,
     QStackedLayout,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -99,6 +111,92 @@ class _Modelo(QAbstractTableModel):
         return None
 
 
+def _plegar(car: str) -> str:
+    """Un carácter en minúscula y sin tilde. Para casi todo el texto latino
+    devuelve un solo carácter, así que las posiciones se conservan."""
+    d = unicodedata.normalize("NFKD", car.lower())
+    return "".join(c for c in d if not unicodedata.combining(c))
+
+
+def _tramos_coincidencia(texto: str, consulta: str) -> list[tuple[int, int]]:
+    """Los (inicio, fin) de `texto` que casan con alguna palabra de `consulta`,
+    comparando sin tildes ni mayúsculas. Se usa para poner esos tramos en
+    negrita en la lista de resultados."""
+    palabras = [p for p in normalizar_texto(consulta).split() if len(p) >= 2]
+    if not palabras:
+        return []
+    plegados = [_plegar(c) for c in texto]
+    plano = "".join(plegados)
+    mapa: list[int] = []
+    for i, f in enumerate(plegados):
+        mapa.extend([i] * len(f))
+    tramos: list[tuple[int, int]] = []
+    for palabra in palabras:
+        desde = 0
+        while (j := plano.find(palabra, desde)) >= 0:
+            tramos.append((mapa[j], mapa[j + len(palabra) - 1] + 1))
+            desde = j + len(palabra)
+    tramos.sort()
+    fusionados: list[tuple[int, int]] = []
+    for ini, fin in tramos:
+        if fusionados and ini <= fusionados[-1][1]:
+            fusionados[-1] = (fusionados[-1][0], max(fusionados[-1][1], fin))
+        else:
+            fusionados.append((ini, fin))
+    return fusionados
+
+
+def _html_resaltado(texto: str, tramos: list[tuple[int, int]]) -> str:
+    partes: list[str] = []
+    pos = 0
+    for ini, fin in tramos:
+        partes.append(escape(texto[pos:ini]))
+        partes.append(f"<b>{escape(texto[ini:fin])}</b>")
+        pos = fin
+    partes.append(escape(texto[pos:]))
+    return "".join(partes)
+
+
+class _ResaltoDelegate(QStyledItemDelegate):
+    """Pinta la celda igual que siempre, pero con la parte que coincide con la
+    búsqueda en negrita. Solo se pone en las columnas de texto (no en las de
+    números, alineadas a la derecha)."""
+
+    def __init__(self, consulta: Callable[[], str], parent=None):
+        super().__init__(parent)
+        self._consulta = consulta
+
+    def paint(self, painter, option, index) -> None:
+        texto = index.data(Qt.ItemDataRole.DisplayRole) or ""
+        tramos = _tramos_coincidencia(texto, self._consulta())
+        if not tramos:
+            super().paint(painter, option, index)
+            return
+
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        estilo = opt.widget.style() if opt.widget else QApplication.style()
+        estilo.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+
+        doc = QTextDocument()
+        doc.setDefaultFont(opt.font)
+        doc.setDocumentMargin(0)
+        doc.setHtml(_html_resaltado(texto, tramos))
+
+        seleccion = bool(opt.state & QStyle.StateFlag.State_Selected)
+        rol = QPalette.ColorRole.HighlightedText if seleccion else QPalette.ColorRole.Text
+        ctx = QAbstractTextDocumentLayout.PaintContext()
+        ctx.palette.setColor(QPalette.ColorRole.Text, opt.palette.color(rol))
+
+        rect = estilo.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
+        painter.save()
+        painter.translate(rect.left(), rect.top() + max(0, (rect.height() - doc.size().height()) / 2))
+        painter.setClipRect(rect.translated(-rect.left(), -rect.top()))
+        doc.documentLayout().draw(painter, ctx)
+        painter.restore()
+
+
 class TablaLista(QWidget):
     """Campo de búsqueda + tabla. Emite `elegida(dict)` al hacer doble clic o
     Enter en una fila, y `seleccion(dict | None)` al cambiar la fila activa."""
@@ -174,6 +272,13 @@ class TablaLista(QWidget):
                 cab.setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
         self._restaurar_anchos()
         cab.sectionResized.connect(self._guardar_ancho)
+
+        # resaltar en negrita lo que casa con la búsqueda (solo columnas de texto)
+        self._delegado_resalto = _ResaltoDelegate(self.busqueda.text, self.tabla)
+        for i, col in enumerate(columnas):
+            if not col.alinear_derecha:
+                self.tabla.setItemDelegateForColumn(i, self._delegado_resalto)
+
         self._pila.addWidget(self.tabla)
 
         self._vacio = QLabel(vacio)
