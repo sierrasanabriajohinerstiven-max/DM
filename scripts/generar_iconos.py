@@ -73,26 +73,52 @@ def _cuadrada(img: Image.Image) -> Image.Image:
     return img.crop((izq, arr, izq + lado, arr + lado))
 
 
-def _insignia_redonda(fuente: Image.Image) -> Image.Image:
-    """El emblema central en un círculo, sobre transparente.
+def _insignia_tarjeta(fuente: Image.Image) -> Image.Image:
+    """El emblema (recortado en círculo) sobre una tarjeta blanca redondeada
+    con borde azul y una sombra suave.
 
-    El logo DM trae fondo oscuro y adornos en las esquinas. Separar el emblema
-    del fondo píxel a píxel deja bordes sucios (el anillo metálico es casi tan
-    oscuro como el fondo). Recortar en círculo es limpio: los adornos quedan
-    fuera y sobre papel blanco se ve como una insignia."""
+    El logo DM es azul brillante sobre fondo casi negro: tal cual, en papel
+    blanco sale como un cuadro oscuro. En la tarjeta blanca queda enmarcado y
+    "asentado" en la hoja, sin perder el diseño 3D. (Recortar el fondo píxel a
+    píxel no sirve: el anillo metálico es casi tan oscuro como el fondo.)"""
     w, h = fuente.size
     lado = int(min(w, h) * 0.80)                     # deja fuera las esquinas
     izq, arr = (w - lado) // 2, (h - lado) // 2
-    grande = 1200
+    G = 1000
     em = fuente.crop((izq, arr, izq + lado, arr + lado)).resize(
-        (grande, grande), Image.LANCZOS).convert("RGBA")
+        (G, G), Image.LANCZOS).convert("RGBA")
+    disco = Image.new("L", (G, G), 0)
+    ImageDraw.Draw(disco).ellipse((6, 6, G - 6, G - 6), fill=255)
+    disco = disco.filter(ImageFilter.GaussianBlur(G * 0.004))
+    em.putalpha(disco)
 
-    mascara = Image.new("L", (grande, grande), 0)
-    m = int(grande * 0.015)
-    ImageDraw.Draw(mascara).ellipse((m, m, grande - m, grande - m), fill=255)
-    mascara = mascara.filter(ImageFilter.GaussianBlur(grande * 0.006))
-    em.putalpha(mascara)
-    return em.resize((620, 620), Image.LANCZOS)
+    S = 1180                                          # lienzo con aire para la sombra
+    marg = 70
+    card = S - 2 * marg
+    radio = int(card * 0.16)
+    lienzo = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+
+    sombra = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    ImageDraw.Draw(sombra).rounded_rectangle(
+        (marg + 10, marg + 20, S - marg + 6, S - marg + 16),
+        radius=radio, fill=(24, 40, 78, 105))
+    sombra = sombra.filter(ImageFilter.GaussianBlur(22))
+    lienzo.alpha_composite(sombra)
+
+    tarjeta = Image.new("RGBA", (card, card), (0, 0, 0, 0))
+    ImageDraw.Draw(tarjeta).rounded_rectangle(
+        (0, 0, card - 1, card - 1), radius=radio,
+        fill=(255, 255, 255, 255), outline=(46, 125, 255, 255),
+        width=max(6, card // 90))
+    pad = int(card * 0.11)
+    tarjeta.alpha_composite(em.resize((card - 2 * pad, card - 2 * pad), Image.LANCZOS),
+                            (pad, pad))
+    recorte = Image.new("L", (card, card), 0)
+    ImageDraw.Draw(recorte).rounded_rectangle((0, 0, card - 1, card - 1), radius=radio, fill=255)
+    tarjeta.putalpha(recorte)
+    lienzo.alpha_composite(tarjeta, (marg, marg))
+
+    return lienzo.resize((680, 680), Image.LANCZOS)
 
 
 def main() -> None:
@@ -112,10 +138,21 @@ def main() -> None:
     base.resize((512, 512), Image.LANCZOS).save(ASSETS / "logo_app.png")
     print("  logo_app.png (512)")
 
-    # --- logo_factura.png + factura_logo.js (insignia redonda, papel blanco) ---
-    factura = _insignia_redonda(base)
+    # --- logo_factura.png + factura_logo.js (tarjeta blanca, papel BLANCO) ---
+    factura = _insignia_tarjeta(base)
     factura.save(ASSETS / "logo_factura.png")
-    print("  logo_factura.png (insignia redonda)")
+    print("  logo_factura.png (tarjeta blanca)")
+
+    # --- logo_emblema.png: el emblema recortado en círculo, para marcas de agua ---
+    w0, h0 = base.size
+    l0 = int(min(w0, h0) * 0.80)
+    i0, a0 = (w0 - l0) // 2, (h0 - l0) // 2
+    emb = base.crop((i0, a0, i0 + l0, a0 + l0)).resize((620, 620), Image.LANCZOS).convert("RGBA")
+    mk = Image.new("L", (620, 620), 0)
+    ImageDraw.Draw(mk).ellipse((4, 4, 616, 616), fill=255)
+    emb.putalpha(mk.filter(ImageFilter.GaussianBlur(2)))
+    emb.save(ASSETS / "logo_emblema.png")
+    print("  logo_emblema.png (círculo, para marca de agua)")
 
     buf = io.BytesIO()
     factura.save(buf, format="PNG")
