@@ -221,7 +221,10 @@ _WM: QImage | None = None
 def _marca_agua() -> QImage:
     global _WM
     if _WM is None:
-        _WM = QImage(str(ruta_recurso("assets", "logo_factura.png")))
+        p = ruta_recurso("assets", "logo_emblema.png")
+        if not p.exists():
+            p = ruta_recurso("assets", "logo_factura.png")
+        _WM = QImage(str(p))
     return _WM
 
 
