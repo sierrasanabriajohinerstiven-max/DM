@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -103,12 +102,12 @@ class DialogoFiadoCliente(DialogoBase):
         self.hubo_cambios = False
 
         self.setWindowTitle(f"Fiado de {cliente['nombre']}")
-        self.setMinimumWidth(540)
-        self.setMaximumHeight(680)
+        self.setMinimumWidth(560)
 
         raiz = QVBoxLayout(self)
-        raiz.setContentsMargins(22, 20, 22, 16)
-        raiz.setSpacing(12)
+        raiz.setContentsMargins(24, 22, 24, 18)
+        raiz.setSpacing(14)
+
         self._enc = QLabel()
         self._enc.setObjectName("titulo")
         raiz.addWidget(self._enc)
@@ -119,16 +118,20 @@ class DialogoFiadoCliente(DialogoBase):
             b.setWordWrap(True)
             raiz.addWidget(b)
 
-        self._area = QScrollArea()
-        self._area.setWidgetResizable(True)
-        self._area.setFrameShape(QScrollArea.Shape.NoFrame)
-        self._cont = QWidget()
-        self._lista = QVBoxLayout(self._cont)
+        ayuda = QLabel("Toca «Registrar abono» en la factura que te pagó. Si el "
+                       "pago cubre varias facturas, cierra y usa «Abonó» en la lista.")
+        ayuda.setObjectName("ayuda")
+        ayuda.setWordWrap(True)
+        raiz.addWidget(ayuda)
+
+        # las tarjetas van directo en el layout (sin scroll): el diálogo crece
+        # con lo que haya y se ajusta a la pantalla
+        self._lista = QVBoxLayout()
         self._lista.setContentsMargins(0, 0, 0, 0)
-        self._lista.setSpacing(10)
-        self._lista.addStretch(1)
-        self._area.setWidget(self._cont)
-        raiz.addWidget(self._area, 1)
+        self._lista.setSpacing(12)
+        raiz.addLayout(self._lista)
+
+        raiz.addStretch(1)
 
         cerrar = botonera_cerrar()
         cerrar.rejected.connect(self.accept)
@@ -146,7 +149,7 @@ class DialogoFiadoCliente(DialogoBase):
         )
 
     def _pintar(self, grupos: list[dict]) -> None:
-        while self._lista.count() > 1:
+        while self._lista.count():
             item = self._lista.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
@@ -157,43 +160,56 @@ class DialogoFiadoCliente(DialogoBase):
         if not grupos:
             ok = QLabel("Ya no debe nada.")
             ok.setObjectName("chipExito")
-            self._lista.insertWidget(0, ok)
-            return
+            self._lista.addWidget(ok)
+        else:
+            # con varias facturas, tarjetas compactas para que todo quepa sin scroll
+            compacto = len(grupos) > 4
+            for g in grupos:
+                self._lista.addWidget(self._tarjeta_grupo(g, compacto))
 
-        for g in grupos:
-            self._lista.insertWidget(self._lista.count() - 1, self._tarjeta_grupo(g))
+        # sin scroll: el diálogo toma el tamaño de su contenido, sin pasarse
+        # de la pantalla
+        self.adjustSize()
+        disp = self.screen().availableGeometry() if self.screen() else None
+        if disp:
+            self.resize(max(560, self.width()),
+                        min(self.height(), int(disp.height() * 0.92)))
 
-        # el diálogo se ajusta a lo que hay (sin pasar del máximo)
-        self._cont.adjustSize()
-        alto = min(self.maximumHeight(), 170 + self._cont.sizeHint().height())
-        self.resize(self.width() or 560, alto)
-
-    def _tarjeta_grupo(self, g: dict) -> QWidget:
+    def _tarjeta_grupo(self, g: dict, compacto: bool = False) -> QWidget:
         tarjeta = QFrame()
         tarjeta.setObjectName("tarjeta")
         lay = QVBoxLayout(tarjeta)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(6 if compacto else 8)
 
         cab = QHBoxLayout()
+        cab.setSpacing(8)
         titulo = QLabel(f"Factura {g['numero'] or '—'} · {g['fecha']}")
-        titulo.setStyleSheet("font-weight: 600;")
+        titulo.setStyleSheet("font-weight: 600; font-size: 11pt;")
         cab.addWidget(titulo)
         if _vencida(g["fecha"]):
             chip = QLabel("vencida")
             chip.setObjectName("chipPeligro")
             cab.addWidget(chip)
         cab.addStretch(1)
-        cab.addWidget(QLabel(pesos(g["monto"])))
+        monto = QLabel(pesos(g["monto"]))
+        monto.setStyleSheet("font-weight: 700; font-size: 12pt;")
+        cab.addWidget(monto)
         lay.addLayout(cab)
 
-        for p in g["productos"]:
-            fila = QLabel(f"    •  {p['nombre']}  ({p['cantidad']:g})")
+        if g["productos"] and not compacto:
+            detalle = "   ·   ".join(
+                f"{p['nombre']} ({p['cantidad']:g})" for p in g["productos"])
+            fila = QLabel(detalle)
+            fila.setWordWrap(True)
             fila.setStyleSheet(f"color: {tema.TEXTO_SUAVE};")
             lay.addWidget(fila)
 
-        btn = QPushButton("Registrar abono")
+        btn = QPushButton("Registrar abono de esta factura")
         btn.setObjectName("primario")
+        btn.setMinimumHeight(34 if compacto else 36)
         btn.clicked.connect(lambda: self._abonar(g))
-        lay.addWidget(btn, 0, Qt.AlignmentFlag.AlignRight)
+        lay.addWidget(btn)
         return tarjeta
 
     def _abonar(self, g: dict) -> None:
