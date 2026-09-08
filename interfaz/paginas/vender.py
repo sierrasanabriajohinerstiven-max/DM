@@ -15,6 +15,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QButtonGroup,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -47,7 +48,7 @@ def _cargar_clientes_vender() -> list[dict]:
     """Corre en un hilo. Solo lo que Vender necesita del cliente."""
     return [
         {"id": c.id, "nombre": c.nombre, "identificacion": c.identificacion or "",
-         "telefono": c.telefono or ""}
+         "telefono": c.telefono or "", "es_tienda": bool(c.es_tienda)}
         for c in ClienteController().listar()
     ]
 
@@ -95,12 +96,36 @@ class _Linea(QWidget):
         else:
             self.combo = None
 
-        # spin de cantidad: CON flechitas (subir de a uno es lo más común)
+        # cantidad: botones grandes −/+ para no tener que escribir
         self.cant = QSpinBox()
         self.cant.setRange(1, 99999)
         self.cant.setValue(1)
+        self.cant.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.cant.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.cant.setFixedWidth(48)
         self.cant.valueChanged.connect(lambda _: self.cambio.emit())
+
+        b_menos = QPushButton("−")
+        b_menos.setObjectName("stepper")
+        b_menos.setFixedSize(30, 30)
+        b_menos.setToolTip("Uno menos")
+        b_menos.clicked.connect(
+            lambda: self.cant.setValue(max(1, self.cant.value() - 1)))
+        b_mas = QPushButton("+")
+        b_mas.setObjectName("stepper")
+        b_mas.setFixedSize(30, 30)
+        b_mas.setToolTip("Uno más")
+        b_mas.clicked.connect(lambda: self.cant.setValue(self.cant.value() + 1))
+
+        self.celda_cant = QWidget()
+        cc = QHBoxLayout(self.celda_cant)
+        cc.setContentsMargins(2, 2, 2, 2)
+        cc.setSpacing(3)
+        cc.addStretch(1)
+        cc.addWidget(b_menos)
+        cc.addWidget(self.cant)
+        cc.addWidget(b_mas)
+        cc.addStretch(1)
 
         # precio unitario: editable pero discreto (a veces se rebaja en el mostrador)
         self.precio = SpinPesos()
@@ -126,7 +151,7 @@ class _Linea(QWidget):
         return self.ALTO_CON_PRESENTACION if self.combo is not None else self.ALTO_SIMPLE
 
     def celdas(self) -> list[QWidget]:
-        return [self.celda_producto, self.cant, self.precio, self.subtotal, self.btn_quitar]
+        return [self.celda_producto, self.celda_cant, self.precio, self.subtotal, self.btn_quitar]
 
     # ------------------------------------------------------------------
 
@@ -221,12 +246,14 @@ class PaginaVender(PaginaBase):
         self._resultados.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._resultados.setWordWrap(False)
         self._resultados.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self._resultados.itemClicked.connect(self._agregar_desde_lista)
         self._resultados.itemActivated.connect(self._agregar_desde_lista)
-        self._resultados.itemDoubleClicked.connect(self._agregar_desde_lista)
         lay.addWidget(self._resultados, 1)
 
-        ayuda = QLabel("Doble clic (o Enter) para agregar a la venta.")
+        ayuda = QLabel("Un clic en el producto lo agrega a la venta. Cada clic más "
+                       "sube la cantidad (también con los botones −/+).")
         ayuda.setObjectName("ayuda")
+        ayuda.setWordWrap(True)
         lay.addWidget(ayuda)
         return caja
 
@@ -236,6 +263,24 @@ class PaginaVender(PaginaBase):
         lay = QVBoxLayout(caja)
         lay.setContentsMargins(16, 16, 16, 16)
         lay.setSpacing(12)
+
+        # ---- ¿a quién se le vende? ----
+        self._modo = "mostrador"
+        fila_modo = QHBoxLayout()
+        fila_modo.setSpacing(8)
+        fila_modo.addWidget(QLabel("Venta a:"))
+        self._grupo_modo = QButtonGroup(self)
+        for clave, texto in (("mostrador", "Mostrador"),
+                             ("cliente", "Un cliente"),
+                             ("tienda", "Tienda mayorista")):
+            b = QPushButton(texto)
+            b.setCheckable(True)
+            b.setChecked(clave == "mostrador")
+            b.clicked.connect(lambda _=False, k=clave: self._cambiar_modo(k))
+            self._grupo_modo.addButton(b)
+            fila_modo.addWidget(b)
+        fila_modo.addStretch(1)
+        lay.addLayout(fila_modo)
 
         # 5 columnas: Producto (con la presentación adentro) · Cant. · Precio ·
         # Subtotal · quitar. Ya no hay columna aparte de "Presentación".
@@ -251,7 +296,7 @@ class PaginaVender(PaginaBase):
         cab.setStretchLastSection(False)
         cab.setMinimumSectionSize(34)
         cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col, ancho in ((1, 78), (2, 116), (3, 104), (4, 34)):
+        for col, ancho in ((1, 132), (2, 116), (3, 104), (4, 34)):
             cab.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
             self._tabla.setColumnWidth(col, ancho)
         lay.addWidget(self._tabla, 1)
@@ -311,7 +356,7 @@ class PaginaVender(PaginaBase):
 
         fila_cli = QHBoxLayout()
         fila_cli.setSpacing(10)
-        self._lbl_cliente = QLabel("¿Quién queda debiendo?")
+        self._lbl_cliente = QLabel("Cliente:")
         fila_cli.addWidget(self._lbl_cliente)
         self._cliente = QComboBox()
         self._cliente.setEditable(True)
@@ -319,6 +364,11 @@ class PaginaVender(PaginaBase):
         self._cliente.addItem(MOSTRADOR, userData=None)
         self._cliente.currentIndexChanged.connect(lambda _: self._recalcular())
         fila_cli.addWidget(self._cliente, 1)
+        self._btn_nuevo_cli = QPushButton("+ Nuevo")
+        self._btn_nuevo_cli.setObjectName("enlace")
+        self._btn_nuevo_cli.setToolTip("Registrar un cliente nuevo sin salir de la venta")
+        self._btn_nuevo_cli.clicked.connect(self._nuevo_cliente)
+        fila_cli.addWidget(self._btn_nuevo_cli)
         lay.addLayout(fila_cli)
 
         fila_botones = QHBoxLayout()
@@ -361,11 +411,21 @@ class PaginaVender(PaginaBase):
 
     def _clientes_listos(self, clientes: list[dict]) -> None:
         self._clientes = clientes
+        self._poblar_combo_cliente()
+
+    def _poblar_combo_cliente(self) -> None:
+        """Llena el desplegable con los clientes que corresponden al modo:
+        «Un cliente» → los de mostrador; «Tienda mayorista» → las tiendas."""
+        quiere_tienda = self._modo == "tienda"
         actual = self._cliente.currentData()
         self._cliente.blockSignals(True)
         self._cliente.clear()
-        self._cliente.addItem(MOSTRADOR, userData=None)
+        self._cliente.addItem(
+            "— Elige la tienda —" if quiere_tienda else "— Elige el cliente —",
+            userData=None)
         for c in self._clientes:
+            if bool(c.get("es_tienda")) != quiere_tienda:
+                continue
             extra = c["identificacion"] or c["telefono"]
             etiqueta = f"{c['nombre']}  ({extra})" if extra else c["nombre"]
             self._cliente.addItem(etiqueta, userData=c["id"])
@@ -374,6 +434,23 @@ class PaginaVender(PaginaBase):
             if i >= 0:
                 self._cliente.setCurrentIndex(i)
         self._cliente.blockSignals(False)
+
+    def _cambiar_modo(self, modo: str) -> None:
+        self._modo = modo
+        if modo != "mostrador":
+            self._poblar_combo_cliente()
+        self._recalcular()
+
+    def _nuevo_cliente(self) -> None:
+        from interfaz.dialogos.cliente import DialogoCliente
+        dlg = DialogoCliente(None, self)
+        if not dlg.exec():
+            return
+        self.servicio.cache.invalidar("clientes_vender")
+        self.servicio.ejecutar_cacheado(
+            "clientes_vender", _cargar_clientes_vender,
+            al_terminar=self._clientes_listos, al_fallar=lambda _m: None,
+        )
 
     def _error_carga(self, mensaje: str) -> None:
         self._resultados.clear()
@@ -502,7 +579,10 @@ class PaginaVender(PaginaBase):
         recibido = self._efectivo.value() + self._transfer.value()
         falta = total - recibido
         hay = bool(self._lineas)
-        cliente_id = self._cliente.currentData()
+        con_cuenta = self._modo != "mostrador"
+        cliente_id = self._cliente.currentData() if con_cuenta else None
+        quien = self._cliente.currentText() if cliente_id is not None else (
+            "La tienda" if self._modo == "tienda" else "El cliente")
 
         if not hay:
             self._lbl_estado.setText("")
@@ -510,24 +590,32 @@ class PaginaVender(PaginaBase):
             self._lbl_estado.setText(f"Recibe {pesos(recibido)} · devuelve {pesos(recibido - total)} de cambio.")
             self._lbl_estado.setStyleSheet(f"color: {tema.EXITO}; font-weight: 600;")
         elif falta <= 0:
-            self._lbl_estado.setText("Pagado completo. ✓")
+            extra = f"  ·  a nombre de {self._cliente.currentText()}" if cliente_id is not None else ""
+            self._lbl_estado.setText(f"Pagado completo. ✓{extra}")
             self._lbl_estado.setStyleSheet(f"color: {tema.EXITO}; font-weight: 600;")
+        elif not con_cuenta:
+            self._lbl_estado.setText(
+                f"Falta cobrar {pesos(falta)}. Sube el efectivo, o arriba elige "
+                "«Un cliente» / «Tienda mayorista» para dejarlo fiado.")
+            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA}; font-weight: 600;")
         elif cliente_id is None:
             self._lbl_estado.setText(
-                f"Falta cobrar {pesos(falta)}. Sube el efectivo, o elige un cliente "
-                "abajo para dejárselo fiado.")
+                f"Falta cobrar {pesos(falta)}. Elige a quién se le fía en la lista de arriba.")
             self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA}; font-weight: 600;")
         else:
-            self._lbl_estado.setText(f"{self._cliente.currentText()} queda debiendo {pesos(falta)}.")
+            self._lbl_estado.setText(f"{quien} queda debiendo {pesos(falta)}.")
             self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA};")
 
-        # los campos de "pago distinto" y el cliente solo aparecen cuando hacen falta
-        pago_parcial = hay and falta > 0
+        # "pago distinto" aparece con carrito; el cliente, cuando la venta es a
+        # nombre de alguien (o a mostrador pero quedó saldo)
         self._lbl_transfer.setVisible(hay)
         self._transfer.setVisible(hay)
         self._btn_pago_exacto.setVisible(hay and self._pago_tocado)
-        self._lbl_cliente.setVisible(pago_parcial)
-        self._cliente.setVisible(pago_parcial)
+        mostrar_cli = con_cuenta
+        self._lbl_cliente.setText("Tienda:" if self._modo == "tienda" else "Cliente:")
+        self._lbl_cliente.setVisible(mostrar_cli)
+        self._cliente.setVisible(mostrar_cli)
+        self._btn_nuevo_cli.setVisible(mostrar_cli)
 
         self._btn_cobrar.setEnabled(hay)
         self._btn_cancelar.setEnabled(hay)
@@ -544,12 +632,21 @@ class PaginaVender(PaginaBase):
         efectivo = min(self._efectivo.value(), max(0, total - transfer))
         falta = total - efectivo - transfer
 
-        cliente_id = self._cliente.currentData() if falta > 0 else None
+        con_cuenta = self._modo != "mostrador"
+        cliente_id = self._cliente.currentData() if con_cuenta else None
+        if con_cuenta and cliente_id is None:
+            quien = "la tienda" if self._modo == "tienda" else "el cliente"
+            QMessageBox.information(
+                self, "Falta elegir",
+                f"Esta venta es a nombre de {quien}: elígelo en la lista de "
+                "arriba (o toca «+ Nuevo» para registrarlo).",
+            )
+            return
         if falta > 0 and cliente_id is None:
             QMessageBox.information(
                 self, "Falta el cliente",
-                "El cliente va a quedar debiendo, así que primero elígelo (o "
-                "regístralo en Clientes).",
+                "Va a quedar debiendo, así que arriba elige «Un cliente» o "
+                "«Tienda mayorista» y selecciónalo.",
             )
             return
 
@@ -616,6 +713,9 @@ class PaginaVender(PaginaBase):
             spin.blockSignals(True)
             spin.setValue(0)
             spin.blockSignals(False)
+        self._modo = "mostrador"
+        for b in self._grupo_modo.buttons():
+            b.setChecked(b.text() == "Mostrador")
         self._cliente.setCurrentIndex(0)
         self._campo_busqueda.clear()
         self._filtrar()
