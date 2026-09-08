@@ -8,7 +8,6 @@ from datetime import date, datetime
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QComboBox,
-    QDateEdit,
     QDialog,
     QFormLayout,
     QLabel,
@@ -20,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from controllers.caja_controller import CajaController
 from interfaz.dialogos.base import botonera
-from interfaz.widgets.campos import SpinPesos
+from interfaz.widgets.campos import FechaEdit, SpinPesos
 
 CATEGORIAS_SUGERIDAS = [
     "", "Ganancia", "Mercado / surtido", "Servicios (luz, agua…)", "Arriendo",
@@ -75,10 +74,7 @@ class DialogoApunte(QDialog):
         self.categoria.addItems(CATEGORIAS_SUGERIDAS)
         form.addRow("Categoría", self.categoria)
 
-        self.fecha = QDateEdit()
-        self.fecha.setCalendarPopup(True)
-        self.fecha.setDisplayFormat("dd/MM/yyyy")
-        self.fecha.setDate(QDate.currentDate())
+        self.fecha = FechaEdit()
         self.fecha.setMaximumDate(QDate.currentDate())
         form.addRow("Fecha", self.fecha)
 

@@ -167,6 +167,7 @@ class PaginaVender(PaginaBase):
     titulo = "Vender"
     proposito = ("Busca los productos, revisa el total y cobra. Si el cliente no "
                  "paga todo, elígelo abajo y el resto le queda fiado.")
+    refresca_siempre = True   # siempre muestra datos al día
 
     def __init__(self, servicio):
         super().__init__(servicio)
@@ -585,7 +586,7 @@ class PaginaVender(PaginaBase):
         caja.setText("Venta registrada.")
         caja.setInformativeText("¿Necesitas la factura?")
         b_no = caja.addButton("No, gracias", QMessageBox.ButtonRole.RejectRole)
-        b_ver = caja.addButton("Ver la factura", QMessageBox.ButtonRole.AcceptRole)
+        b_ver = caja.addButton("Ver / imprimir la factura", QMessageBox.ButtonRole.AcceptRole)
         caja.setDefaultButton(b_no)
         caja.setEscapeButton(b_no)
         caja.exec()

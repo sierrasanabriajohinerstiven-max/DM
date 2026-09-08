@@ -55,6 +55,7 @@ class PaginaClientes(PaginaBase):
     titulo = "Clientes"
     proposito = ("Tu libreta de clientes. Solo hace falta registrar a alguien "
                  "cuando va a quedar debiendo o hay que llevarle el pedido.")
+    refresca_siempre = True   # siempre muestra datos al día
 
     def __init__(self, servicio):
         super().__init__(servicio)

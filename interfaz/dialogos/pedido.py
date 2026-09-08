@@ -8,7 +8,6 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
-    QDateEdit,
     QDialog,
     QFormLayout,
     QHBoxLayout,
@@ -22,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from controllers.pedido_controller import PedidoController
+from interfaz.widgets.campos import FechaEdit
 
 
 class DialogoPedido(QDialog):
@@ -71,10 +71,7 @@ class DialogoPedido(QDialog):
         self.con_fecha = QCheckBox("Para una fecha")
         self.con_fecha.toggled.connect(lambda on: self.fecha.setEnabled(on))
         fila_fecha.addWidget(self.con_fecha)
-        self.fecha = QDateEdit()
-        self.fecha.setCalendarPopup(True)
-        self.fecha.setDisplayFormat("dd/MM/yyyy")
-        self.fecha.setDate(QDate.currentDate())
+        self.fecha = FechaEdit()
         self.fecha.setEnabled(False)
         fila_fecha.addWidget(self.fecha)
         fila_fecha.addStretch(1)

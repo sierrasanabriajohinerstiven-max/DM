@@ -24,6 +24,7 @@ class PaginaInventario(PaginaBase):
     titulo = "Inventario"
     proposito = ("Tu catálogo de productos con su precio y sus existencias. El "
                  "stock no se edita a mano: entra con un ingreso y se corrige con un ajuste.")
+    refresca_siempre = True   # siempre muestra datos al día
 
     def __init__(self, servicio):
         super().__init__(servicio)
