@@ -37,11 +37,6 @@ class PaginaInventario(PaginaBase):
         self._btn_nuevo.clicked.connect(self._nuevo)
         barra.addWidget(self._btn_nuevo)
         barra.addStretch(1)
-        self._btn_bajo_stock = QPushButton("  Imprimir: lo que se está por acabar")
-        self._btn_bajo_stock.setIcon(iconos.icono("facturas", tema.TEXTO, 16))
-        self._btn_bajo_stock.setToolTip("Arma la lista para el proveedor (con vista previa)")
-        self._btn_bajo_stock.clicked.connect(self._imprimir_bajo_stock)
-        barra.addWidget(self._btn_bajo_stock)
         self.contenido.addLayout(barra)
 
         # ---- tabla ----
@@ -102,15 +97,6 @@ class PaginaInventario(PaginaBase):
 
     def accion_nueva(self) -> None:
         self._nuevo()
-
-    def _imprimir_bajo_stock(self) -> None:
-        from controllers.dashboard_controller import DashboardController
-        from interfaz.impresion import previsualizar_bajo_stock
-        self.servicio.ejecutar(
-            DashboardController().productos_bajo_stock,
-            al_terminar=lambda ps: previsualizar_bajo_stock(self, ps),
-            al_fallar=lambda m: QMessageBox.warning(self, "Inventario", m),
-        )
 
     def _nuevo(self) -> None:
         if DialogoProducto(self.servicio, None, self).exec():
