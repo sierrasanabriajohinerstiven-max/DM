@@ -565,18 +565,15 @@ class PaginaVender(PaginaBase):
         caja = QMessageBox(self)
         caja.setWindowTitle(f"Venta N.º {consecutivo:04d}")
         caja.setText("Venta registrada.")
-        caja.setInformativeText("¿Necesitas la factura de esta venta?")
+        caja.setInformativeText("¿Necesitas la factura?")
         b_no = caja.addButton("No, gracias", QMessageBox.ButtonRole.RejectRole)
-        b_pdf = caja.addButton("Guardar PDF", QMessageBox.ButtonRole.AcceptRole)
-        b_imp = caja.addButton("Imprimir", QMessageBox.ButtonRole.ActionRole)
+        b_ver = caja.addButton("Ver la factura", QMessageBox.ButtonRole.AcceptRole)
         caja.setDefaultButton(b_no)
         caja.setEscapeButton(b_no)
         caja.exec()
 
-        if caja.clickedButton() is b_pdf:
-            self._factura(venta_id, imprimir=False)
-        elif caja.clickedButton() is b_imp:
-            self._factura(venta_id, imprimir=True)
+        if caja.clickedButton() is b_ver:
+            self._factura(venta_id)
 
     def _limpiar(self) -> None:
         self._lineas.clear()
@@ -600,28 +597,31 @@ class PaginaVender(PaginaBase):
             self._motor = MotorFacturas(self)
         return self._motor
 
-    def _factura(self, venta_id: int, *, imprimir: bool) -> None:
+    def _factura(self, venta_id: int) -> None:
         self.servicio.ejecutar(
             VentaController().datos_factura, venta_id,
-            al_terminar=lambda datos: self._con_factura(datos, imprimir),
+            al_terminar=self._con_factura,
             al_fallar=lambda m: QMessageBox.warning(self, "Factura", m),
         )
 
-    def _con_factura(self, datos: dict, imprimir: bool) -> None:
+    def _con_factura(self, datos: dict) -> None:
         if not datos.get("ok"):
             QMessageBox.warning(self, "Factura", datos.get("error", "No se pudo armar la factura."))
             return
+        import os, tempfile
         motor = self._asegurar_motor()
-        if imprimir:
-            motor.imprimir(datos, ventana_padre=self)
-            return
-        from PySide6.QtWidgets import QFileDialog
-        sugerido = f"Factura_{datos['consecutivo']}_{datos['cliente']['nombre'].replace(' ', '_')}.pdf"
-        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar factura", sugerido, "PDF (*.pdf)")
-        if not ruta:
-            return
+        temporal = os.path.join(tempfile.gettempdir(), f"DM_Factura_{datos['consecutivo']}.pdf")
         motor.exportar_pdf(
-            datos, ruta,
-            al_terminar=lambda r: QMessageBox.information(self, "Factura", f"Guardada en:\n{r}"),
+            datos, temporal,
+            al_terminar=lambda r: self._previa_factura(r, datos),
             al_fallar=lambda m: QMessageBox.warning(self, "Factura", m),
         )
+
+    def _previa_factura(self, ruta_pdf: str, datos: dict) -> None:
+        from interfaz.impresion import VistaPreviaPdf
+        motor = self._asegurar_motor()
+        VistaPreviaPdf(
+            ruta_pdf, "Vista previa de la factura",
+            al_imprimir=lambda: motor.imprimir(datos, ventana_padre=self),
+            parent=self,
+        ).exec()
