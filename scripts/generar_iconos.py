@@ -154,18 +154,23 @@ def main() -> None:
     emb.save(ASSETS / "logo_emblema.png")
     print("  logo_emblema.png (círculo, para marca de agua)")
 
-    buf = io.BytesIO()
-    factura.save(buf, format="PNG")
-    datos = base64.b64encode(buf.getvalue()).decode("ascii")
-    (ASSETS / "web" / "factura_logo.js").write_text(
-        "/* Logo de la factura embebido (generado por scripts/generar_iconos.py). */\n"
-        f'window.FACTURA_LOGO_DATAURI = "data:image/png;base64,{datos}";\n',
-        encoding="utf-8",
-    )
-    print("  web/factura_logo.js (base64)")
+    def _datauri(img: Image.Image) -> str:
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
-    print("\nListo. Vuelve a correr scripts/extraer_plantilla_factura.py y, cuando "
-          "estés conforme, regenera el instalador.")
+    js = (
+        "/* Logos de la factura embebidos (generado por scripts/generar_iconos.py). */\n"
+        f'window.FACTURA_LOGO_DATAURI = "{_datauri(factura)}";\n'
+        f'window.FACTURA_EMBLEMA_DATAURI = "{_datauri(emb)}";\n'
+    )
+    for destino in (ASSETS / "web" / "factura_logo.js",
+                    ASSETS / "factura" / "factura_logo.js"):
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(js, encoding="utf-8")
+    print("  web/factura_logo.js + factura/factura_logo.js (base64)")
+
+    print("\nListo. Cuando estés conforme, regenera el instalador.")
 
 
 if __name__ == "__main__":
