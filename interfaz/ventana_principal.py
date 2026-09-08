@@ -101,6 +101,7 @@ class VentanaPrincipal(QMainWindow):
         from interfaz.paginas.clientes import PaginaClientes
         from interfaz.paginas.fiado import PaginaFiado
         from interfaz.paginas.facturas import PaginaFacturas
+        from interfaz.paginas.caja import PaginaCaja
         from interfaz.paginas.historial import PaginaHistorial
         from interfaz.paginas.configuracion import PaginaConfiguracion
 
@@ -112,6 +113,7 @@ class VentanaPrincipal(QMainWindow):
             "clientes": PaginaClientes,
             "fiado": PaginaFiado,
             "facturas": PaginaFacturas,
+            "caja": PaginaCaja,
             "historial": PaginaHistorial,
             "configuracion": PaginaConfiguracion,
         }
@@ -164,6 +166,13 @@ class VentanaPrincipal(QMainWindow):
                           "misma numeración. Se pueden reimprimir o exportar a PDF.",
                 consulta=lambda: ReciboController().listar({}),
                 describir=lambda rs: f"{len(rs)} recibos emitidos",
+            ),
+            dict(
+                id="caja", titulo="Caja",
+                proposito="Tu libreta del dinero: lo que entra y lo que sale, aparte "
+                          "de las ventas. La app lleva el saldo.",
+                consulta=lambda: {},        # la pantalla real está en REALES
+                describir=lambda _r: "",
             ),
             dict(
                 id="historial", titulo="Historial",
