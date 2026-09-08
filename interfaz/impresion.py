@@ -17,6 +17,10 @@ from datetime import date
 from html import escape
 from pathlib import Path
 
+
+def _pesos(v) -> str:
+    return "$" + f"{round(float(v or 0)):,}".replace(",", ".")
+
 from PySide6.QtCore import QMarginsF, Qt
 from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrinter, QPrintPreviewDialog
@@ -229,3 +233,104 @@ def previsualizar_bajo_stock(parent, productos: list[dict]) -> None:
     """
     previsualizar(parent, "Productos por acabarse",
                   _pagina("Productos por acabarse", cuerpo), "Bajo_stock")
+
+
+def previsualizar_deudores(parent, deudores: list[dict]) -> None:
+    """La lista de quién debe cuánto, para revisar o pasar cobrando."""
+    if not deudores:
+        QMessageBox.information(parent, "Fiado", "Nadie te debe nada ahora mismo.")
+        return
+    total = sum(d.get("monto", 0) for d in deudores)
+    filas = "".join(
+        f"<tr><td>{escape(d['nombre'])}</td>"
+        f"<td>{escape(d.get('telefono') or '')}</td>"
+        f"<td class='num'>{d.get('dias_atraso', 0):g}</td>"
+        f"<td class='num'>{_pesos(d.get('monto'))}</td></tr>"
+        for d in deudores
+    )
+    cuerpo = f"""
+      <p>{len(deudores)} cliente(s) deben en total <b>{_pesos(total)}</b>.</p>
+      <table>
+        <tr><th>Cliente</th><th>Teléfono</th><th class="num">Días sin pagar</th>
+            <th class="num">Debe</th></tr>
+        {filas}
+        <tr><th colspan="3" style="text-align:right">TOTAL</th>
+            <th class="num">{_pesos(total)}</th></tr>
+      </table>
+    """
+    previsualizar(parent, "Quién te debe", _pagina("Fiado — quién te debe", cuerpo),
+                  "Fiado_quien_debe")
+
+
+def previsualizar_facturas(parent, recibos: list[dict], desde: str, hasta: str) -> None:
+    """El libro de recibos del rango que está a la vista."""
+    if not recibos:
+        QMessageBox.information(parent, "Facturas", "No hay recibos en ese rango.")
+        return
+    facturado = sum(r.get("total", 0) for r in recibos)
+    sin_cobrar = sum(r.get("pendiente", 0) or 0 for r in recibos)
+    filas = "".join(
+        f"<tr><td>{escape(str(r.get('numero', '')))}</td>"
+        f"<td>{escape(r.get('fecha', ''))}</td>"
+        f"<td>{escape(r.get('tipo_etiqueta', ''))}</td>"
+        f"<td>{escape(r.get('contraparte', ''))}</td>"
+        f"<td class='num'>{_pesos(r.get('total'))}</td>"
+        f"<td class='num'>{_pesos(r['pendiente']) if r.get('pendiente') else ''}</td></tr>"
+        for r in recibos
+    )
+    cuerpo = f"""
+      <p>Del {escape(desde)} al {escape(hasta)} · {len(recibos)} recibos ·
+         {_pesos(facturado)} facturado · {_pesos(sin_cobrar)} sin cobrar.</p>
+      <table>
+        <tr><th>N.º</th><th>Fecha</th><th>Tipo</th><th>Cliente</th>
+            <th class="num">Total</th><th class="num">Pendiente</th></tr>
+        {filas}
+      </table>
+    """
+    previsualizar(parent, "Libro de recibos", _pagina("Libro de recibos", cuerpo),
+                  "Facturas")
+
+
+def previsualizar_caja(parent, apuntes: list[dict], resumen: dict) -> None:
+    """La libreta de caja: entradas, salidas y saldo."""
+    if not apuntes:
+        QMessageBox.information(parent, "Caja", "Todavía no has anotado nada.")
+        return
+    filas = "".join(
+        f"<tr><td>{escape(a.get('fecha', ''))}</td>"
+        f"<td>{escape(a.get('concepto', ''))}</td>"
+        f"<td>{escape(a.get('categoria') or '')}</td>"
+        f"<td class='num'>{('+ ' if a['monto_con_signo'] >= 0 else '− ')}"
+        f"{_pesos(abs(a['monto_con_signo']))}</td></tr>"
+        for a in apuntes
+    )
+    cuerpo = f"""
+      <p>Saldo: <b>{_pesos(resumen.get('saldo'))}</b> ·
+         este mes entró {_pesos(resumen.get('entra_mes'))},
+         salió {_pesos(resumen.get('sale_mes'))}.</p>
+      <table>
+        <tr><th>Fecha</th><th>¿De qué?</th><th>Categoría</th>
+            <th class="num">Movimiento</th></tr>
+        {filas}
+      </table>
+    """
+    previsualizar(parent, "Libreta de caja", _pagina("Caja", cuerpo), "Caja")
+
+
+def previsualizar_pedidos(parent, pedidos: list[dict]) -> None:
+    """La lista de pedidos pendientes (para tener a mano toda la semana)."""
+    if not pedidos:
+        QMessageBox.information(parent, "Pedidos", "No hay pedidos anotados.")
+        return
+    bloques = "".join(
+        f"""<div style="margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid #ccc;">
+          <b>{escape(p['para_quien'])}</b> — {escape(p['tipo_etiqueta'])}
+          {f" · para el {escape(p['fecha_limite_texto'])}" if p.get('fecha_limite_texto') else ''}
+          {' · LISTO' if p.get('listo') else ''}
+          <div class="lista" style="font-size:11pt;margin-top:4px;">{escape(p['detalle'])}</div>
+          {f"<i>{escape(p['notas'])}</i>" if p.get('notas') else ''}
+        </div>"""
+        for p in pedidos
+    )
+    cuerpo = f"<p>{len(pedidos)} pedido(s).</p>{bloques}"
+    previsualizar(parent, "Lista de pedidos", _pagina("Pedidos", cuerpo), "Pedidos")

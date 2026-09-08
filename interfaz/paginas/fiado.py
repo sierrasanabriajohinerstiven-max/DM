@@ -8,10 +8,10 @@ Vender no lo deja fiar (eso lo corta el controller).
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton
 
 from controllers.deuda_controller import DeudaController
-from interfaz import tema
+from interfaz import iconos, tema
 from interfaz.dialogos.fiado import DialogoAbono, DialogoFiadoCliente
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
@@ -41,6 +41,15 @@ class PaginaFiado(PaginaBase):
     def __init__(self, servicio):
         super().__init__(servicio)
         self._motor = None
+
+        barra = QHBoxLayout()
+        barra.addStretch(1)
+        self._btn_lista = QPushButton("  Imprimir: quién te debe")
+        self._btn_lista.setIcon(iconos.icono("facturas", tema.TEXTO, 16))
+        self._btn_lista.setToolTip("La lista de deudores para revisar o pasar cobrando")
+        self._btn_lista.clicked.connect(self._imprimir_lista)
+        barra.addWidget(self._btn_lista)
+        self.contenido.addLayout(barra)
 
         self.tabla = TablaLista(
             [
@@ -89,6 +98,10 @@ class PaginaFiado(PaginaBase):
 
     def _al_seleccionar(self, fila) -> None:
         self._barra.mostrar_para(fila)
+
+    def _imprimir_lista(self) -> None:
+        from interfaz.impresion import previsualizar_deudores
+        previsualizar_deudores(self, list(self.tabla._todo))
 
     def _asegurar_motor(self):
         if self._motor is None:

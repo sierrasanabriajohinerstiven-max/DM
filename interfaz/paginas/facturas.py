@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from controllers.recibo_controller import ReciboController
+from interfaz import iconos, tema
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
@@ -60,7 +61,13 @@ class PaginaFacturas(PaginaBase):
         self._hasta.dateChanged.connect(lambda _: self.refrescar())
         barra.addWidget(self._hasta)
         barra.addStretch(1)
-        self._btn_exportar = QPushButton("Exportar el rango a una carpeta…")
+        self._btn_lista = QPushButton("  Imprimir la lista")
+        self._btn_lista.setIcon(iconos.icono("facturas", tema.TEXTO, 16))
+        self._btn_lista.setToolTip("Imprime el libro de recibos del rango elegido (con vista previa)")
+        self._btn_lista.clicked.connect(self._imprimir_lista)
+        barra.addWidget(self._btn_lista)
+        self._btn_exportar = QPushButton("Cada recibo → PDF…")
+        self._btn_exportar.setToolTip("Guarda un PDF por cada recibo, todos en una carpeta")
         self._btn_exportar.clicked.connect(self._exportar_lote)
         barra.addWidget(self._btn_exportar)
         self.contenido.addLayout(barra)
@@ -106,6 +113,14 @@ class PaginaFacturas(PaginaBase):
 
     def _al_seleccionar(self, fila) -> None:
         self._barra.mostrar_para(fila)
+
+    def _imprimir_lista(self) -> None:
+        from interfaz.impresion import previsualizar_facturas
+        previsualizar_facturas(
+            self, list(self.tabla._todo),
+            self._desde.date().toString("dd/MM/yyyy"),
+            self._hasta.date().toString("dd/MM/yyyy"),
+        )
 
     # ------------------------------------------------------------------ datos
 

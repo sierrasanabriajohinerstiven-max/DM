@@ -45,6 +45,10 @@ class PaginaPedidos(PaginaBase):
             self._grupo.addButton(b)
             barra.addWidget(b)
         barra.addStretch(1)
+        self._btn_lista = QPushButton("  Imprimir la lista")
+        self._btn_lista.setIcon(iconos.icono("facturas", tema.TEXTO, 16))
+        self._btn_lista.clicked.connect(self._imprimir_lista)
+        barra.addWidget(self._btn_lista)
         self.contenido.addLayout(barra)
 
         self.tabla = TablaLista(
@@ -142,3 +146,7 @@ class PaginaPedidos(PaginaBase):
             return
         from interfaz.impresion import previsualizar_pedido
         previsualizar_pedido(self, fila)
+
+    def _imprimir_lista(self) -> None:
+        from interfaz.impresion import previsualizar_pedidos
+        previsualizar_pedidos(self, list(self.tabla._todo))
