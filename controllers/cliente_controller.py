@@ -106,6 +106,7 @@ class ClienteController:
                     direccion=datos.get("direccion") or None,
                     referencia=datos.get("referencia") or None,
                     zona=(datos.get("zona") or "").strip() or None,
+                    notas=(datos.get("notas") or "").strip() or None,
                 )
                 session.add(cliente)
                 session.commit()
@@ -144,6 +145,7 @@ class ClienteController:
                 cliente.direccion = datos.get("direccion") or None
                 cliente.referencia = datos.get("referencia") or None
                 cliente.zona = (datos.get("zona") or "").strip() or None
+                cliente.notas = (datos.get("notas") or "").strip() or None
 
                 session.commit()
                 return {"ok": True, "id": cliente.id}
