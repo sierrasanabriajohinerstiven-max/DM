@@ -68,21 +68,12 @@ class PaginaFacturas(PaginaBase):
         barra.addStretch(1)
 
         self._btn_imprimir = QPushButton("  Imprimir la lista")
-        self._btn_imprimir.setIcon(iconos.icono("imprimir", tema.TEXTO, 18))
+        self._btn_imprimir.setObjectName("primario")
+        self._btn_imprimir.setIcon(iconos.icono("imprimir", "#FFFFFF", 18))
         self._btn_imprimir.setToolTip("Ver en hoja carta el listado de recibos del "
                                       "rango y de ahí imprimirlo o guardarlo en PDF")
         self._btn_imprimir.clicked.connect(self._imprimir_lista)
         barra.addWidget(self._btn_imprimir)
-
-        self._btn_ver = QPushButton("  Ver / imprimir el recibo")
-        self._btn_ver.setObjectName("primario")
-        self._btn_ver.setIcon(iconos.icono("facturas", "#FFFFFF", 18))
-        self._btn_ver.setEnabled(False)
-        self._btn_ver.setToolTip("Elige un recibo de la lista para verlo grande, "
-                                 "imprimirlo o guardarlo en PDF")
-        self._btn_ver.clicked.connect(
-            lambda: self._documento(self.tabla.fila_activa(), imprimir=False))
-        barra.addWidget(self._btn_ver)
 
         self._btn_exportar = QPushButton("Guardar cada recibo en PDF…")
         self._btn_exportar.setToolTip("Un PDF por recibo, todos en una carpeta")
@@ -108,8 +99,8 @@ class PaginaFacturas(PaginaBase):
             vacio="No hay recibos en ese rango de fechas.",
             id_tabla="facturas",
         )
-        ayuda = QLabel("Toca un recibo de la lista y arriba se activa el botón "
-                       "«Ver / imprimir el recibo». (También: doble clic para abrirlo.)")
+        ayuda = QLabel("Doble clic en un recibo para verlo, imprimirlo o guardarlo "
+                       "en PDF.  ·  «Imprimir la lista» arma el listado completo del rango.")
         ayuda.setObjectName("ayuda")
         self.contenido.addWidget(ayuda)
 
@@ -131,7 +122,6 @@ class PaginaFacturas(PaginaBase):
 
     def _al_seleccionar(self, fila) -> None:
         self._barra.mostrar_para(fila)
-        self._btn_ver.setEnabled(fila is not None)
 
     def _imprimir_lista(self) -> None:
         from interfaz.impresion import Reporte, ver_reporte
@@ -150,9 +140,11 @@ class PaginaFacturas(PaginaBase):
         rep = Reporte(
             "Recibos", ["Número", "Fecha", "Tipo", "Cliente", "Total", "Pendiente"],
             filas,
-            resumen=f"Del {desde} al {hasta}  ·  {len(recibos)} recibos  ·  "
-                    f"{pesos(facturado)} facturado  ·  {pesos(sin_cobrar)} sin cobrar.",
-            columnas_numero={4, 5})
+            etiqueta_tipo="RECIBOS",
+            resumen=f"Del {desde} al {hasta}  ·  {len(recibos)} recibos.",
+            columnas_numero={4, 5},
+            caja_totales=[("Total facturado", pesos(facturado)),
+                          ("Sin cobrar", pesos(sin_cobrar))])
         ver_reporte(self, rep, "Listado de recibos")
 
     # ------------------------------------------------------------------ datos

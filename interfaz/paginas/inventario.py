@@ -107,6 +107,7 @@ class PaginaInventario(PaginaBase):
         rep = Reporte(
             "Productos por acabarse",
             ["Código", "Producto", "Quedan", "Mínimo"], filas,
+            etiqueta_tipo="BAJO STOCK",
             resumen=f"{len(bajos)} producto(s) por debajo del mínimo. "
                     "Sirve para armar el pedido al proveedor.",
             columnas_numero={2, 3})

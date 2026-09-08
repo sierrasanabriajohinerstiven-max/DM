@@ -110,7 +110,7 @@ class PaginaPedidos(PaginaBase):
                  for p in pedidos]
         rep = Reporte(
             titulo, ["Para quién", "Tipo", "Qué lleva", "Para cuándo", "Estado"],
-            filas, resumen=f"{len(pedidos)} pedido(s).")
+            filas, etiqueta_tipo="PEDIDOS", resumen=f"{len(pedidos)} pedido(s).")
         ver_reporte(self, rep, "Lista de pedidos")
 
     def refrescar(self) -> None:
