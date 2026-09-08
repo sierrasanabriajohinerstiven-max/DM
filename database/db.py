@@ -44,6 +44,17 @@ def init_db():
     _migrar_quitar_subsistema_vendedores()
     _migrar_clientes_zona_texto()
     _migrar_clientes_documento_opcional()
+    _migrar_clientes_notas()
+
+
+def _migrar_clientes_notas():
+    """Columna 'notas' del cliente. Va la última: las reconstrucciones de la
+    tabla clientes (arriba) no la conocen y la borrarían."""
+    with engine.connect() as conn:
+        columnas = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(clientes)")}
+        if "notas" not in columnas:
+            conn.exec_driver_sql("ALTER TABLE clientes ADD COLUMN notas VARCHAR(400)")
+            conn.commit()
 
 
 def _migrar_columnas_nuevas():

@@ -72,4 +72,8 @@ class Cliente(Base):
     # CRUD; sin pantalla que la mantenga era una capa de mas para lo mismo.
     zona: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
+    # Notas libres, sobre todo para tiendas mayoristas ("compra los martes",
+    # "plazo 30 dias", "solo efectivo"...).
+    notas: Mapped[str | None] = mapped_column(String(400), nullable=True)
+
     deudas: Mapped[list["Deuda"]] = relationship(back_populates="cliente")
