@@ -7,7 +7,8 @@ lista corta de lo que necesita tu atención.  (Plan §8.3.)
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -23,6 +24,42 @@ from interfaz import tema
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.tabla import Columna, TablaLista
+
+
+class _MiniBarras(QWidget):
+    """Una barra por día del mes, con la altura proporcional a lo vendido.
+    Sin ejes ni números: es solo para ver la forma (qué días se mueve más)."""
+
+    def __init__(self):
+        super().__init__()
+        self._valores: list[float] = []
+        self.setMinimumHeight(70)
+        self.setMaximumHeight(110)
+
+    def poner(self, valores: list[float]) -> None:
+        self._valores = list(valores)
+        self.update()
+
+    def paintEvent(self, _e) -> None:
+        if not self._valores:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        tope = max(self._valores) or 1.0
+        n = len(self._valores)
+        hueco = 3
+        ancho = max(2.0, (self.width() - hueco * (n - 1)) / n)
+        alto = self.height()
+        util = alto - 4
+        p.setPen(Qt.PenStyle.NoPen)
+        for i, v in enumerate(self._valores):
+            h = (v / tope) * util
+            if v > 0:
+                h = max(h, 3.0)
+            x = i * (ancho + hueco)
+            p.setBrush(QColor(tema.MARCA_BRILLO) if i == n - 1 else QColor(tema.MARCA))
+            p.drawRoundedRect(QRectF(x, alto - h, ancho, h), 2, 2)
+        p.end()
 
 
 class _Tarjeta(QFrame):
@@ -97,7 +134,7 @@ class PaginaInicio(PaginaBase):
 
         self._atencion_caja = QFrame()
         self._atencion_caja.setObjectName("tarjeta")
-        self._atencion_caja.setMinimumHeight(230)
+        self._atencion_caja.setMinimumHeight(190)
         av = QVBoxLayout(self._atencion_caja)
         av.setContentsMargins(18, 16, 18, 16)
         titulo_a = QLabel("Necesita tu atención")
@@ -136,6 +173,52 @@ class PaginaInicio(PaginaBase):
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
         self.contenido.addLayout(grid)
+
+        # ---- resumen del mes ----
+        mes_caja = QFrame()
+        mes_caja.setObjectName("tarjeta")
+        mc = QVBoxLayout(mes_caja)
+        mc.setContentsMargins(18, 16, 18, 16)
+        mc.setSpacing(10)
+        cab_mes = QHBoxLayout()
+        t_m = QLabel("Este mes")
+        t_m.setObjectName("seccionTitulo")
+        cab_mes.addWidget(t_m)
+        cab_mes.addStretch(1)
+        self._mes_cifras = QLabel("—")
+        self._mes_cifras.setObjectName("subtitulo")
+        cab_mes.addWidget(self._mes_cifras)
+        mc.addLayout(cab_mes)
+
+        cuerpo_mes = QHBoxLayout()
+        cuerpo_mes.setSpacing(24)
+
+        top_col = QVBoxLayout()
+        top_col.setSpacing(2)
+        top_tit = QLabel("Lo que más se vende")
+        top_tit.setObjectName("ayuda")
+        top_col.addWidget(top_tit)
+        self._mes_top = QVBoxLayout()
+        self._mes_top.setSpacing(3)
+        top_col.addLayout(self._mes_top)
+        top_col.addStretch(1)
+        cuerpo_mes.addLayout(top_col, 3)
+
+        barras_col = QVBoxLayout()
+        barras_col.setSpacing(2)
+        b_tit = QLabel("Ventas por día")
+        b_tit.setObjectName("ayuda")
+        barras_col.addWidget(b_tit)
+        self._mes_barras = _MiniBarras()
+        barras_col.addWidget(self._mes_barras)
+        self._mes_pie = QLabel("")
+        self._mes_pie.setObjectName("ayuda")
+        barras_col.addWidget(self._mes_pie)
+        cuerpo_mes.addLayout(barras_col, 4)
+
+        mc.addLayout(cuerpo_mes)
+        self.contenido.addWidget(mes_caja)
+
         self.contenido.addStretch(1)
 
     # ------------------------------------------------------------------ datos
@@ -172,6 +255,31 @@ class PaginaInicio(PaginaBase):
         self._ultimas.setVisible(hay_ventas)
         self._sin_ventas.setVisible(not hay_ventas)
         self._ultimas.cargar(d["ventas_hoy"])
+
+        # resumen del mes
+        mes = r["ventas_mes"]
+        chispa = [v["monto"] for v in r.get("chispa_mes", [])]
+        self._mes_cifras.setText(
+            f"{pesos(mes['monto'])} facturado  ·  {pesos(r['dinero_recaudado_mes'])} recibido")
+        self._mes_barras.poner(chispa)
+        if chispa:
+            self._mes_pie.setText(
+                f"{mes['cantidad']} ventas este mes  ·  mejor día: {pesos(max(chispa))}")
+        else:
+            self._mes_pie.setText("Aún no hay ventas este mes.")
+
+        while self._mes_top.count():
+            w = self._mes_top.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        top = d.get("top_mes", [])
+        if not top:
+            vacio = QLabel("Todavía nada.")
+            vacio.setObjectName("ayuda")
+            self._mes_top.addWidget(vacio)
+        for i, p in enumerate(top, start=1):
+            fila = QLabel(f"{i}.  {p['nombre']}   ·   {pesos(p['monto'])}")
+            self._mes_top.addWidget(fila)
 
     def _fila_atencion(self, f: dict) -> QWidget:
         w = QWidget()
@@ -222,4 +330,5 @@ def _cargar_inicio() -> dict:
         "bajos": len(bajo_stock),
         "atencion": atencion,
         "ventas_hoy": ventas_hoy,
+        "top_mes": dc.productos_mas_vendidos(limite=4),
     }
