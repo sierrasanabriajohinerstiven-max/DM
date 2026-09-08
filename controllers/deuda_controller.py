@@ -48,6 +48,7 @@ class DeudaController:
                 .all()
             )
 
+            hoy = date.today()
             por_cliente: dict[int, dict] = {}
             for d in deudas:
                 info = por_cliente.setdefault(
@@ -58,14 +59,18 @@ class DeudaController:
                         "telefono": d.cliente.telefono or "",
                         "identificacion": d.cliente.identificacion or "",
                         "monto": 0.0,
+                        "dias_atraso": 0,
                     },
                 )
                 info["monto"] += _pendiente(d)
+                if d.fecha:
+                    info["dias_atraso"] = max(info["dias_atraso"], (hoy - d.fecha).days)
 
             # Un abono total puede dejar una linea en 0 sin haber pasado aun por
             # PAGADA si quedo un residuo de redondeo: se filtra por si acaso.
             deudores = [c for c in por_cliente.values() if c["monto"] > 0.01]
-            return sorted(deudores, key=lambda c: c["nombre"])
+            # primero los más atrasados: es a quien hay que cobrarle
+            return sorted(deudores, key=lambda c: (-c["dias_atraso"], c["nombre"]))
 
     def listar_deudas_por_cliente(self, cliente_id: int) -> list[dict]:
         """Deudas pendientes de un cliente, agrupadas por venta (cada venta = un
@@ -270,4 +275,65 @@ class DeudaController:
             f"{nombre_cliente}, {cobrador}",
         )
         # El id vuelve para poder ofrecer el recibo apenas se registra.
+        return {"ok": True, "abono_id": abono_id}
+
+    def registrar_abono_general(
+        self, cliente_id: int, monto: float, observaciones: str | None = None
+    ) -> dict:
+        """Abono rápido: se reparte entre TODAS las deudas del cliente, de la más
+        vieja a la más nueva. Para el botón "Abonó" de la lista de Fiado, donde
+        no hace falta elegir factura."""
+        monto = float(monto)
+        if monto <= 0:
+            return {"ok": False, "error": "El monto debe ser mayor a cero."}
+
+        with SessionLocal() as session:
+            lineas = (
+                session.query(Deuda)
+                .filter(Deuda.cliente_id == cliente_id,
+                        Deuda.estado == EstadoDeuda.PENDIENTE)
+                .order_by(Deuda.fecha, Deuda.id)
+                .all()
+            )
+            if not lineas:
+                return {"ok": False, "error": "Este cliente ya no debe nada."}
+
+            pendiente_total = round(sum(_pendiente(d) for d in lineas), 2)
+            if monto > pendiente_total + 0.01:
+                return {
+                    "ok": False,
+                    "error": (f"El abono ({_formato_moneda(monto)}) supera lo que "
+                              f"debe en total ({_formato_moneda(pendiente_total)})."),
+                }
+
+            restante = monto
+            hoy = date.today()
+            for d in lineas:
+                if restante <= 0.01:
+                    break
+                aplicar = min(restante, _pendiente(d))
+                d.monto_pagado += aplicar
+                restante -= aplicar
+                if _pendiente(d) <= 0.01:
+                    d.estado = EstadoDeuda.PAGADA
+                    d.fecha_pago = hoy
+
+            abono = AbonoCliente(
+                cliente_id=cliente_id,
+                venta_id=lineas[0].venta_id,
+                fecha=datetime.now(),
+                monto=monto,
+                observaciones=(observaciones or "").strip() or None,
+            )
+            session.add(abono)
+            nombre_cliente = session.get(Cliente, cliente_id).nombre
+            cobrador = EMPRESA["nombre"]
+            session.commit()
+            abono_id = abono.id
+
+        self.historial.registrar(
+            TipoAccionHistorial.ABONO_CLIENTE,
+            f"{nombre_cliente} abonó {_formato_moneda(monto)} a su cuenta — recibió {cobrador}",
+            f"{nombre_cliente}, {cobrador}",
+        )
         return {"ok": True, "abono_id": abono_id}

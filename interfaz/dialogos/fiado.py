@@ -45,14 +45,21 @@ def _vencida(fecha_str: str) -> bool:
 
 
 class DialogoAbono(QDialog):
-    """'¿Cuánto te pagó?' para una factura. Devuelve (monto, observación)."""
+    """'¿Cuánto te pagó?' — sirve para una factura concreta o para el total del
+    cliente (abono rápido). Devuelve (monto, observación)."""
 
-    def __init__(self, numero: str, pendiente: float, parent: QWidget | None = None):
+    def __init__(self, titulo: str, encabezado: str, pendiente: float,
+                 parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle(f"Abono a la factura {numero}")
-        self.setMinimumWidth(360)
+        self.setWindowTitle(titulo)
+        self.setMinimumWidth(380)
         raiz = QVBoxLayout(self)
-        raiz.addWidget(QLabel(f"Esta factura debe {pesos(pendiente)}."))
+        raiz.setContentsMargins(22, 20, 22, 16)
+        raiz.setSpacing(12)
+        enc = QLabel(encabezado)
+        enc.setWordWrap(True)
+        enc.setStyleSheet("font-size: 12pt;")
+        raiz.addWidget(enc)
 
         self.monto = QDoubleSpinBox()
         self.monto.setDecimals(0)
@@ -60,13 +67,20 @@ class DialogoAbono(QDialog):
         self.monto.setValue(max(1, round(pendiente)))
         self.monto.setPrefix("$ ")
         self.monto.setGroupSeparatorShown(True)
+        self.monto.setMinimumHeight(38)
+        self.monto.setStyleSheet("font-size: 13pt;")
         fila = QHBoxLayout()
         fila.addWidget(QLabel("¿Cuánto te pagó?"))
         fila.addWidget(self.monto, 1)
         raiz.addLayout(fila)
 
+        b_todo = QPushButton(f"Pagó todo ({pesos(pendiente)})")
+        b_todo.setObjectName("enlace")
+        b_todo.clicked.connect(lambda: self.monto.setValue(max(1, round(pendiente))))
+        raiz.addWidget(b_todo, 0, Qt.AlignmentFlag.AlignLeft)
+
         self.obs = QLineEdit()
-        self.obs.setPlaceholderText("Observación (opcional)")
+        self.obs.setPlaceholderText("Nota (opcional): «abonó en efectivo», etc.")
         raiz.addWidget(self.obs)
 
         botones = botonera("Registrar abono")
@@ -183,7 +197,10 @@ class DialogoFiadoCliente(DialogoBase):
         return tarjeta
 
     def _abonar(self, g: dict) -> None:
-        dlg = DialogoAbono(g["numero"] or "—", g["monto"], self)
+        dlg = DialogoAbono(
+            f"Abono a la factura {g['numero'] or '—'}",
+            f"La factura {g['numero'] or '—'} debe {pesos(g['monto'])}.",
+            g["monto"], self)
         if not dlg.exec():
             return
         monto, obs = dlg.valores()
