@@ -27,38 +27,56 @@ from interfaz.widgets.tabla import Columna, TablaLista
 
 
 class _MiniBarras(QWidget):
-    """Una barra por día del mes, con la altura proporcional a lo vendido.
-    Sin ejes ni números: es solo para ver la forma (qué días se mueve más)."""
+    """Una barra por día del mes hasta hoy: alto proporcional a lo vendido, con
+    el número del día debajo. Los días sin venta se ven como una rayita en la
+    base para que se note que el día ya pasó."""
 
     def __init__(self):
         super().__init__()
         self._valores: list[float] = []
-        self.setMinimumHeight(70)
-        self.setMaximumHeight(110)
+        self.setMinimumHeight(120)
 
     def poner(self, valores: list[float]) -> None:
         self._valores = list(valores)
         self.update()
 
     def paintEvent(self, _e) -> None:
+        from PySide6.QtGui import QFont
+
         if not self._valores:
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        tope = max(self._valores) or 1.0
+
         n = len(self._valores)
-        hueco = 3
-        ancho = max(2.0, (self.width() - hueco * (n - 1)) / n)
-        alto = self.height()
-        util = alto - 4
+        tope = max(self._valores) or 1.0
+        base_y = self.height() - 18          # sitio para el número del día
+        util = base_y - 6
+        ancho_celda = self.width() / n
+        ancho_barra = min(34.0, max(4.0, ancho_celda - 4))
+
+        fuente = QFont(); fuente.setPointSize(7)
+        p.setFont(fuente)
+
+        # línea de base
+        p.setPen(QColor(tema.BORDE_FUERTE))
+        p.drawLine(0, base_y, self.width(), base_y)
         p.setPen(Qt.PenStyle.NoPen)
+
         for i, v in enumerate(self._valores):
-            h = (v / tope) * util
-            if v > 0:
-                h = max(h, 3.0)
-            x = i * (ancho + hueco)
-            p.setBrush(QColor(tema.MARCA_BRILLO) if i == n - 1 else QColor(tema.MARCA))
-            p.drawRoundedRect(QRectF(x, alto - h, ancho, h), 2, 2)
+            cx = ancho_celda * (i + 0.5)
+            x = cx - ancho_barra / 2
+            h = max(2.0, (v / tope) * util) if v > 0 else 2.0
+            es_hoy = i == n - 1
+            p.setBrush(QColor(tema.MARCA_BRILLO) if es_hoy
+                       else QColor(tema.MARCA) if v > 0 else QColor(tema.BORDE_FUERTE))
+            p.drawRoundedRect(QRectF(x, base_y - h, ancho_barra, h), 2, 2)
+            # número del día: todos si caben, si no uno de cada 3
+            if ancho_celda >= 22 or i % 3 == 0 or es_hoy:
+                p.setPen(QColor(tema.MARCA_BRILLO if es_hoy else tema.TEXTO_TENUE))
+                p.drawText(QRectF(cx - ancho_celda / 2, base_y + 3, ancho_celda, 14),
+                           int(Qt.AlignmentFlag.AlignHCenter), str(i + 1))
+                p.setPen(Qt.PenStyle.NoPen)
         p.end()
 
 

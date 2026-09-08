@@ -11,7 +11,6 @@ import os
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QDateEdit,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -20,7 +19,10 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
+from interfaz.widgets.campos import FechaEdit
+
 from controllers.recibo_controller import ReciboController
+from interfaz import iconos
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
@@ -31,6 +33,7 @@ class PaginaFacturas(PaginaBase):
     titulo = "Facturas"
     proposito = ("El libro de todos los recibos: las ventas y los abonos, con la "
                  "misma numeración. Puedes volver a imprimirlos o guardarlos en PDF.")
+    refresca_siempre = True   # siempre muestra datos al día
 
     def __init__(self, servicio):
         super().__init__(servicio)
@@ -50,16 +53,25 @@ class PaginaFacturas(PaginaBase):
             barra.addWidget(b)
         barra.addSpacing(16)
         barra.addWidget(QLabel("Desde"))
-        self._desde = QDateEdit(QDate.currentDate().addMonths(-1))
-        self._desde.setCalendarPopup(True)
+        self._desde = FechaEdit(QDate.currentDate().addMonths(-1))
         self._desde.dateChanged.connect(lambda _: self.refrescar())
         barra.addWidget(self._desde)
         barra.addWidget(QLabel("hasta"))
-        self._hasta = QDateEdit(QDate.currentDate())
-        self._hasta.setCalendarPopup(True)
+        self._hasta = FechaEdit(QDate.currentDate())
         self._hasta.dateChanged.connect(lambda _: self.refrescar())
         barra.addWidget(self._hasta)
         barra.addStretch(1)
+
+        self._btn_ver = QPushButton("  Ver / imprimir el recibo")
+        self._btn_ver.setObjectName("primario")
+        self._btn_ver.setIcon(iconos.icono("facturas", "#FFFFFF", 18))
+        self._btn_ver.setEnabled(False)
+        self._btn_ver.setToolTip("Elige un recibo de la lista para verlo grande, "
+                                 "imprimirlo o guardarlo en PDF")
+        self._btn_ver.clicked.connect(
+            lambda: self._documento(self.tabla.fila_activa(), imprimir=False))
+        barra.addWidget(self._btn_ver)
+
         self._btn_exportar = QPushButton("Guardar el rango en PDF…")
         self._btn_exportar.setToolTip("Un PDF por recibo, todos en una carpeta")
         self._btn_exportar.clicked.connect(self._exportar_lote)
@@ -84,8 +96,8 @@ class PaginaFacturas(PaginaBase):
             vacio="No hay recibos en ese rango de fechas.",
             id_tabla="facturas",
         )
-        ayuda = QLabel("Toca un recibo para verlo, imprimirlo o guardarlo en PDF. "
-                       "(También: doble clic para abrirlo.)")
+        ayuda = QLabel("Toca un recibo de la lista y arriba se activa el botón "
+                       "«Ver / imprimir el recibo». (También: doble clic para abrirlo.)")
         ayuda.setObjectName("ayuda")
         self.contenido.addWidget(ayuda)
 
@@ -107,6 +119,7 @@ class PaginaFacturas(PaginaBase):
 
     def _al_seleccionar(self, fila) -> None:
         self._barra.mostrar_para(fila)
+        self._btn_ver.setEnabled(fila is not None)
 
     # ------------------------------------------------------------------ datos
 

@@ -37,6 +37,7 @@ class PaginaFiado(PaginaBase):
     titulo = "Fiado"
     proposito = ("Lo que te deben tus clientes. Elige uno y usa los botones: "
                  "«Abonó» para anotar un pago rápido, o «Ver cuenta» para el detalle.")
+    refresca_siempre = True   # siempre muestra datos al día
 
     def __init__(self, servicio):
         super().__init__(servicio)
