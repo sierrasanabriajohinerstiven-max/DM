@@ -75,4 +75,21 @@ def recolectar() -> list[dict]:
             "ir_a": "inventario",
         })
 
+    # 4) pedidos pendientes con fecha para hoy/mañana (o ya atrasados)
+    from controllers.pedido_controller import PedidoController
+
+    for pe in PedidoController().listar("pendiente"):
+        d = pe.get("dias_para")
+        if d is None or d > 1:
+            continue
+        cuando = ("está atrasado" if d < 0 else
+                  "es para hoy" if d == 0 else "es para mañana")
+        avisos.append({
+            "clave": f"pedido-{pe['id']}",
+            "tipo": "peligro" if d <= 0 else "aviso",
+            "texto": f"El pedido de «{pe['para_quien']}» {cuando}.",
+            "accion": "Ver en Pedidos",
+            "ir_a": "pedidos",
+        })
+
     return avisos

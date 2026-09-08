@@ -217,8 +217,10 @@ class DashboardController:
                 alertas.append(
                     {
                         "producto_id": p.id,
+                        "codigo": p.codigo,
                         "nombre": p.nombre,
                         "stock_actual": p.stock,
+                        "stock_minimo": p.stock_minimo,
                         "mensaje": f"{p.nombre} está próximo a agotarse",
                         "leida": leido is not None and p.stock >= leido,
                     }

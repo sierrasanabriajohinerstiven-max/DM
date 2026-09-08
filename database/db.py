@@ -36,6 +36,7 @@ def init_db():
     import models.configuracion  # noqa: F401
     import models.notificacion_stock  # noqa: F401
     import models.apunte_caja  # noqa: F401
+    import models.pedido  # noqa: F401
 
     Base.metadata.create_all(engine)
     _migrar_columnas_nuevas()
