@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -32,6 +33,9 @@ class PaginaBase(QWidget):
     #: Si es True, se refresca CADA vez que se abre (no solo la primera).
     #: Historial lo usa: ahí importa ver lo último.
     refresca_siempre: bool = False
+    #: Si es True, el contenido va dentro de un área con scroll vertical (para
+    #: pantallas de paneles apilados como Inicio; las de tabla no lo necesitan).
+    contenido_con_scroll: bool = False
 
     def __init__(self, servicio: ServicioDatos, parent: QWidget | None = None):
         super().__init__(parent)
@@ -75,7 +79,17 @@ class PaginaBase(QWidget):
         # ---- Contenido (lo llena cada pantalla) ----
         self.contenido = QVBoxLayout()
         self.contenido.setSpacing(12)
-        raiz.addLayout(self.contenido, 1)
+        if self.contenido_con_scroll:
+            interior = QWidget()
+            interior.setLayout(self.contenido)
+            area = QScrollArea()
+            area.setWidgetResizable(True)
+            area.setFrameShape(QFrame.Shape.NoFrame)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            area.setWidget(interior)
+            raiz.addWidget(area, 1)
+        else:
+            raiz.addLayout(self.contenido, 1)
 
     # ------------------------------------------------------------------ ciclo
 

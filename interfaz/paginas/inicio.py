@@ -101,6 +101,7 @@ class PaginaInicio(PaginaBase):
     proposito = ("Lo vendido hoy, lo que te deben y lo que se está por acabar. "
                  "Toca cualquier tarjeta para ir a su apartado.")
     refresca_siempre = True
+    contenido_con_scroll = True
 
     #: la ventana principal conecta esto a su navegación
     navegar = Signal(str)
