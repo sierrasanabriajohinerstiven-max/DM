@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from interfaz.widgets.campos import FechaEdit
 
 from controllers.recibo_controller import ReciboController
-from interfaz import iconos
+from interfaz import iconos, tema
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
@@ -40,8 +40,8 @@ class PaginaFacturas(PaginaBase):
         self._motor = None
         self._lote = None  # estado de una exportación en curso
 
-        # ---- filtros ----
-        barra = QHBoxLayout()
+        # ---- fila 1: filtros de tipo y de fecha ----
+        filtros = QHBoxLayout()
         self._tipo = "todos"
         g = QButtonGroup(self)
         for clave, texto in [("todos", "Todo"), ("venta", "Ventas"), ("abono_cliente", "Abonos")]:
@@ -50,17 +50,29 @@ class PaginaFacturas(PaginaBase):
             b.setChecked(clave == "todos")
             b.clicked.connect(lambda _=False, k=clave: self._set_tipo(k))
             g.addButton(b)
-            barra.addWidget(b)
-        barra.addSpacing(16)
-        barra.addWidget(QLabel("Desde"))
+            filtros.addWidget(b)
+        filtros.addSpacing(16)
+        filtros.addWidget(QLabel("Desde"))
         self._desde = FechaEdit(QDate.currentDate().addMonths(-1))
         self._desde.dateChanged.connect(lambda _: self.refrescar())
-        barra.addWidget(self._desde)
-        barra.addWidget(QLabel("hasta"))
+        filtros.addWidget(self._desde)
+        filtros.addWidget(QLabel("hasta"))
         self._hasta = FechaEdit(QDate.currentDate())
         self._hasta.dateChanged.connect(lambda _: self.refrescar())
-        barra.addWidget(self._hasta)
+        filtros.addWidget(self._hasta)
+        filtros.addStretch(1)
+        self.contenido.addLayout(filtros)
+
+        # ---- fila 2: acciones ----
+        barra = QHBoxLayout()
         barra.addStretch(1)
+
+        self._btn_imprimir = QPushButton("  Imprimir la lista")
+        self._btn_imprimir.setIcon(iconos.icono("imprimir", tema.TEXTO, 18))
+        self._btn_imprimir.setToolTip("Ver en hoja carta el listado de recibos del "
+                                      "rango y de ahí imprimirlo o guardarlo en PDF")
+        self._btn_imprimir.clicked.connect(self._imprimir_lista)
+        barra.addWidget(self._btn_imprimir)
 
         self._btn_ver = QPushButton("  Ver / imprimir el recibo")
         self._btn_ver.setObjectName("primario")
@@ -72,7 +84,7 @@ class PaginaFacturas(PaginaBase):
             lambda: self._documento(self.tabla.fila_activa(), imprimir=False))
         barra.addWidget(self._btn_ver)
 
-        self._btn_exportar = QPushButton("Guardar el rango en PDF…")
+        self._btn_exportar = QPushButton("Guardar cada recibo en PDF…")
         self._btn_exportar.setToolTip("Un PDF por recibo, todos en una carpeta")
         self._btn_exportar.clicked.connect(self._exportar_lote)
         barra.addWidget(self._btn_exportar)
@@ -120,6 +132,28 @@ class PaginaFacturas(PaginaBase):
     def _al_seleccionar(self, fila) -> None:
         self._barra.mostrar_para(fila)
         self._btn_ver.setEnabled(fila is not None)
+
+    def _imprimir_lista(self) -> None:
+        from interfaz.impresion import Reporte, ver_reporte
+        recibos = list(self.tabla._todo)
+        if not recibos:
+            QMessageBox.information(self, "Facturas", "No hay recibos en ese rango.")
+            return
+        facturado = sum(r.get("total") or 0 for r in recibos)
+        sin_cobrar = sum(r.get("pendiente") or 0 for r in recibos)
+        desde = self._desde.date().toString("dd/MM/yyyy")
+        hasta = self._hasta.date().toString("dd/MM/yyyy")
+        filas = [[r.get("numero", ""), r.get("fecha", ""), r.get("tipo_etiqueta", ""),
+                  r.get("contraparte", ""), pesos(r.get("total") or 0),
+                  pesos(r["pendiente"]) if r.get("pendiente") else ""]
+                 for r in recibos]
+        rep = Reporte(
+            "Recibos", ["Número", "Fecha", "Tipo", "Cliente", "Total", "Pendiente"],
+            filas,
+            resumen=f"Del {desde} al {hasta}  ·  {len(recibos)} recibos  ·  "
+                    f"{pesos(facturado)} facturado  ·  {pesos(sin_cobrar)} sin cobrar.",
+            columnas_numero={4, 5})
+        ver_reporte(self, rep, "Listado de recibos")
 
     # ------------------------------------------------------------------ datos
 

@@ -38,6 +38,12 @@ class PaginaInventario(PaginaBase):
         self._btn_nuevo.clicked.connect(self._nuevo)
         barra.addWidget(self._btn_nuevo)
         barra.addStretch(1)
+        self._btn_imprimir = QPushButton("  Imprimir lo que se está por acabar")
+        self._btn_imprimir.setIcon(iconos.icono("imprimir", tema.TEXTO, 18))
+        self._btn_imprimir.setToolTip("Ver en hoja carta la lista de productos bajo el "
+                                      "mínimo y de ahí imprimirla o guardarla en PDF")
+        self._btn_imprimir.clicked.connect(self._imprimir_bajo_stock)
+        barra.addWidget(self._btn_imprimir)
         self.contenido.addLayout(barra)
 
         # ---- tabla ----
@@ -86,6 +92,25 @@ class PaginaInventario(PaginaBase):
     def _recargar_catalogo(self) -> None:
         self.servicio.cache.invalidar("catalogo")
         self.refrescar()
+
+    def _imprimir_bajo_stock(self) -> None:
+        from interfaz.impresion import Reporte, ver_reporte
+        bajos = [p for p in self.tabla._todo if p.get("bajo_stock")]
+        if not bajos:
+            QMessageBox.information(
+                self, "Bajo stock",
+                "Ningún producto está por debajo del mínimo ahora mismo.")
+            return
+        bajos.sort(key=lambda p: p["nombre"])
+        filas = [[p.get("codigo", ""), p["nombre"],
+                  f"{p['stock']:g}", f"{p['stock_minimo']:g}"] for p in bajos]
+        rep = Reporte(
+            "Productos por acabarse",
+            ["Código", "Producto", "Quedan", "Mínimo"], filas,
+            resumen=f"{len(bajos)} producto(s) por debajo del mínimo. "
+                    "Sirve para armar el pedido al proveedor.",
+            columnas_numero={2, 3})
+        ver_reporte(self, rep, "Productos por acabarse")
 
     def al_entrar(self) -> None:
         super().al_entrar()

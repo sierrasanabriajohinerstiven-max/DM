@@ -45,6 +45,12 @@ class PaginaPedidos(PaginaBase):
             self._grupo.addButton(b)
             barra.addWidget(b)
         barra.addStretch(1)
+        self._btn_imprimir = QPushButton("  Imprimir la lista")
+        self._btn_imprimir.setIcon(iconos.icono("imprimir", tema.TEXTO, 18))
+        self._btn_imprimir.setToolTip("Ver los pedidos en hoja carta y de ahí "
+                                      "imprimirlos o guardarlos en PDF")
+        self._btn_imprimir.clicked.connect(self._imprimir_lista)
+        barra.addWidget(self._btn_imprimir)
         self.contenido.addLayout(barra)
 
         self.tabla = TablaLista(
@@ -88,6 +94,24 @@ class PaginaPedidos(PaginaBase):
     def _cambiar_filtro(self, clave: str) -> None:
         self._filtro = clave
         self.refrescar()
+
+    def _imprimir_lista(self) -> None:
+        from interfaz.impresion import Reporte, ver_reporte
+        pedidos = list(self.tabla._todo)
+        if not pedidos:
+            QMessageBox.information(self, "Pedidos", "No hay pedidos para imprimir.")
+            return
+        titulo = {"pendientes": "Pedidos pendientes", "negocio": "Pedidos para surtir",
+                  "tienda": "Pedidos de tiendas"}.get(self._filtro, "Pedidos")
+        filas = [[p["para_quien"], p["tipo_etiqueta"],
+                  " · ".join(str(p["detalle"]).split("\n")),
+                  p.get("cuando_texto") or "",
+                  "Listo" if p["listo"] else "Pendiente"]
+                 for p in pedidos]
+        rep = Reporte(
+            titulo, ["Para quién", "Tipo", "Qué lleva", "Para cuándo", "Estado"],
+            filas, resumen=f"{len(pedidos)} pedido(s).")
+        ver_reporte(self, rep, "Lista de pedidos")
 
     def refrescar(self) -> None:
         estado = "pendiente" if self._filtro == "pendientes" else None
