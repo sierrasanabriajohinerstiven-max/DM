@@ -17,7 +17,7 @@ REGLAS AL USARLO
 - `fn` es un método de un controller (o algo que abre su propia `SessionLocal`).
   Nunca se le pasan objetos ORM entre hilos: solo datos sueltos (ids, textos) a
   la ida, y el `dict` que el controller ya devuelve a la vuelta.
-- Como Stith es de un solo usuario, encima se puede CACHEAR lo que no cambia
+- Como DM es de un solo usuario, encima se puede CACHEAR lo que no cambia
   (catálogo, clientes, categorías) con `Cache`, e invalidarlo cuando una acción
   lo modifica. Igual que ya hacía Inventario en la v1.0.3.
 """
@@ -30,7 +30,7 @@ from typing import Any, Callable
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
 
-log = logging.getLogger("stith.datos")
+log = logging.getLogger("dm.datos")
 
 
 class _Senales(QObject):
@@ -115,7 +115,7 @@ class ServicioDatos(QObject):
         haga `cache.invalidar(clave)`.
 
         Para lo que casi no cambia y se pide en cada pantalla: el catálogo, los
-        clientes. Stith es de un solo usuario, así que la caché no se queda
+        clientes. DM es de un solo usuario, así que la caché no se queda
         vieja mientras nadie más toca la base."""
         en_cache = self.cache.obtener(clave)
         if en_cache is not None:

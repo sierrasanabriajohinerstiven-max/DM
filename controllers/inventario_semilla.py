@@ -2,8 +2,8 @@
 colombiano, para que una instalacion nueva no arranque con el inventario en
 blanco.
 
-Sigue el mismo patron que controllers/usuario_semilla.py: se siembra una sola
-vez, la primera vez que la aplicacion arranca contra una base sin productos.
+Se siembra una sola vez, la primera vez que la aplicacion arranca contra una
+base sin productos.
 Si ya hay productos (aunque sea uno solo, cargado a mano) no se toca nada -- la
 semilla es solo para que la primera pantalla que vea el dueno no este vacia,
 nunca para pisar un inventario que ya se esta usando de verdad.

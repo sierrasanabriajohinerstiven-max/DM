@@ -42,7 +42,7 @@ def buscar_producto_externo(codigo_barras: str) -> dict | None:
         return None
 
     url = URL_BASE.format(codigo=codigo_barras)
-    peticion = urllib.request.Request(url, headers={"User-Agent": "Stith-Inventario/1.0"})
+    peticion = urllib.request.Request(url, headers={"User-Agent": "DM-Inventario/1.0"})
 
     try:
         with urllib.request.urlopen(peticion, timeout=TIMEOUT_SEGUNDOS) as respuesta:

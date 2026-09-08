@@ -250,7 +250,7 @@ class ReciboController:
                 session.commit()
 
             antes, despues = self._deuda_alrededor_del_abono(session, abono)
-            ciudad = f"{cliente.municipio} ({cliente.departamento})" if cliente.municipio else ""
+            ciudad = cliente.municipio or ""
 
             return self._documento_abono(
                 consecutivo=abono.consecutivo,

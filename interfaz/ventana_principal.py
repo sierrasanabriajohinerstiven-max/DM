@@ -21,7 +21,7 @@ from interfaz.widgets.aviso import GestorAvisos
 from utils.recursos import ruta_recurso
 from utils.tema_ventana import aplicar_barra_titulo_azul
 
-log = logging.getLogger("stith.ui")
+log = logging.getLogger("dm.ui")
 
 ICONO_PATH = ruta_recurso("assets", "icono.ico")
 

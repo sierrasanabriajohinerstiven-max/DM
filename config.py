@@ -3,23 +3,11 @@ from pathlib import Path
 
 APP_NAME = "DM"
 
-# La aplicacion se llamo "Stith" hasta 2026. Al abrir por primera vez con el
-# nombre nuevo, la carpeta de datos se renombra sola (es un RENAME del directorio,
-# no una copia: no se mueve ni un byte, y no se pierde nada). Si por lo que sea
-# no se puede renombrar, se sigue usando la carpeta de siempre.
-_NOMBRE_ANTERIOR = "Stith"
-
 
 def _carpeta_de_datos(base: Path) -> Path:
-    nueva = base / APP_NAME
-    vieja = base / _NOMBRE_ANTERIOR
-    if not nueva.exists() and vieja.exists():
-        try:
-            vieja.rename(nueva)
-        except OSError:
-            return vieja
-    nueva.mkdir(parents=True, exist_ok=True)
-    return nueva
+    carpeta = base / APP_NAME
+    carpeta.mkdir(parents=True, exist_ok=True)
+    return carpeta
 
 
 # Para pruebas: si DM_DATA_DIR esta definida, todo (base y copias) va ahi y no se
@@ -39,7 +27,7 @@ else:
     # Documentos no sufre esa redireccion, y ademas queda a la mano.
     BACKUPS_DIR = _carpeta_de_datos(Path.home() / "Documents") / "Copias de seguridad"
 
-DB_PATH = DATA_DIR / "stith.db"
+DB_PATH = DATA_DIR / "dm.db"
 DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 # Copias automaticas que se conservan antes de ir borrando las mas viejas. Las

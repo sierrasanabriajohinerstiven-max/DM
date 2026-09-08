@@ -264,7 +264,7 @@ class VentaController:
                 return {"ok": False, "error": "No se encontró la venta."}
 
             cliente = venta.cliente
-            ciudad = f"{cliente.municipio} ({cliente.departamento})" if cliente.municipio else ""
+            ciudad = cliente.municipio or ""
 
             items = [
                 {

@@ -33,7 +33,7 @@ QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 from interfaz import tema
 from utils.recursos import ruta_recurso
 
-log = logging.getLogger("stith.ui")
+log = logging.getLogger("dm.ui")
 
 ICONO_PATH = ruta_recurso("assets", "icono.ico")
 
@@ -50,7 +50,7 @@ def _forzar_icono_barra_tareas() -> None:
 def arrancar() -> int:
     """Crea la QApplication, aplica el tema, abre la ventana y entra al bucle.
 
-    No hay login: Stith es de uso propio, en un solo computador y para una sola
+    No hay login: DM es de uso propio, en un solo computador y para una sola
     persona. La cuenta de acceso que traía la app vieja se quitó.
     """
     _forzar_icono_barra_tareas()

@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from utils.recursos import ruta_recurso
 
-log = logging.getLogger("stith.impresion")
+log = logging.getLogger("dm.impresion")
 
 PLANTILLA = ruta_recurso("assets", "factura", "factura.html")
 
