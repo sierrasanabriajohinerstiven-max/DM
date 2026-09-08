@@ -32,6 +32,7 @@ APARTADOS = [
 
 APARTADOS_PIE = [
     ("caja", "Caja"),
+    ("pedidos", "Pedidos"),
     ("historial", "Historial"),
     ("configuracion", "Configuración"),
 ]

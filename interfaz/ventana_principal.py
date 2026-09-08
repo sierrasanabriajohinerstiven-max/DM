@@ -102,6 +102,7 @@ class VentanaPrincipal(QMainWindow):
         from interfaz.paginas.fiado import PaginaFiado
         from interfaz.paginas.facturas import PaginaFacturas
         from interfaz.paginas.caja import PaginaCaja
+        from interfaz.paginas.pedidos import PaginaPedidos
         from interfaz.paginas.historial import PaginaHistorial
         from interfaz.paginas.configuracion import PaginaConfiguracion
 
@@ -114,6 +115,7 @@ class VentanaPrincipal(QMainWindow):
             "fiado": PaginaFiado,
             "facturas": PaginaFacturas,
             "caja": PaginaCaja,
+            "pedidos": PaginaPedidos,
             "historial": PaginaHistorial,
             "configuracion": PaginaConfiguracion,
         }
@@ -172,6 +174,13 @@ class VentanaPrincipal(QMainWindow):
                 proposito="Tu libreta del dinero: lo que entra y lo que sale, aparte "
                           "de las ventas. La app lleva el saldo.",
                 consulta=lambda: {},        # la pantalla real está en REALES
+                describir=lambda _r: "",
+            ),
+            dict(
+                id="pedidos", titulo="Pedidos",
+                proposito="Tu libreta de encargos: lo que hay que comprar para surtir "
+                          "y lo que pidieron las tiendas.",
+                consulta=lambda: {},
                 describir=lambda _r: "",
             ),
             dict(
