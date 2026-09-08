@@ -63,7 +63,7 @@ class _FilaPresentacion(QFrame):
     quitar = Signal(object)
     marcada_defecto = Signal(object)
 
-    def __init__(self, unidad_fn, nombre="", factor=1.0, precio=0, predet=False):
+    def __init__(self, unidad_fn, nombre="", factor=1, precio=0, predet=False):
         super().__init__()
         self._unidad_fn = unidad_fn
         self.setObjectName("tarjetaPresentacion")
@@ -78,11 +78,10 @@ class _FilaPresentacion(QFrame):
         # de arranque dispare refrescar_unidad antes de tener las etiquetas)
         self.nombre = QLineEdit(nombre)
         self.nombre.setPlaceholderText("Canastilla, Paca, Caja…")
-        self.factor = QDoubleSpinBox()
-        self.factor.setRange(0.01, 100000)
-        self.factor.setDecimals(2)
-        self.factor.setValue(factor)
-        self.factor.setFixedWidth(90)
+        self.factor = QSpinBox()
+        self.factor.setRange(1, 100000)
+        self.factor.setValue(max(1, int(round(factor or 1))))
+        self.factor.setFixedWidth(78)
         self._u = QLabel()
         self._u.setStyleSheet(f"color: {tema.TEXTO_SUAVE};")
         self._lbl_precio = QLabel("Precio")
@@ -126,11 +125,14 @@ class _FilaPresentacion(QFrame):
 
     def refrescar_unidad(self) -> None:
         base = self._unidad_fn()
-        plural = cant_unidad(self.factor.value(), base).split(" ", 1)[-1]
-        sufijo = " sueltas" if base == "unidad" else ""
-        self._u.setText(f"{plural}{sufijo}")
-        nom = self.nombre.text().strip().lower() or "esta presentación"
-        self._lbl_precio.setText(f"Precio de la {nom}")
+        n = self.factor.value()
+        plural = cant_unidad(n, base).split(" ", 1)[-1]
+        if base == "unidad":
+            plural = ("unidad" if n == 1 else "unidades") + " sueltas"
+        self._u.setText(plural)
+        nom = self.nombre.text().strip().lower()
+        self._lbl_precio.setText(f"Precio de la {nom}" if nom
+                                 else "Precio de esta presentación")
 
     def datos(self) -> dict | None:
         nom = self.nombre.text().strip()
@@ -297,7 +299,7 @@ class DialogoProducto(DialogoBase):
         layout.setContentsMargins(0, 0, 0, 0)
         return w
 
-    def _fila_presentacion(self, nombre="", factor=1.0, precio=0, predet=False) -> None:
+    def _fila_presentacion(self, nombre="", factor=1, precio=0, predet=False) -> None:
         f = _FilaPresentacion(lambda: self.unidad.currentText() or "unidad",
                               nombre, factor, precio, predet)
         f.quitar.connect(self._quitar_presentacion)
