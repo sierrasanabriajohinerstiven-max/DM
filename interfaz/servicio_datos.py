@@ -28,7 +28,7 @@ import logging
 import traceback
 from typing import Any, Callable
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
 
 log = logging.getLogger("stith.datos")
 
@@ -100,6 +100,37 @@ class ServicioDatos(QObject):
         tarea.senales.termino.connect(lambda _=None, t=tarea: self._vivas.discard(t))
         tarea.senales.fallo.connect(lambda _=None, t=tarea: self._vivas.discard(t))
         self._pool.start(tarea)
+
+    def ejecutar_cacheado(
+        self,
+        clave: str,
+        fn: Callable[..., Any],
+        *args: Any,
+        al_terminar: Callable[[Any], None] | None = None,
+        al_fallar: Callable[[str], None] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Como `ejecutar`, pero si `clave` ya está en caché entrega eso al
+        instante (sin ir a la base) y no vuelve a consultar hasta que alguien
+        haga `cache.invalidar(clave)`.
+
+        Para lo que casi no cambia y se pide en cada pantalla: el catálogo, los
+        clientes. Stith es de un solo usuario, así que la caché no se queda
+        vieja mientras nadie más toca la base."""
+        en_cache = self.cache.obtener(clave)
+        if en_cache is not None:
+            if al_terminar is not None:
+                # en el próximo turno del bucle, para no llamar de vuelta
+                # dentro del mismo stack que pidió los datos
+                QTimer.singleShot(0, lambda: al_terminar(en_cache))
+            return
+
+        def guardar_y_seguir(resultado: Any) -> None:
+            self.cache.guardar(clave, resultado)
+            if al_terminar is not None:
+                al_terminar(resultado)
+
+        self.ejecutar(fn, *args, al_terminar=guardar_y_seguir, al_fallar=al_fallar, **kwargs)
 
     def esperar_a_que_termine_todo(self, ms: int = 5000) -> bool:
         """Para el cierre ordenado: no dejar hilos vivos al salir."""

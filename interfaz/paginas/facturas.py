@@ -83,20 +83,29 @@ class PaginaFacturas(PaginaBase):
             vacio="No hay recibos en ese rango de fechas.",
             id_tabla="facturas",
         )
+        ayuda = QLabel("Toca un recibo para verlo, imprimirlo o guardarlo en PDF. "
+                       "(También: doble clic para abrirlo.)")
+        ayuda.setObjectName("ayuda")
+        self.contenido.addWidget(ayuda)
+
         acciones = [
-            ("Ver (y desde ahí imprimir o guardar)", lambda f: self._documento(f, imprimir=False)),
-            ("Imprimir directo", lambda f: self._documento(f, imprimir=True)),
+            ("Ver el recibo (y desde ahí imprimir o guardar)", lambda f: self._documento(f, imprimir=False)),
+            ("Imprimir sin ver", lambda f: self._documento(f, imprimir=True)),
         ]
         self.tabla.con_acciones(acciones)
         self.tabla.con_resumen(
             lambda filas: f"{pesos(sum(f['total'] for f in filas))} facturado"
             + (f"  ·  {pesos(sum(f['pendiente'] for f in filas))} sin cobrar"
                if any(f['pendiente'] for f in filas) else ""))
+        self.tabla.seleccion.connect(self._al_seleccionar)
         self.tabla.elegida.connect(lambda f: self._documento(f, imprimir=False))
         self.agregar(self.tabla, estirar=1)
 
         self._barra = BarraAcciones(acciones, etiqueta=lambda f: f"Recibo {f['numero']} · {f['contraparte']}")
         self.contenido.addWidget(self._barra)
+
+    def _al_seleccionar(self, fila) -> None:
+        self._barra.mostrar_para(fila)
 
     # ------------------------------------------------------------------ datos
 
