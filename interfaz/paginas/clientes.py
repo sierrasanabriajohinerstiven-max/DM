@@ -153,6 +153,7 @@ class PaginaClientes(PaginaBase):
                  for c in clientes]
         rep = Reporte(
             titulo, ["Nombre", "Teléfono", "Zona", "Tipo", "Estado"], filas,
+            etiqueta_tipo="CLIENTES",
             resumen=f"{len(filas)} cliente(s).")
         ver_reporte(self, rep, "Lista de clientes")
 

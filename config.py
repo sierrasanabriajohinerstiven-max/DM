@@ -52,8 +52,8 @@ EMPRESA = {
     "nombre": "DM",
     "lema": "",
     "ciudad": "Vélez, Santander",
-    "direccion": "Limoncito",
-    "telefonos": ["3124447142"],
+    "direccion": "",
+    "telefonos": ["+57 312 444 7142"],
     "nit": "",
     "legal": [
         "Gracias por su compra.",
