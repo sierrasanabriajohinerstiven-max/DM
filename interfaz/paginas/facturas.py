@@ -84,8 +84,8 @@ class PaginaFacturas(PaginaBase):
             id_tabla="facturas",
         )
         acciones = [
-            ("Ver / Guardar PDF", lambda f: self._documento(f, imprimir=False)),
-            ("Imprimir", lambda f: self._documento(f, imprimir=True)),
+            ("Ver (y desde ahí imprimir o guardar)", lambda f: self._documento(f, imprimir=False)),
+            ("Imprimir directo", lambda f: self._documento(f, imprimir=True)),
         ]
         self.tabla.con_acciones(acciones)
         self.tabla.con_resumen(
@@ -147,15 +147,25 @@ class PaginaFacturas(PaginaBase):
         if imprimir:
             motor.imprimir(datos, ventana_padre=self)
             return
-        nombre = f"{fila['tipo_etiqueta']}_{fila['numero']}.pdf"
-        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar", nombre, "PDF (*.pdf)")
-        if not ruta:
-            return
+
+        # vista previa: se genera a un PDF temporal y se muestra en pantalla
+        import tempfile
+        temporal = os.path.join(tempfile.gettempdir(),
+                                f"DM_{fila['tipo_etiqueta']}_{fila['numero']}.pdf")
         motor.exportar_pdf(
-            datos, ruta,
-            al_terminar=lambda r: QMessageBox.information(self, "Listo", f"Guardado en:\n{r}"),
+            datos, temporal,
+            al_terminar=lambda r: self._previa(r, datos),
             al_fallar=lambda m: QMessageBox.warning(self, "PDF", m),
         )
+
+    def _previa(self, ruta_pdf: str, datos: dict) -> None:
+        from interfaz.impresion import VistaPreviaPdf
+        motor = self._asegurar_motor()
+        VistaPreviaPdf(
+            ruta_pdf, "Vista previa del recibo",
+            al_imprimir=lambda: motor.imprimir(datos, ventana_padre=self),
+            parent=self,
+        ).exec()
 
     # ------------------------------------------------------------------ lote
 
