@@ -2,10 +2,6 @@
 ;
 ; No se compila a mano: lo llama scripts/empaquetar.py despues de que
 ; PyInstaller haya dejado la aplicacion en dist\DM.
-;
-; La app se llamo "Stith" hasta 2026. Si en un equipo estaba instalada como
-; Stith, conviene desinstalarla primero: los DATOS no se pierden (viven en
-; AppData y Documentos, y DM renombra esas carpetas solo al abrir la primera vez).
 
 #define NombreApp        "DM"
 #define VersionApp       "1.1.0"

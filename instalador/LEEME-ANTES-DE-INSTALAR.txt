@@ -1,5 +1,5 @@
 ===========================================================
-  STITH - Cómo instalar
+  DM - Cómo instalar
 ===========================================================
 
 Windows va a mostrarte un aviso al abrir el instalador.
@@ -9,7 +9,7 @@ Es normal y esperado. Aquí abajo está el porqué y qué hacer.
 PASOS
 -----------------------------------------------------------
 
-1. Haz doble clic en "StithInstalador-1.0.0.exe".
+1. Haz doble clic en "DMInstalador-1.1.0.exe".
 
 2. Windows mostrará una pantalla azul que dice:
 
@@ -25,7 +25,7 @@ PASOS
 
 5. Sigue el asistente: Siguiente, Siguiente, Instalar.
 
-6. Listo. Stith queda en el menú inicio y, si marcaste la
+6. Listo. DM queda en el menú inicio y, si marcaste la
    casilla, también en el escritorio.
 
 
@@ -74,19 +74,10 @@ DÓNDE QUEDAN TUS DATOS
 -----------------------------------------------------------
 
   Base de datos:        C:\Usuarios\<tu usuario>\AppData\
-                        Local\Stith\stith.db
+                        Local\DM\dm.db
 
-  Copias de seguridad:  Documentos\Stith\
+  Copias de seguridad:  Documentos\DM\
                         Copias de seguridad\
 
-Desinstalar Stith NO borra ninguna de las dos cosas, así que
+Desinstalar DM NO borra ninguna de las dos cosas, así que
 puedes reinstalar sin perder nada.
-
-
-ENTRAR POR PRIMERA VEZ
------------------------------------------------------------
-
-  Documento:   1101755661
-  Contraseña:  123456
-
-Cambia la contraseña en cuanto puedas.
