@@ -11,9 +11,12 @@ PRODUCE
                               (16, 24, 32, 48, 64, 128, 256 px en un solo .ico)
     assets/icono.png          el mismo, 256 px, para donde no sirve .ico
     assets/logo_app.png       512 px, para el login y encabezados dentro de la app
-    assets/logo_factura.png   para el membrete de la factura (papel BLANCO): se le
-                              quita el fondo casi negro para que no salga un
-                              recuadro negro sobre la hoja
+    assets/logo_factura.png   para el membrete de la factura (papel BLANCO): el
+                              emblema central recortado en un círculo (los
+                              adornos de las esquinas quedan fuera). Se ve como
+                              una insignia redonda sobre la hoja.
+    assets/web/factura_logo.js  el mismo, embebido en base64 para la plantilla
+                                de la factura (que corre en un WebView).
 
 Pillow es dependencia SOLO de desarrollo: no entra al ejecutable (ver Stith.spec,
 que excluye PIL a propósito).
@@ -21,11 +24,13 @@ que excluye PIL a propósito).
 
 from __future__ import annotations
 
+import base64
+import io
 import sys
 from pathlib import Path
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageDraw, ImageFilter
 except ImportError:
     raise SystemExit(
         "Falta Pillow. Instálalo en el entorno de desarrollo:\n"
@@ -41,10 +46,6 @@ CANDIDATOS_FUENTE = [
 ]
 
 TAMANOS_ICO = [16, 24, 32, 48, 64, 128, 256]
-
-# Un pixel se vuelve transparente si sus tres canales están por debajo de esto.
-# El fondo del logo DM es negro puro (#000000) que sube a #001030 en los bordes.
-UMBRAL_FONDO = 42
 
 
 def _buscar_fuente() -> Path:
@@ -72,24 +73,26 @@ def _cuadrada(img: Image.Image) -> Image.Image:
     return img.crop((izq, arr, izq + lado, arr + lado))
 
 
-def _sin_fondo_oscuro(img: Image.Image, umbral: int = UMBRAL_FONDO) -> Image.Image:
-    """Vuelve transparente el fondo casi negro. Para el logo sobre papel blanco.
+def _insignia_redonda(fuente: Image.Image) -> Image.Image:
+    """El emblema central en un círculo, sobre transparente.
 
-    Además difumina el borde: un pixel entre el fondo y la figura se vuelve
-    semitransparente en proporción a lo oscuro que sea, así no queda un halo
-    negro dentado."""
-    img = img.convert("RGBA")
-    pixeles = img.load()
-    for y in range(img.height):
-        for x in range(img.width):
-            r, g, b, a = pixeles[x, y]
-            brillo = max(r, g, b)
-            if brillo <= umbral:
-                pixeles[x, y] = (r, g, b, 0)
-            elif brillo < umbral * 3:
-                factor = (brillo - umbral) / (umbral * 2)
-                pixeles[x, y] = (r, g, b, int(a * factor))
-    return img
+    El logo DM trae fondo oscuro y adornos en las esquinas. Separar el emblema
+    del fondo píxel a píxel deja bordes sucios (el anillo metálico es casi tan
+    oscuro como el fondo). Recortar en círculo es limpio: los adornos quedan
+    fuera y sobre papel blanco se ve como una insignia."""
+    w, h = fuente.size
+    lado = int(min(w, h) * 0.80)                     # deja fuera las esquinas
+    izq, arr = (w - lado) // 2, (h - lado) // 2
+    grande = 1200
+    em = fuente.crop((izq, arr, izq + lado, arr + lado)).resize(
+        (grande, grande), Image.LANCZOS).convert("RGBA")
+
+    mascara = Image.new("L", (grande, grande), 0)
+    m = int(grande * 0.015)
+    ImageDraw.Draw(mascara).ellipse((m, m, grande - m, grande - m), fill=255)
+    mascara = mascara.filter(ImageFilter.GaussianBlur(grande * 0.006))
+    em.putalpha(mascara)
+    return em.resize((620, 620), Image.LANCZOS)
 
 
 def main() -> None:
@@ -109,14 +112,23 @@ def main() -> None:
     base.resize((512, 512), Image.LANCZOS).save(ASSETS / "logo_app.png")
     print("  logo_app.png (512)")
 
-    # --- logo_factura.png (fondo transparente, para papel blanco) ---
-    # Se reduce ANTES de recorrer los pixeles: sobre 1254x1254 en Python puro
-    # tardaría demasiado.
-    factura = _sin_fondo_oscuro(base.resize((600, 600), Image.LANCZOS))
+    # --- logo_factura.png + factura_logo.js (insignia redonda, papel blanco) ---
+    factura = _insignia_redonda(base)
     factura.save(ASSETS / "logo_factura.png")
-    print("  logo_factura.png (fondo quitado)")
+    print("  logo_factura.png (insignia redonda)")
 
-    print("\nListo. Revisa assets/ y vuelve a generar el instalador cuando estés conforme.")
+    buf = io.BytesIO()
+    factura.save(buf, format="PNG")
+    datos = base64.b64encode(buf.getvalue()).decode("ascii")
+    (ASSETS / "web" / "factura_logo.js").write_text(
+        "/* Logo de la factura embebido (generado por scripts/generar_iconos.py). */\n"
+        f'window.FACTURA_LOGO_DATAURI = "data:image/png;base64,{datos}";\n',
+        encoding="utf-8",
+    )
+    print("  web/factura_logo.js (base64)")
+
+    print("\nListo. Vuelve a correr scripts/extraer_plantilla_factura.py y, cuando "
+          "estés conforme, regenera el instalador.")
 
 
 if __name__ == "__main__":
