@@ -2,7 +2,7 @@ Sobre el aviso de Windows
 
 Si al abrir este instalador Windows mostró la pantalla azul de "Windows protegió su PC" con la frase "Editor desconocido", es normal y no indica ningún problema con el programa.
 
-Windows muestra ese aviso con todo programa que no venga acompañado de un certificado de firma digital, un trámite de pago anual pensado para empresas que distribuyen software al público general. Stith es una aplicación hecha a medida para Stith y no lleva ese certificado.
+Windows muestra ese aviso con todo programa que no venga acompañado de un certificado de firma digital, un trámite de pago anual pensado para empresas que distribuyen software al público general. DM es una aplicación hecha a medida y no lleva ese certificado.
 
 El aviso habla de quién firma el programa, no de su contenido.
 
@@ -11,12 +11,4 @@ Ya pasaste esa pantalla, así que puedes continuar con la instalación con norma
 
 Dónde quedan tus datos
 
-La base de datos se guarda en la carpeta AppData de tu usuario, y las copias de seguridad en Documentos\Stith. Desinstalar Stith no borra ninguna de las dos, de modo que puedes reinstalar o actualizar sin perder información.
-
-
-Primer inicio de sesión
-
-Documento: 1101755661
-Contraseña: 123456
-
-Conviene cambiarla en cuanto entres por primera vez.
+La base de datos se guarda en la carpeta AppData de tu usuario, y las copias de seguridad en Documentos\DM. Desinstalar DM no borra ninguna de las dos, de modo que puedes reinstalar o actualizar sin perder información.
