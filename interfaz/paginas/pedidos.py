@@ -45,10 +45,6 @@ class PaginaPedidos(PaginaBase):
             self._grupo.addButton(b)
             barra.addWidget(b)
         barra.addStretch(1)
-        self._btn_lista = QPushButton("  Imprimir la lista")
-        self._btn_lista.setIcon(iconos.icono("facturas", tema.TEXTO, 16))
-        self._btn_lista.clicked.connect(self._imprimir_lista)
-        barra.addWidget(self._btn_lista)
         self.contenido.addLayout(barra)
 
         self.tabla = TablaLista(
@@ -75,7 +71,6 @@ class PaginaPedidos(PaginaBase):
         acciones = [
             ("Marcar como listo / pendiente", self._alternar),
             ("Editar", self._editar),
-            ("Imprimir el pedido", self._imprimir),
             ("Borrar", self._borrar),
         ]
         self.tabla.con_acciones(acciones)
@@ -141,12 +136,3 @@ class PaginaPedidos(PaginaBase):
             al_fallar=lambda m: QMessageBox.warning(self, "Pedidos", m),
         )
 
-    def _imprimir(self, fila: dict | None) -> None:
-        if not fila:
-            return
-        from interfaz.impresion import previsualizar_pedido
-        previsualizar_pedido(self, fila)
-
-    def _imprimir_lista(self) -> None:
-        from interfaz.impresion import previsualizar_pedidos
-        previsualizar_pedidos(self, list(self.tabla._todo))
