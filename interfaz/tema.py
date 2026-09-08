@@ -244,6 +244,20 @@ def qss() -> str:
     QSpinBox::up-button, QDoubleSpinBox::up-button,
     QSpinBox::down-button, QDoubleSpinBox::down-button {{ width: 18px; border: none; background: transparent; }}
 
+    /* ---- Botones −/+ de cantidad (Vender) ---- */
+    QPushButton#stepper {{
+        background: {SUPERFICIE_2};
+        border: 1px solid {BORDE_FUERTE};
+        border-radius: 6px;
+        padding: 0;
+        min-height: 0;
+        font-size: 15pt;
+        font-weight: 700;
+        color: {TEXTO};
+    }}
+    QPushButton#stepper:hover {{ background: {MARCA}; border-color: {MARCA}; color: #FFFFFF; }}
+    QPushButton#stepper:pressed {{ background: {MARCA_PRESION}; }}
+
     /* ---- Calendario (del QDateEdit) ---- */
     QCalendarWidget QWidget {{ alternate-background-color: {SUPERFICIE_2}; }}
     QCalendarWidget QToolButton {{
