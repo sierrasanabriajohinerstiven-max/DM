@@ -11,7 +11,7 @@ import sys
 from database.db import init_db
 from utils import registro
 
-log = logging.getLogger("stith")
+log = logging.getLogger("dm")
 
 
 def main() -> None:
@@ -24,7 +24,7 @@ def main() -> None:
 
     init_db()
 
-    # No hay login: Stith es de uso propio, un solo computador, una sola persona.
+    # No hay login: DM es de uso propio, un solo computador, una sola persona.
     # No se siembra ninguna cuenta de acceso.
 
     # Solo siembra si la base todavía no tiene ni un producto. En una base ya en

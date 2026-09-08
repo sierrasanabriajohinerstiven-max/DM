@@ -7,18 +7,16 @@ Sin argumento, busca la fuente en este orden:
 
 PRODUCE
 -------
-    assets/icono.ico          icono de ventana / barra de tareas / instalador
-                              (16, 24, 32, 48, 64, 128, 256 px en un solo .ico)
-    assets/icono.png          el mismo, 256 px, para donde no sirve .ico
-    assets/logo_app.png       512 px, para el login y encabezados dentro de la app
-    assets/logo_factura.png   para el membrete de la factura (papel BLANCO): el
-                              emblema central recortado en un círculo (los
-                              adornos de las esquinas quedan fuera). Se ve como
-                              una insignia redonda sobre la hoja.
-    assets/web/factura_logo.js  el mismo, embebido en base64 para la plantilla
-                                de la factura (que corre en un WebView).
+    assets/icono.ico              icono de ventana / barra de tareas / instalador
+                                  (16, 24, 32, 48, 64, 128, 256 px en un solo .ico)
+    assets/icono.png              el mismo, 256 px, para donde no sirve .ico
+    assets/logo_factura.png       el emblema en una tarjeta blanca redondeada,
+                                  para el membrete de la factura (papel BLANCO).
+    assets/logo_emblema.png       el emblema recortado en círculo, para marcas de agua.
+    assets/factura/factura_logo.js  los dos anteriores en base64 para la plantilla
+                                    de la factura (que corre en un WebView oculto).
 
-Pillow es dependencia SOLO de desarrollo: no entra al ejecutable (ver Stith.spec,
+Pillow es dependencia SOLO de desarrollo: no entra al ejecutable (ver DM.spec,
 que excluye PIL a propósito).
 """
 
@@ -134,10 +132,6 @@ def main() -> None:
     base.resize((256, 256), Image.LANCZOS).save(ASSETS / "icono.png")
     print("  icono.ico + icono.png")
 
-    # --- logo_app.png ---
-    base.resize((512, 512), Image.LANCZOS).save(ASSETS / "logo_app.png")
-    print("  logo_app.png (512)")
-
     # --- logo_factura.png + factura_logo.js (tarjeta blanca, papel BLANCO) ---
     factura = _insignia_tarjeta(base)
     factura.save(ASSETS / "logo_factura.png")
@@ -164,11 +158,10 @@ def main() -> None:
         f'window.FACTURA_LOGO_DATAURI = "{_datauri(factura)}";\n'
         f'window.FACTURA_EMBLEMA_DATAURI = "{_datauri(emb)}";\n'
     )
-    for destino in (ASSETS / "web" / "factura_logo.js",
-                    ASSETS / "factura" / "factura_logo.js"):
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        destino.write_text(js, encoding="utf-8")
-    print("  web/factura_logo.js + factura/factura_logo.js (base64)")
+    destino = ASSETS / "factura" / "factura_logo.js"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(js, encoding="utf-8")
+    print("  factura/factura_logo.js (base64)")
 
     print("\nListo. Cuando estés conforme, regenera el instalador.")
 

@@ -25,25 +25,18 @@ TIPOS = {
     "previa": "Previa a restaurar",
 }
 
-# Prefijos de nombre de las copias. La app se llamo "Stith" hasta 2026: las
-# copias viejas empiezan por "stith_" y se siguen leyendo; las nuevas, por "dm_".
-PREFIJOS_COPIA = ("dm", "stith")
+# Prefijo de nombre de las copias: dm_tipo_AAAA-MM-DD_HHMMSS.db
+PREFIJOS_COPIA = ("dm",)
 PREFIJO_NUEVO = "dm"
 
 # Tablas que debe tener un archivo para aceptarlo como base valida. Sin esta
 # comprobacion, importar el .db equivocado dejaria el programa en un estado roto.
 TABLAS_ESPERADAS = {"productos", "clientes", "ventas", "deudas"}
 
-# Lo unico que sobrevive a un borrado total.
-#
-# "usuarios" no es negociable: las cuentas solo se crean con
-# scripts/crear_usuario.py y main.py no siembra ninguna, asi que vaciar esa
-# tabla dejaria al usuario fuera de su propia aplicacion, con la terminal como
-# unica salida.
-#
-# "configuracion" es la tabla generica de ajustes del negocio (clave/valor),
-# no datos del dia a dia: perderlos solo seria una molestia.
-TABLAS_QUE_SOBREVIVEN = {"usuarios", "configuracion"}
+# Lo unico que sobrevive a un borrado total: "configuracion", la tabla generica
+# de ajustes del negocio (clave/valor). No son datos del dia a dia: perderlos
+# solo seria una molestia.
+TABLAS_QUE_SOBREVIVEN = {"configuracion"}
 
 
 def _marca_de_tiempo() -> str:
@@ -80,7 +73,7 @@ def _copiar_base(origen: Path, destino: Path) -> None:
 
 
 def _fecha_de_nombre(archivo: Path) -> datetime | None:
-    """Fecha a partir del nombre (dm_tipo_AAAA-MM-DD_HHMMSS o el viejo stith_...).
+    """Fecha a partir del nombre (dm_tipo_AAAA-MM-DD_HHMMSS).
 
     No se usa la fecha del sistema de archivos porque al importar se conserva la
     del archivo de origen, y la fila mostraria una fecha distinta a la de su
@@ -260,7 +253,7 @@ class BackupController:
     # ------------------------------------------------------------------ vaciar
 
     def borrar_todo(self, ruta_export: str) -> dict:
-        """Deja la base como recien instalada, conservando usuarios y ajustes.
+        """Deja la base como recien instalada, conservando los ajustes.
 
         La exportacion no es un extra: es la condicion para borrar. Si falla
         (ruta invalida, USB sin espacio, permisos) no se toca ni una fila, para

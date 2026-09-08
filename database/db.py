@@ -27,7 +27,6 @@ def init_db():
     import models.cliente  # noqa: F401
     import models.deuda  # noqa: F401
     import models.venta  # noqa: F401
-    import models.usuario  # noqa: F401
     import models.historial  # noqa: F401
     import models.consecutivo  # noqa: F401
     import models.recibo  # noqa: F401
@@ -47,6 +46,63 @@ def init_db():
     _migrar_clientes_zona_texto()
     _migrar_clientes_documento_opcional()
     _migrar_clientes_notas()
+    _migrar_quitar_usuarios()
+    _migrar_quitar_columnas_reparto()
+
+
+def _migrar_quitar_usuarios():
+    """La aplicación no tiene login (un solo equipo, una sola persona): la tabla
+    'usuarios' quedó huérfana. Se borra si existe."""
+    with engine.connect() as conn:
+        conn.exec_driver_sql("DROP TABLE IF EXISTS usuarios")
+        conn.commit()
+
+
+def _migrar_quitar_columnas_reparto():
+    """Quita de 'clientes' las columnas que venían del reparto por rutas de una
+    aplicación anterior y que esta tienda nunca usó: departamento, centro_poblado,
+    corregimiento, referencia. SQLite no permite DROP COLUMN aquí: se reconstruye
+    la tabla conservando ids y el resto de columnas. Va la última."""
+    with engine.connect() as conn:
+        columnas = {f[1] for f in conn.exec_driver_sql("PRAGMA table_info(clientes)")}
+        muertas = {"departamento", "centro_poblado", "corregimiento", "referencia"}
+        if not (muertas & columnas):
+            return
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.exec_driver_sql(
+            """
+            CREATE TABLE clientes_nueva (
+                id INTEGER NOT NULL,
+                tipo VARCHAR(7) NOT NULL,
+                nombre VARCHAR(150) NOT NULL,
+                tipo_documento VARCHAR(3),
+                identificacion VARCHAR(30),
+                telefono VARCHAR(30) NOT NULL,
+                telefono_alterno VARCHAR(30),
+                es_reparto BOOLEAN NOT NULL,
+                es_tienda BOOLEAN NOT NULL DEFAULT 0,
+                representante VARCHAR(150),
+                correo VARCHAR(150),
+                municipio VARCHAR(100),
+                barrio VARCHAR(150),
+                direccion VARCHAR(200),
+                zona VARCHAR(100),
+                notas VARCHAR(400),
+                PRIMARY KEY (id),
+                UNIQUE (identificacion)
+            )
+            """
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO clientes_nueva SELECT id, tipo, nombre, tipo_documento, "
+            "identificacion, telefono, telefono_alterno, es_reparto, es_tienda, "
+            "representante, correo, municipio, barrio, direccion, zona, notas "
+            "FROM clientes"
+        )
+        conn.exec_driver_sql("DROP TABLE clientes")
+        conn.exec_driver_sql("ALTER TABLE clientes_nueva RENAME TO clientes")
+        conn.commit()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
 
 
 def _migrar_clientes_notas():
@@ -392,10 +448,10 @@ def _migrar_asignaciones_sin_unique():
 
 
 def _migrar_quitar_subsistema_vendedores():
-    """Stith es una tienda de mostrador: la empresa vende directo, sin vendedores
+    """Esta es una tienda de mostrador: la empresa vende directo, sin vendedores
     de ruta que carguen su propia mercancia. Ese subsistema (empleados,
-    asignaciones, cierres, entregas de mercancia y de dinero) era de "Bluss", la
-    aplicacion de la que nacio esta, y aqui no aplica.
+    asignaciones, cierres, entregas de mercancia y de dinero) venia de una
+    aplicacion anterior y aqui no aplica.
 
     Se borran las tablas completas (en este negocio nacen vacias) y se
     reconstruyen sin sus columnas las tablas nucleo que tenian una FK opcional
@@ -619,10 +675,10 @@ def _migrar_clientes_zona_texto():
     cliente, igual que el municipio o el barrio.
 
     Ese catalogo -- zonas, y el de 'ubicaciones' que las detallaba por
-    departamento/municipio/barrio -- era del reparto por rutas de Bluss, donde
-    hacia falta para asignarle territorio a cada vendedor. Stith no tiene esa
-    pantalla, asi que la unica zona que existia en la practica era la que el
-    cliente ya traia escrita; se preserva ese nombre antes de tirar la tabla.
+    departamento/municipio/barrio -- era del reparto por rutas de una aplicacion
+    anterior, donde hacia falta para asignarle territorio a cada vendedor. Aqui
+    no hay esa pantalla, asi que la unica zona que existia en la practica era la
+    que el cliente ya traia escrita; se preserva ese nombre antes de tirar la tabla.
     """
     with engine.connect() as conn:
         columnas_clientes = {fila[1] for fila in conn.exec_driver_sql("PRAGMA table_info(clientes)")}

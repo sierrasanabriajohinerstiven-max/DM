@@ -5,7 +5,7 @@
     python scripts\\empaquetar.py --solo-exe   -> solo el ejecutable
 
 La contrasena del ZIP NO esta escrita aqui a proposito. Se toma de la variable
-de entorno STITH_ZIP_PASSWORD y, si no esta, se pide por teclado sin mostrarla.
+de entorno DM_ZIP_PASSWORD y, si no esta, se pide por teclado sin mostrarla.
 Dejarla en el codigo la habria metido en el repositorio para siempre, y en el
 historial de git no se puede borrar de verdad.
 """
@@ -93,7 +93,7 @@ def comprimir_cifrado(objetivo: Path) -> None:
             "  venv\\Scripts\\python -m pip install pyzipper"
         )
 
-    clave = os.environ.get("STITH_ZIP_PASSWORD") or getpass(
+    clave = os.environ.get("DM_ZIP_PASSWORD") or getpass(
         "Contrasena para el ZIP (no se muestra): "
     )
     if not clave:

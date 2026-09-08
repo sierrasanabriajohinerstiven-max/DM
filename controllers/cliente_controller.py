@@ -98,13 +98,9 @@ class ClienteController:
                     es_tienda=bool(datos.get("es_tienda")),
                     representante=datos.get("representante") or None,
                     correo=datos.get("correo") or None,
-                    departamento=datos.get("departamento") or None,
                     municipio=datos.get("municipio") or None,
-                    centro_poblado=datos.get("centro_poblado") or None,
-                    corregimiento=datos.get("corregimiento") or None,
                     barrio=datos.get("barrio") or None,
                     direccion=datos.get("direccion") or None,
-                    referencia=datos.get("referencia") or None,
                     zona=(datos.get("zona") or "").strip() or None,
                     notas=(datos.get("notas") or "").strip() or None,
                 )
@@ -137,13 +133,9 @@ class ClienteController:
                 cliente.es_tienda = bool(datos.get("es_tienda"))
                 cliente.representante = datos.get("representante") or None
                 cliente.correo = datos.get("correo") or None
-                cliente.departamento = datos.get("departamento") or None
                 cliente.municipio = datos.get("municipio") or None
-                cliente.centro_poblado = datos.get("centro_poblado") or None
-                cliente.corregimiento = datos.get("corregimiento") or None
                 cliente.barrio = datos.get("barrio") or None
                 cliente.direccion = datos.get("direccion") or None
-                cliente.referencia = datos.get("referencia") or None
                 cliente.zona = (datos.get("zona") or "").strip() or None
                 cliente.notas = (datos.get("notas") or "").strip() or None
 

@@ -23,23 +23,18 @@ def _preparar() -> None:
 
     # La base de prueba se copia de la real solo la primera vez (o con --limpio):
     # así lo que se prueba de una sesión a otra no se pierde.
-    destino_db = SANDBOX / "stith.db"
+    destino_db = SANDBOX / "dm.db"
     if not destino_db.exists() or "--limpio" in sys.argv:
-        real_db = Path.home() / "AppData" / "Local" / "DM" / "stith.db"
-        if not real_db.exists():
-            real_db = Path.home() / "AppData" / "Local" / "Stith" / "stith.db"
+        real_db = Path.home() / "AppData" / "Local" / "DM" / "dm.db"
         if real_db.exists():
             shutil.copy2(real_db, destino_db)
 
     # Copias de seguridad: se traen una vez, para que la pantalla de
     # Configuración no salga vacía.
     destino_copias = SANDBOX / "Copias de seguridad"
-    if not destino_copias.exists():
-        for base in (Path.home() / "Documents" / "DM" / "Copias de seguridad",
-                     Path.home() / "Documents" / "Stith" / "Copias de seguridad"):
-            if base.exists():
-                shutil.copytree(base, destino_copias)
-                break
+    base = Path.home() / "Documents" / "DM" / "Copias de seguridad"
+    if not destino_copias.exists() and base.exists():
+        shutil.copytree(base, destino_copias)
 
 
 def main() -> None:

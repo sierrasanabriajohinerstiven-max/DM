@@ -54,22 +54,13 @@ class Cliente(Base):
 
     # Ubicacion. Solo obligatoria para reparto a domicilio: un cliente de
     # mostrador (la mayoria en una tienda de barrio) no tiene por que traer
-    # direccion registrada solo para poder venderle.
-    #
-    # Todo esto es texto libre, escrito a mano: Stith no tiene (ni necesita)
-    # un catalogo de lugares como el que traia Bluss para repartir rutas de
-    # vendedor. Que un dato no tenga con que compararse no lo hace menos
-    # valido -- lo unico que se pierde es la sugerencia automatica al escribir.
-    departamento: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # direccion registrada solo para poder venderle. Todo texto libre, escrito
+    # a mano: no hay catalogo de lugares.
     municipio: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    centro_poblado: Mapped[str | None] = mapped_column(String(150), nullable=True)
-    corregimiento: Mapped[str | None] = mapped_column(String(150), nullable=True)
     barrio: Mapped[str | None] = mapped_column(String(150), nullable=True)
     direccion: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    referencia: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    # Igual que lo de arriba: una etiqueta libre para agrupar clientes, no una
-    # fila de un catalogo. Antes era una tabla "zonas" aparte con su propio
-    # CRUD; sin pantalla que la mantenga era una capa de mas para lo mismo.
+    # Etiqueta libre para agrupar clientes ("centro", "vereda tal"), no una fila
+    # de un catalogo.
     zona: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     # Notas libres, sobre todo para tiendas mayoristas ("compra los martes",
