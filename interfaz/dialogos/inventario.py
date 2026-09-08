@@ -13,11 +13,13 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -25,6 +27,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -64,18 +67,19 @@ class _FilaPresentacion(QWidget):
         self._unidad_fn = unidad_fn
         fila = QHBoxLayout(self)
         fila.setContentsMargins(0, 3, 0, 3)
-        fila.setSpacing(8)
+        fila.setSpacing(6)
 
         self.nombre = QLineEdit(nombre)
         self.nombre.setPlaceholderText("canastilla, paca…")
-        fila.addWidget(self.nombre, 3)
+        self.nombre.setMinimumWidth(90)
+        fila.addWidget(self.nombre, 2)
 
         fila.addWidget(QLabel("trae"))
         self.factor = QDoubleSpinBox()
         self.factor.setRange(0.01, 100000)
         self.factor.setDecimals(2)
         self.factor.setValue(factor)
-        self.factor.setFixedWidth(90)
+        self.factor.setFixedWidth(78)
         self.factor.valueChanged.connect(self.refrescar_unidad)
         fila.addWidget(self.factor)
         self._u = QLabel()
@@ -83,10 +87,10 @@ class _FilaPresentacion(QWidget):
         fila.addWidget(self._u)
         self.refrescar_unidad()
 
-        fila.addWidget(QLabel("  ·  precio"))
+        fila.addWidget(QLabel("  a  "))
         self.precio = _spin_pesos()
         self.precio.setValue(int(precio))
-        self.precio.setFixedWidth(130)
+        self.precio.setFixedWidth(122)
         fila.addWidget(self.precio)
 
         self.defecto = QCheckBox("por defecto")
@@ -125,11 +129,25 @@ class DialogoProducto(DialogoBase):
         self.producto = producto
         self.es_nuevo = producto is None
         self.setWindowTitle("Nuevo producto" if self.es_nuevo else f"Editar · {producto['nombre']}")
-        self.setMinimumWidth(640)
+        self.setMinimumWidth(720)
         self._filas_pres: list[_FilaPresentacion] = []
 
-        raiz = QVBoxLayout(self)
-        raiz.setContentsMargins(20, 20, 20, 16)
+        # El formulario puede crecer (muchas presentaciones): va dentro de un
+        # área con scroll para no salirse de la pantalla. Los botones quedan
+        # fijos abajo.
+        marco = QVBoxLayout(self)
+        marco.setContentsMargins(0, 0, 0, 0)
+        marco.setSpacing(0)
+
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        lienzo = QWidget()
+        area.setWidget(lienzo)
+        marco.addWidget(area, 1)
+
+        raiz = QVBoxLayout(lienzo)
+        raiz.setContentsMargins(20, 20, 20, 4)
         raiz.setSpacing(12)
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
@@ -210,11 +228,28 @@ class DialogoProducto(DialogoBase):
         self._aviso.setWordWrap(True)
         self._aviso.hide()
         raiz.addWidget(self._aviso)
+        raiz.addStretch(1)
 
+        # ---- pie fijo con los botones ----
+        pie = QFrame()
+        pie.setObjectName("piePeqDialogo")
+        pl = QHBoxLayout(pie)
+        pl.setContentsMargins(20, 10, 20, 12)
+        linea = QFrame()
+        linea.setFixedHeight(1)
+        linea.setStyleSheet(f"background: {tema.BORDE};")
+        marco.addWidget(linea)
         botones = botonera("Guardar")
         botones.accepted.connect(self._guardar)
         botones.rejected.connect(self.reject)
-        raiz.addWidget(botones)
+        pl.addWidget(botones)
+        marco.addWidget(pie)
+
+        # que no se pase de alto en pantallas chicas
+        pantalla = QApplication.primaryScreen()
+        if pantalla is not None:
+            self.setMaximumHeight(int(pantalla.availableGeometry().height() * 0.9))
+        self.resize(780, 620)
 
         self._cargar_categorias()
         if not self.es_nuevo:
