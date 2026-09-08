@@ -257,6 +257,14 @@ def qss() -> str:
     }}
     QPushButton#stepper:hover {{ background: {MARCA}; border-color: {MARCA}; color: #FFFFFF; }}
     QPushButton#stepper:pressed {{ background: {MARCA_PRESION}; }}
+    QSpinBox#cantidadVenta {{
+        border: 1px solid {BORDE_FUERTE};
+        border-radius: 6px;
+        padding: 0;
+        background: {SUPERFICIE};
+        font-size: 11pt;
+        font-weight: 600;
+    }}
 
     /* ---- Calendario (del QDateEdit) ---- */
     QCalendarWidget QWidget {{ alternate-background-color: {SUPERFICIE_2}; }}

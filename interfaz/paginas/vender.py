@@ -96,21 +96,22 @@ class _Linea(QWidget):
         else:
             self.combo = None
 
-        # cantidad: botones grandes −/+ para no tener que escribir
+        # cantidad: −  [n]  +  como un solo control (misma altura los tres).
+        # El «−» en 1 quita el producto de la venta (ya no hay una «x» aparte).
         self.cant = QSpinBox()
+        self.cant.setObjectName("cantidadVenta")
         self.cant.setRange(1, 99999)
         self.cant.setValue(1)
         self.cant.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.cant.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.cant.setFixedWidth(48)
+        self.cant.setFixedSize(44, 30)
         self.cant.valueChanged.connect(lambda _: self.cambio.emit())
 
         b_menos = QPushButton("−")
         b_menos.setObjectName("stepper")
         b_menos.setFixedSize(30, 30)
-        b_menos.setToolTip("Uno menos")
-        b_menos.clicked.connect(
-            lambda: self.cant.setValue(max(1, self.cant.value() - 1)))
+        b_menos.setToolTip("Uno menos  ·  en 1 quita el producto")
+        b_menos.clicked.connect(self._bajar)
         b_mas = QPushButton("+")
         b_mas.setObjectName("stepper")
         b_mas.setFixedSize(30, 30)
@@ -119,7 +120,7 @@ class _Linea(QWidget):
 
         self.celda_cant = QWidget()
         cc = QHBoxLayout(self.celda_cant)
-        cc.setContentsMargins(2, 2, 2, 2)
+        cc.setContentsMargins(0, 0, 0, 0)
         cc.setSpacing(3)
         cc.addStretch(1)
         cc.addWidget(b_menos)
@@ -138,20 +139,20 @@ class _Linea(QWidget):
         self.subtotal.setContentsMargins(6, 0, 10, 0)
         self.subtotal.setStyleSheet("font-weight: 600;")
 
-        self.btn_quitar = QPushButton("×")
-        self.btn_quitar.setObjectName("quitarFila")
-        self.btn_quitar.setFixedSize(28, 28)
-        self.btn_quitar.setToolTip("Quitar de la venta")
-        self.btn_quitar.clicked.connect(lambda: self.quitar.emit(self))
-
         self._presentacion_cambio()  # precio inicial
+
+    def _bajar(self) -> None:
+        if self.cant.value() <= 1:
+            self.quitar.emit(self)
+        else:
+            self.cant.setValue(self.cant.value() - 1)
 
     @property
     def alto(self) -> int:
         return self.ALTO_CON_PRESENTACION if self.combo is not None else self.ALTO_SIMPLE
 
     def celdas(self) -> list[QWidget]:
-        return [self.celda_producto, self.celda_cant, self.precio, self.subtotal, self.btn_quitar]
+        return [self.celda_producto, self.celda_cant, self.precio, self.subtotal]
 
     # ------------------------------------------------------------------
 
@@ -198,6 +199,7 @@ class PaginaVender(PaginaBase):
         super().__init__(servicio)
         self._catalogo: list[dict] = []
         self._clientes: list[dict] = []
+        self._clientes_cargados = False
         self._lineas: list[_Linea] = []
         self._motor = None  # MotorFacturas, perezoso
 
@@ -282,10 +284,10 @@ class PaginaVender(PaginaBase):
         fila_modo.addStretch(1)
         lay.addLayout(fila_modo)
 
-        # 5 columnas: Producto (con la presentación adentro) · Cant. · Precio ·
-        # Subtotal · quitar. Ya no hay columna aparte de "Presentación".
-        self._tabla = QTableWidget(0, 5)
-        self._tabla.setHorizontalHeaderLabels(["Producto", "Cant.", "Precio", "Subtotal", ""])
+        # 4 columnas: Producto (con la presentación adentro) · Cant. · Precio ·
+        # Subtotal. Sin columna de "quitar": el «−» en 1 saca el producto.
+        self._tabla = QTableWidget(0, 4)
+        self._tabla.setHorizontalHeaderLabels(["Producto", "Cant.", "Precio", "Subtotal"])
         self._tabla.verticalHeader().setVisible(False)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -296,9 +298,15 @@ class PaginaVender(PaginaBase):
         cab.setStretchLastSection(False)
         cab.setMinimumSectionSize(34)
         cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col, ancho in ((1, 132), (2, 116), (3, 104), (4, 34)):
+        for col, ancho in ((1, 132), (2, 120), (3, 120)):
             cab.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
             self._tabla.setColumnWidth(col, ancho)
+        # el título de cada columna alineado como su contenido (si no, "Cant."
+        # queda a la izquierda y los botones −/+ centrados: se ven descuadrados)
+        vc = Qt.AlignmentFlag.AlignVCenter
+        for c, a in ((0, Qt.AlignmentFlag.AlignLeft), (1, Qt.AlignmentFlag.AlignHCenter),
+                     (2, Qt.AlignmentFlag.AlignRight), (3, Qt.AlignmentFlag.AlignRight)):
+            self._tabla.horizontalHeaderItem(c).setTextAlignment(a | vc)
         lay.addWidget(self._tabla, 1)
 
         self._vacio = QLabel("Busca un producto a la izquierda y dale doble clic (o Enter)\n"
@@ -402,7 +410,9 @@ class PaginaVender(PaginaBase):
         )
         self.servicio.ejecutar_cacheado(
             "clientes_vender", _cargar_clientes_vender,
-            al_terminar=self._clientes_listos, al_fallar=lambda _m: None,
+            al_terminar=self._clientes_listos,
+            al_fallar=lambda m: (setattr(self, "_clientes_cargados", True),
+                                 self._poblar_combo_cliente()),
         )
 
     def _catalogo_listo(self, productos: list[dict]) -> None:
@@ -410,7 +420,8 @@ class PaginaVender(PaginaBase):
         self._filtrar()
 
     def _clientes_listos(self, clientes: list[dict]) -> None:
-        self._clientes = clientes
+        self._clientes = clientes or []
+        self._clientes_cargados = True
         self._poblar_combo_cliente()
 
     def _poblar_combo_cliente(self) -> None:
@@ -423,12 +434,24 @@ class PaginaVender(PaginaBase):
         self._cliente.addItem(
             "— Elige la tienda —" if quiere_tienda else "— Elige el cliente —",
             userData=None)
-        for c in self._clientes:
-            if bool(c.get("es_tienda")) != quiere_tienda:
-                continue
-            extra = c["identificacion"] or c["telefono"]
+
+        de_este_modo = [c for c in self._clientes
+                        if bool(c.get("es_tienda")) == quiere_tienda]
+        for c in sorted(de_este_modo, key=lambda x: x["nombre"].lower()):
+            extra = c.get("identificacion") or c.get("telefono") or ""
             etiqueta = f"{c['nombre']}  ({extra})" if extra else c["nombre"]
             self._cliente.addItem(etiqueta, userData=c["id"])
+
+        if not de_este_modo:
+            que = "tiendas mayoristas" if quiere_tienda else "clientes"
+            texto = (f"— No tienes {que} todavía. Toca «+ Nuevo» —"
+                     if getattr(self, "_clientes_cargados", False)
+                     else "— Cargando… —")
+            self._cliente.addItem(texto, userData=None)
+            it = self._cliente.model().item(self._cliente.count() - 1)
+            if it is not None:
+                it.setEnabled(False)
+
         if actual is not None:
             i = self._cliente.findData(actual)
             if i >= 0:
@@ -439,6 +462,12 @@ class PaginaVender(PaginaBase):
         self._modo = modo
         if modo != "mostrador":
             self._poblar_combo_cliente()
+            if not getattr(self, "_clientes_cargados", False):
+                # aún no llegaron: forzar la carga (por si la caché falló)
+                self.servicio.ejecutar(
+                    _cargar_clientes_vender,
+                    al_terminar=self._clientes_listos,
+                    al_fallar=lambda m: QMessageBox.warning(self, "Clientes", m))
         self._recalcular()
 
     def _nuevo_cliente(self) -> None:
