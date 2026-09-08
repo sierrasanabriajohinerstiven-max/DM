@@ -1,10 +1,11 @@
 from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from config import EMPRESA
 from database.db import SessionLocal
+from models.categoria import Categoria
 from models.producto import Producto, UNIDAD_BASE_POR_DEFECTO
 from models.presentacion_producto import PresentacionProducto
 from models.movimiento_inventario import MovimientoInventario, TipoMovimiento
@@ -75,7 +76,47 @@ class ProductoController:
             )
 
     def listar_dict(self) -> list[dict]:
-        return _productos_a_dict(self.listar())
+        """El catálogo entero como dicts. Consulta plana por columnas (no
+        hidrata objetos ORM): con ~2.600 productos es unas 3 veces más rápido
+        que `_productos_a_dict(self.listar())`, y es lo que se pide en cada
+        entrada a Inventario y a Vender."""
+        with SessionLocal() as session:
+            categorias = dict(session.execute(select(Categoria.id, Categoria.nombre)).all())
+
+            pres_por_producto: dict[int, list[dict]] = {}
+            for pr in session.execute(select(
+                PresentacionProducto.id, PresentacionProducto.producto_id,
+                PresentacionProducto.nombre, PresentacionProducto.factor,
+                PresentacionProducto.precio, PresentacionProducto.es_predeterminada,
+            )).all():
+                pres_por_producto.setdefault(pr.producto_id, []).append({
+                    "id": pr.id, "nombre": pr.nombre, "factor": pr.factor,
+                    "precio": pr.precio, "es_predeterminada": pr.es_predeterminada,
+                    "_factor": pr.factor,
+                })
+
+            filas = session.execute(select(
+                Producto.id, Producto.codigo, Producto.codigo_barras, Producto.nombre,
+                Producto.categoria_id, Producto.precio, Producto.stock,
+                Producto.stock_minimo, Producto.unidad_base,
+            ).order_by(Producto.nombre)).all()
+
+        salida = []
+        for p in filas:
+            presentaciones = pres_por_producto.get(p.id, [])
+            for pr in presentaciones:
+                f = pr.pop("_factor")
+                pr["stock_equivalente"] = p.stock / f if f > 0 else 0.0
+            salida.append({
+                "id": p.id, "codigo": p.codigo, "codigo_barras": p.codigo_barras or "",
+                "nombre": p.nombre, "categoria_id": p.categoria_id,
+                "categoria": categorias.get(p.categoria_id, "") if p.categoria_id else "",
+                "precio": p.precio, "stock": p.stock, "stock_minimo": p.stock_minimo,
+                "bajo_stock": p.stock < p.stock_minimo,
+                "unidad_base": p.unidad_base, "unidad_texto": p.unidad_base,
+                "descripcion": p.nombre, "presentaciones": presentaciones,
+            })
+        return salida
 
     def a_dict(self, producto: Producto) -> dict:
         return _productos_a_dict([producto])[0]

@@ -43,6 +43,15 @@ from interfaz.widgets.etiqueta import EtiquetaCorta
 MOSTRADOR = "— Cliente de mostrador —"
 
 
+def _cargar_clientes_vender() -> list[dict]:
+    """Corre en un hilo. Solo lo que Vender necesita del cliente."""
+    return [
+        {"id": c.id, "nombre": c.nombre, "identificacion": c.identificacion or "",
+         "telefono": c.telefono or ""}
+        for c in ClienteController().listar()
+    ]
+
+
 class _Linea(QWidget):
     """Una fila del carrito. Es un QWidget solo para emitir señales; sus celdas
     se colocan una por columna en la tabla.
@@ -182,6 +191,9 @@ class PaginaVender(PaginaBase):
 
     def al_entrar(self) -> None:
         super().al_entrar()
+        # siempre: si la caché sigue vigente es instantáneo; si algo la
+        # invalidó (una venta, un cambio en Inventario) se relee sola
+        self.refrescar()
         self._campo_busqueda.setFocus()
         self._campo_busqueda.selectAll()
 
@@ -328,34 +340,39 @@ class PaginaVender(PaginaBase):
     # ---------------------------------------------------------------- datos
 
     def refrescar(self) -> None:
-        self._resultados.clear()
-        self._resultados.addItem("Cargando catálogo…")
-        self.servicio.ejecutar(
-            self._cargar_datos,
-            al_terminar=self._datos_listos,
-            al_fallar=self._error_carga,
+        if not self._catalogo:
+            self._resultados.clear()
+            self._resultados.addItem("Cargando catálogo…")
+        # el catálogo y los clientes se cachean: la 2.ª vez que se entra a
+        # Vender (o tras cada venta) ya no se vuelve a consultar la base
+        self.servicio.ejecutar_cacheado(
+            "catalogo", ProductoController().listar_dict,
+            al_terminar=self._catalogo_listo, al_fallar=self._error_carga,
+        )
+        self.servicio.ejecutar_cacheado(
+            "clientes_vender", _cargar_clientes_vender,
+            al_terminar=self._clientes_listos, al_fallar=lambda _m: None,
         )
 
-    @staticmethod
-    def _cargar_datos() -> dict:
-        productos = [p for p in ProductoController().listar_dict() if p["stock"] > 0]
-        clientes = [
-            {"id": c.id, "nombre": c.nombre, "identificacion": c.identificacion or "",
-             "telefono": c.telefono or ""}
-            for c in ClienteController().listar()
-        ]
-        return {"productos": productos, "clientes": clientes}
+    def _catalogo_listo(self, productos: list[dict]) -> None:
+        self._catalogo = [p for p in productos if p["stock"] > 0]
+        self._filtrar()
 
-    def _datos_listos(self, datos: dict) -> None:
-        self._catalogo = datos["productos"]
-        self._clientes = datos["clientes"]
+    def _clientes_listos(self, clientes: list[dict]) -> None:
+        self._clientes = clientes
+        actual = self._cliente.currentData()
+        self._cliente.blockSignals(True)
         self._cliente.clear()
         self._cliente.addItem(MOSTRADOR, userData=None)
         for c in self._clientes:
             extra = c["identificacion"] or c["telefono"]
             etiqueta = f"{c['nombre']}  ({extra})" if extra else c["nombre"]
             self._cliente.addItem(etiqueta, userData=c["id"])
-        self._filtrar()
+        if actual is not None:
+            i = self._cliente.findData(actual)
+            if i >= 0:
+                self._cliente.setCurrentIndex(i)
+        self._cliente.blockSignals(False)
 
     def _error_carga(self, mensaje: str) -> None:
         self._resultados.clear()
@@ -556,6 +573,7 @@ class PaginaVender(PaginaBase):
 
         consecutivo = resultado["consecutivo"]
         venta_id = resultado["venta_id"]
+        self._descontar_stock_local()   # antes de vaciar el carrito
         self._limpiar()
         self.window().avisar(f"Venta N.º {consecutivo:04d} registrada. Ya puedes cobrar la siguiente.")
 
@@ -575,6 +593,20 @@ class PaginaVender(PaginaBase):
         if caja.clickedButton() is b_ver:
             self._factura(venta_id)
 
+    def _descontar_stock_local(self) -> None:
+        """Baja el stock de lo recién vendido en la copia que tiene Vender, sin
+        volver a leer las 2.600 filas de la base. La caché del catálogo se
+        invalida para que Inventario (y la próxima entrada a Vender) sí lea
+        los números frescos."""
+        vendido: dict[int, float] = {}
+        for linea in self._lineas:
+            vendido[linea.producto["id"]] = vendido.get(linea.producto["id"], 0.0) + linea.cantidad_base
+        for p in self._catalogo:
+            if p["id"] in vendido:
+                p["stock"] = max(0.0, p["stock"] - vendido[p["id"]])
+        self._catalogo = [p for p in self._catalogo if p["stock"] > 0]
+        self.servicio.cache.invalidar("catalogo")
+
     def _limpiar(self) -> None:
         self._lineas.clear()
         self._render_tabla()
@@ -585,9 +617,8 @@ class PaginaVender(PaginaBase):
             spin.blockSignals(False)
         self._cliente.setCurrentIndex(0)
         self._campo_busqueda.clear()
+        self._filtrar()
         self._recalcular()
-        # el catálogo ya no tiene el stock recién vendido: recargar en segundo plano
-        self.refrescar()
 
     # ---------------------------------------------------------------- factura
 

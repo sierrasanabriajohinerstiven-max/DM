@@ -79,11 +79,16 @@ class PaginaInventario(PaginaBase):
     # ------------------------------------------------------------------ datos
 
     def refrescar(self) -> None:
-        self.servicio.ejecutar(
-            ProductoController().listar_dict,
+        # el catálogo casi no cambia; se cachea y solo se relee tras un cambio
+        self.servicio.ejecutar_cacheado(
+            "catalogo", ProductoController().listar_dict,
             al_terminar=self.tabla.cargar,
             al_fallar=lambda m: QMessageBox.warning(self, "Inventario", m),
         )
+
+    def _recargar_catalogo(self) -> None:
+        self.servicio.cache.invalidar("catalogo")
+        self.refrescar()
 
     def al_entrar(self) -> None:
         super().al_entrar()
@@ -109,22 +114,22 @@ class PaginaInventario(PaginaBase):
     def _nuevo(self) -> None:
         if DialogoProducto(self.servicio, None, self).exec():
             self.window().avisar("Producto agregado al inventario.")
-            self.refrescar()
+            self._recargar_catalogo()
 
     def _editar(self, fila: dict | None) -> None:
         if fila and DialogoProducto(self.servicio, fila, self).exec():
             self.window().avisar("Cambios del producto guardados.")
-            self.refrescar()
+            self._recargar_catalogo()
 
     def _ingreso(self, fila: dict | None) -> None:
         if fila and DialogoStock(fila, "produccion", self).exec():
             self.window().avisar(f"Entró mercancía de «{fila['nombre']}».")
-            self.refrescar()
+            self._recargar_catalogo()
 
     def _ajuste(self, fila: dict | None) -> None:
         if fila and DialogoStock(fila, "ajuste", self).exec():
             self.window().avisar(f"Stock de «{fila['nombre']}» ajustado.")
-            self.refrescar()
+            self._recargar_catalogo()
 
     def _movimientos(self, fila: dict | None) -> None:
         if not fila:
@@ -152,7 +157,7 @@ class PaginaInventario(PaginaBase):
     def _resultado_borrar(self, res: dict) -> None:
         if res.get("ok"):
             self.window().avisar("Producto borrado.", "info")
-            self.refrescar()
+            self._recargar_catalogo()
             return
         detalle = ""
         if res.get("detalles"):
