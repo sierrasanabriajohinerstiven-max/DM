@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+import config
 from controllers.backup_controller import BackupController
 from interfaz import tema
 from interfaz.dialogos.base import confirmar_escribiendo
@@ -98,11 +99,17 @@ class PaginaConfiguracion(PaginaBase):
         aviso.setObjectName("ayuda")
         aviso.setWordWrap(True)
         pl.addWidget(aviso)
+
         b_borrar = QPushButton("Borrar todos los datos…")
         b_borrar.setObjectName("peligro")
         b_borrar.clicked.connect(self._borrar_todo)
         pl.addWidget(b_borrar, 0, Qt.AlignmentFlag.AlignLeft)
         self.contenido.addWidget(peligro)
+
+        version = QLabel(f"DM versión {config.VERSION}")
+        version.setObjectName("ayuda")
+        version.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.contenido.addWidget(version)
 
     # ------------------------------------------------------------------ datos
 
