@@ -18,8 +18,9 @@ PRINCIPIOS (del plan, §8.1)
 
 from __future__ import annotations
 
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPalette, QPen, QPolygonF
+from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -440,9 +441,58 @@ def qss() -> str:
     """
 
 
+class _EstiloFlechas(QProxyStyle):
+    """Reemplaza el triángulo sólido y anticuado que dibuja Fusion (en el
+    desplegable de los combos, las flechitas de menú, etc.) por un chevron
+    fino — el mismo lenguaje visual que ya usan los botones del calendario."""
+
+    _DIRECCIONES = {
+        QStyle.PrimitiveElement.PE_IndicatorArrowDown: (0, 1),
+        QStyle.PrimitiveElement.PE_IndicatorArrowUp: (0, -1),
+        QStyle.PrimitiveElement.PE_IndicatorArrowLeft: (-1, 0),
+        QStyle.PrimitiveElement.PE_IndicatorArrowRight: (1, 0),
+    }
+
+    def drawPrimitive(self, elemento, opcion, painter, widget=None) -> None:  # noqa: N802
+        eje = self._DIRECCIONES.get(elemento)
+        if eje is None:
+            super().drawPrimitive(elemento, opcion, painter, widget)
+            return
+
+        dx, dy = eje
+        r = opcion.rect
+        activo = bool(opcion.state & QStyle.StateFlag.State_Enabled)
+        lado = min(r.width(), r.height()) * 0.3
+        cx, cy = float(r.center().x()), float(r.center().y())
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pluma = QPen(QColor(TEXTO if activo else TEXTO_TENUE))
+        pluma.setWidthF(1.6)
+        pluma.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pluma.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pluma)
+        if dy:  # abajo/arriba
+            puntos = QPolygonF([
+                QPointF(cx - lado, cy - lado * 0.55 * dy),
+                QPointF(cx, cy + lado * 0.55 * dy),
+                QPointF(cx + lado, cy - lado * 0.55 * dy),
+            ])
+        else:  # izquierda/derecha
+            puntos = QPolygonF([
+                QPointF(cx - lado * 0.55 * dx, cy - lado),
+                QPointF(cx + lado * 0.55 * dx, cy),
+                QPointF(cx - lado * 0.55 * dx, cy + lado),
+            ])
+        painter.drawPolyline(puntos)
+        painter.restore()
+
+
 def aplicar(app: QApplication) -> None:
     """Deja la QApplication con la paleta, la fuente y la hoja de estilo."""
-    app.setStyle("Fusion")  # base predecible en cualquier Windows, ignora el tema del SO
+    # Fusion es la base (predecible en cualquier Windows, ignora el tema del
+    # SO); se envuelve en _EstiloFlechas para modernizar solo los triángulos.
+    app.setStyle(_EstiloFlechas(QStyleFactory.create("Fusion")))
     app.setPalette(_palette())
     app.setFont(fuente())
     app.setStyleSheet(qss())
