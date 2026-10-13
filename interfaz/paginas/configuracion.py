@@ -100,10 +100,17 @@ class PaginaConfiguracion(PaginaBase):
         aviso.setWordWrap(True)
         pl.addWidget(aviso)
 
+        fila_botones = QHBoxLayout()
+        b_limpiar = QPushButton("Limpiar datos de prueba (mantener productos)…")
+        b_limpiar.setObjectName("peligro")
+        b_limpiar.clicked.connect(self._limpiar_manteniendo_productos)
+        fila_botones.addWidget(b_limpiar)
         b_borrar = QPushButton("Borrar todos los datos…")
         b_borrar.setObjectName("peligro")
         b_borrar.clicked.connect(self._borrar_todo)
-        pl.addWidget(b_borrar, 0, Qt.AlignmentFlag.AlignLeft)
+        fila_botones.addWidget(b_borrar)
+        fila_botones.addStretch(1)
+        pl.addLayout(fila_botones)
         self.contenido.addWidget(peligro)
 
         version = QLabel(f"DM versión {config.VERSION}")
@@ -196,6 +203,34 @@ class PaginaConfiguracion(PaginaBase):
         self.servicio.ejecutar(
             self._bc.eliminar, fila["nombre"],
             al_terminar=lambda res: self._tras(res, "Copia borrada.", recargar=True),
+        )
+
+    def _limpiar_manteniendo_productos(self) -> None:
+        if not confirmar_escribiendo(
+            self, "Limpiar datos de prueba",
+            "Borra clientes, ventas, fiados, recibos, caja, pedidos e historial. "
+            "<b>Los productos (con su stock, categorías y presentaciones) se "
+            "quedan tal cual están.</b> Primero te pedirá dónde guardar una copia "
+            "de todo (obligatorio): si no la guardas, no se borra nada.",
+            "LIMPIAR",
+        ):
+            return
+        sugerido = f"dm_antes_de_limpiar_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, "Guarda la copia obligatoria antes de limpiar", sugerido,
+            "Base de datos (*.db)")
+        if not ruta:
+            QMessageBox.information(self, "Cancelado", "No se borró nada.")
+            return
+        self.servicio.ejecutar(
+            self._bc.limpiar_manteniendo_productos, ruta,
+            al_terminar=lambda res: (
+                QMessageBox.information(
+                    self, "Listo",
+                    "Se limpiaron los datos de prueba. Los productos se conservaron. "
+                    "Cierra DM y vuelve a abrirlo.")
+                if res.get("ok") else
+                QMessageBox.warning(self, "No se borró", res.get("error", "Falló."))),
         )
 
     def _borrar_todo(self) -> None:
