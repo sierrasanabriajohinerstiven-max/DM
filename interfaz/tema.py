@@ -373,21 +373,20 @@ def qss() -> str:
     /* ---- Barra lateral ---- */
     #barraLateral {{ background: {LATERAL_FONDO}; border-right: 1px solid {BORDE}; }}
     QPushButton#navItem {{
-        background: {LATERAL_FONDO};
+        background: transparent;
         border: none;
-        border-left: 3px solid {LATERAL_FONDO};
-        border-radius: 0px;
+        border-radius: 10px;
         outline: none;
         color: {LATERAL_TEXTO};
         text-align: left;
-        padding: 13px 16px 13px 17px;
+        padding: 13px 16px;
+        margin: 2px 12px;
         font-size: {b + 1}pt;
     }}
     QPushButton#navItem:hover {{ background: {LATERAL_ACTIVO_FONDO}; color: {LATERAL_TEXTO_ACTIVO}; }}
     QPushButton#navItem:checked {{
-        background: {LATERAL_ACTIVO_FONDO};
-        color: {LATERAL_TEXTO_ACTIVO};
-        border-left: 3px solid {MARCA};
+        background: {MARCA};
+        color: #FFFFFF;
         font-weight: 600;
     }}
     QLabel#marca {{
