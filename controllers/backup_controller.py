@@ -38,6 +38,13 @@ TABLAS_ESPERADAS = {"productos", "clientes", "ventas", "deudas"}
 # solo seria una molestia.
 TABLAS_QUE_SOBREVIVEN = {"configuracion"}
 
+# Para "limpiar manteniendo productos": lo de arriba, mas el catalogo completo
+# (el producto, sus categorias y sus presentaciones). El stock vive en la
+# columna `productos.stock`, no en el historial de movimientos, asi que no
+# hace falta conservar `movimientos_inventario` para que las cantidades queden
+# intactas.
+TABLAS_DE_CATALOGO = {"productos", "categorias", "presentaciones_producto"}
+
 
 def _marca_de_tiempo() -> str:
     return datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -261,6 +268,15 @@ class BackupController:
         una copia en la carpeta de la aplicacion, por si el archivo exportado
         se pierde.
         """
+        return self._vaciar(ruta_export, TABLAS_QUE_SOBREVIVEN)
+
+    def limpiar_manteniendo_productos(self, ruta_export: str) -> dict:
+        """Igual que `borrar_todo`, pero conserva el catalogo de productos
+        (con su stock, categorias y presentaciones): borra ventas, clientes,
+        fiados, recibos, caja, pedidos e historial, nada mas."""
+        return self._vaciar(ruta_export, TABLAS_QUE_SOBREVIVEN | TABLAS_DE_CATALOGO)
+
+    def _vaciar(self, ruta_export: str, tablas_que_sobreviven: set[str]) -> dict:
         if not DB_PATH.exists():
             return {"ok": False, "error": "Todavía no hay una base de datos que borrar."}
         if not str(ruta_export).strip():
@@ -292,7 +308,7 @@ class BackupController:
                         "SELECT name FROM sqlite_master WHERE type='table' "
                         "AND name NOT LIKE 'sqlite_%'"
                     )
-                    if fila[0] not in TABLAS_QUE_SOBREVIVEN
+                    if fila[0] not in tablas_que_sobreviven
                 ]
 
                 borradas = {}
