@@ -24,7 +24,7 @@ import sys
 # el parpadeo era del compositor en pantalla de Chromium, y aquí no hay.
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QLibraryInfo, QLocale, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -47,6 +47,18 @@ def _forzar_icono_barra_tareas() -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DM.App")
 
 
+def _instalar_traduccion_qt(app: QApplication) -> None:
+    # Sin esto, los botones de los diálogos estándar (QMessageBox.question,
+    # QFileDialog, etc.) salen en inglés ("Yes"/"No"): Qt trae sus propias
+    # traducciones pero no las carga solo.
+    traductor = QTranslator(app)
+    ruta = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if traductor.load(QLocale(QLocale.Language.Spanish), "qtbase", "_", ruta):
+        app.installTranslator(traductor)
+    else:
+        log.warning("No se pudo cargar la traducción de Qt al español (ruta: %s)", ruta)
+
+
 def arrancar() -> int:
     """Crea la QApplication, aplica el tema, abre la ventana y entra al bucle.
 
@@ -56,6 +68,7 @@ def arrancar() -> int:
     _forzar_icono_barra_tareas()
 
     app = QApplication(sys.argv)
+    _instalar_traduccion_qt(app)
     app.setOrganizationName("DM")
     app.setApplicationName("DM")
     app.setApplicationDisplayName("DM")
