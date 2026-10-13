@@ -231,6 +231,7 @@ def qss() -> str:
     }}
     QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ background: {FONDO}; color: {TEXTO_TENUE}; }}
     QComboBox::drop-down {{ border: none; width: 24px; }}
+    QDateEdit::drop-down {{ border: none; width: 20px; }}
     QComboBox QAbstractItemView {{
         background: {SUPERFICIE_2};
         border: 1px solid {BORDE_FUERTE};
@@ -266,28 +267,47 @@ def qss() -> str:
         font-weight: 600;
     }}
 
-    /* ---- Calendario (del QDateEdit) ---- */
-    QCalendarWidget QWidget {{ alternate-background-color: {SUPERFICIE_2}; }}
-    QCalendarWidget QToolButton {{
-        color: #FFFFFF; background: transparent; border: none;
-        padding: 6px 10px; font-size: 10pt; font-weight: 600;
+    /* ---- Calendario (del QDateEdit) — estilo limpio tipo iOS/Material ---- */
+    QCalendarWidget {{
+        background: {SUPERFICIE};
+        border: 1px solid {BORDE_FUERTE};
+        border-radius: 14px;
     }}
-    QCalendarWidget QToolButton:hover {{ background: {MARCA}; border-radius: 6px; }}
+    QCalendarWidget QWidget {{ alternate-background-color: {SUPERFICIE}; }}
+    QCalendarWidget QToolButton {{
+        color: {TEXTO}; background: transparent; border: none;
+        border-radius: 8px;
+        padding: 6px 12px; font-size: 11pt; font-weight: 700;
+    }}
+    QCalendarWidget QToolButton:hover {{ background: {MARCA_SUAVE}; color: {MARCA_CLARA}; }}
     QCalendarWidget QToolButton::menu-indicator {{ image: none; }}
-    QCalendarWidget QMenu {{ background: {SUPERFICIE_2}; border: 1px solid {BORDE_FUERTE}; }}
+    QCalendarWidget QMenu {{
+        background: {SUPERFICIE_2}; border: 1px solid {BORDE_FUERTE}; border-radius: 10px;
+    }}
     QCalendarWidget #qt_calendar_navigationbar {{
-        background: {MARCA}; min-height: 34px;
+        background: {SUPERFICIE};
+        border-bottom: 1px solid {BORDE};
+        border-top-left-radius: 14px; border-top-right-radius: 14px;
+        min-height: 48px;
     }}
     QCalendarWidget #qt_calendar_prevmonth, QCalendarWidget #qt_calendar_nextmonth {{
-        background: transparent; border: none; min-width: 28px;
+        background: transparent; border: none; border-radius: 16px;
+        min-width: 32px; min-height: 32px; max-width: 32px; max-height: 32px;
     }}
     QCalendarWidget #qt_calendar_prevmonth:hover, QCalendarWidget #qt_calendar_nextmonth:hover {{
-        background: {MARCA_OSCURA}; border-radius: 6px;
+        background: {MARCA_SUAVE};
     }}
-    QCalendarWidget QSpinBox {{ background: {SUPERFICIE}; color: {TEXTO}; }}
+    QCalendarWidget QSpinBox {{ background: {SUPERFICIE}; color: {TEXTO}; border: none; }}
+    QCalendarWidget QTableView {{
+        background: {SUPERFICIE}; border: none; gridline-color: transparent;
+    }}
+    QCalendarWidget QHeaderView::section {{
+        background: {SUPERFICIE}; color: {TEXTO_TENUE}; border: none;
+        padding: 10px 0 6px 0; font-size: 9pt; font-weight: 700;
+    }}
     QCalendarWidget QAbstractItemView {{
         background: {SUPERFICIE}; color: {TEXTO}; outline: none;
-        selection-background-color: {MARCA}; selection-color: #FFFFFF;
+        selection-background-color: transparent; selection-color: {TEXTO};
         font-size: 10pt;
     }}
     QCalendarWidget QAbstractItemView:disabled {{ color: {TEXTO_TENUE}; }}
