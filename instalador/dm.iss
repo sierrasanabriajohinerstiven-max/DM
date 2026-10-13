@@ -4,7 +4,11 @@
 ; PyInstaller haya dejado la aplicacion en dist\DM.
 
 #define NombreApp        "DM"
+; empaquetar.py pasa la version real con /DVersionApp=X.Y.Z (la unica fuente de
+; verdad es config.VERSION); este valor es solo un respaldo si se compila a mano.
+#ifndef VersionApp
 #define VersionApp       "1.1.0"
+#endif
 #define Publicador       "DM"
 #define EjecutableApp    "DM.exe"
 
