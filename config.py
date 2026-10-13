@@ -1,19 +1,41 @@
+import os
 from pathlib import Path
 
-APP_NAME = "Stith"
+APP_NAME = "DM"
 
-# Carpeta de datos del usuario (no dentro del ejecutable empaquetado)
-DATA_DIR = Path.home() / "AppData" / "Local" / APP_NAME
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+# Version instalada. Es la unica fuente de verdad: scripts/empaquetar.py la lee
+# de aqui (con una expresion regular, sin importar este modulo) para nombrar el
+# instalador y el actualizador, y se la pasa a instalador/dm.iss por linea de
+# comandos. Subirla es lo unico que hay que hacer a mano antes de empaquetar
+# una version nueva.
+VERSION = "1.2.0"
 
-DB_PATH = DATA_DIR / "stith.db"
+
+def _carpeta_de_datos(base: Path) -> Path:
+    carpeta = base / APP_NAME
+    carpeta.mkdir(parents=True, exist_ok=True)
+    return carpeta
+
+
+# Para pruebas: si DM_DATA_DIR esta definida, todo (base y copias) va ahi y no se
+# toca ninguna carpeta real del usuario.
+_OVERRIDE = os.environ.get("DM_DATA_DIR")
+
+if _OVERRIDE:
+    DATA_DIR = Path(_OVERRIDE)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    BACKUPS_DIR = DATA_DIR / "Copias de seguridad"
+else:
+    # Carpeta de datos del usuario (no dentro del ejecutable empaquetado)
+    DATA_DIR = _carpeta_de_datos(Path.home() / "AppData" / "Local")
+    # Las copias NO pueden ir junto a la base: cuando la app corre sobre el Python
+    # de la Microsoft Store, todo lo que se escribe en AppData\Local se redirige a
+    # la carpeta interna del paquete, donde el usuario nunca las encontraria.
+    # Documentos no sufre esa redireccion, y ademas queda a la mano.
+    BACKUPS_DIR = _carpeta_de_datos(Path.home() / "Documents") / "Copias de seguridad"
+
+DB_PATH = DATA_DIR / "dm.db"
 DATABASE_URL = f"sqlite:///{DB_PATH}"
-
-# Las copias NO pueden ir junto a la base: cuando la app corre sobre el Python de
-# la Microsoft Store, todo lo que se escribe en AppData\Local se redirige a la
-# carpeta interna del paquete, donde el usuario nunca las encontraria. Documentos
-# no sufre esa redireccion, y ademas queda a la mano y se sincroniza si hay nube.
-BACKUPS_DIR = Path.home() / "Documents" / APP_NAME / "Copias de seguridad"
 
 # Copias automaticas que se conservan antes de ir borrando las mas viejas. Las
 # manuales, las importadas y las previas a una restauracion nunca se borran solas.
@@ -22,11 +44,11 @@ BACKUPS_AUTOMATICAS_A_CONSERVAR = 15
 # Datos que salen impresos en el membrete de cada factura.
 # Es lo unico fijo de la plantilla: el resto de campos se llenan desde la venta.
 EMPRESA = {
-    "nombre": "STITH",
+    "nombre": "DM",
     "lema": "",
     "ciudad": "Vélez, Santander",
-    "direccion": "Limoncito",
-    "telefonos": ["3124447142"],
+    "direccion": "",
+    "telefonos": ["+57 312 444 7142"],
     "nit": "",
     "legal": [
         "Gracias por su compra.",
@@ -36,9 +58,10 @@ EMPRESA = {
     ],
 }
 
-# Dias que tiene un cliente para pagar un fiado, mientras nadie lo haya cambiado
-# desde la aplicacion. El valor en uso vive en la tabla de configuracion; este es
-# solo el punto de partida de una base recien creada.
+# Dias que tiene un cliente para pagar un fiado. De aqui sale la fecha de
+# vencimiento y el semaforo de colores del listado de clientes deudores. No es
+# un ajuste de la aplicacion (ver controllers/configuracion_controller.py):
+# para cambiarlo hay que tocar este numero y volver a generar el instalador.
 DIAS_PLAZO_FIADO = 15
 
 # Texto legal del listado de clientes deudores. Dice otra cosa que el de la factura:

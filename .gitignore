@@ -22,3 +22,6 @@ Thumbs.db
 build/
 dist/
 *.zip
+
+# Copia personal del logo anterior (git ya guarda el histórico de assets/)
+_respaldo_logo/

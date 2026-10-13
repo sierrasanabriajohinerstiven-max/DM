@@ -25,20 +25,25 @@ TIPOS = {
     "previa": "Previa a restaurar",
 }
 
-# Tablas que debe tener un archivo para aceptarlo como base de Stith. Sin esta
+# Prefijo de nombre de las copias: dm_tipo_AAAA-MM-DD_HHMMSS.db
+PREFIJOS_COPIA = ("dm",)
+PREFIJO_NUEVO = "dm"
+
+# Tablas que debe tener un archivo para aceptarlo como base valida. Sin esta
 # comprobacion, importar el .db equivocado dejaria el programa en un estado roto.
 TABLAS_ESPERADAS = {"productos", "clientes", "ventas", "deudas"}
 
-# Lo unico que sobrevive a un borrado total.
-#
-# "usuarios" no es negociable: las cuentas solo se crean con
-# scripts/crear_usuario.py y main.py no siembra ninguna, asi que vaciar esa
-# tabla dejaria al usuario fuera de su propia aplicacion, con la terminal como
-# unica salida.
-#
-# "configuracion" son ajustes del negocio (plazo de los fiados), no datos del
-# dia a dia: perderlos solo seria una molestia.
-TABLAS_QUE_SOBREVIVEN = {"usuarios", "configuracion"}
+# Lo unico que sobrevive a un borrado total: "configuracion", la tabla generica
+# de ajustes del negocio (clave/valor). No son datos del dia a dia: perderlos
+# solo seria una molestia.
+TABLAS_QUE_SOBREVIVEN = {"configuracion"}
+
+# Para "limpiar manteniendo productos": lo de arriba, mas el catalogo completo
+# (el producto, sus categorias y sus presentaciones). El stock vive en la
+# columna `productos.stock`, no en el historial de movimientos, asi que no
+# hace falta conservar `movimientos_inventario` para que las cantidades queden
+# intactas.
+TABLAS_DE_CATALOGO = {"productos", "categorias", "presentaciones_producto"}
 
 
 def _marca_de_tiempo() -> str:
@@ -51,7 +56,7 @@ def _ruta_libre(carpeta: Path, tipo: str) -> Path:
     La marca de tiempo llega solo al segundo, asi que dos copias seguidas
     caerian en el mismo nombre y una borraria a la otra sin avisar.
     """
-    base = f"stith_{tipo}_{_marca_de_tiempo()}"
+    base = f"{PREFIJO_NUEVO}_{tipo}_{_marca_de_tiempo()}"
     destino = carpeta / f"{base}.db"
     intento = 2
     while destino.exists():
@@ -75,7 +80,7 @@ def _copiar_base(origen: Path, destino: Path) -> None:
 
 
 def _fecha_de_nombre(archivo: Path) -> datetime | None:
-    """Fecha a partir del nombre (stith_tipo_AAAA-MM-DD_HHMMSS).
+    """Fecha a partir del nombre (dm_tipo_AAAA-MM-DD_HHMMSS).
 
     No se usa la fecha del sistema de archivos porque al importar se conserva la
     del archivo de origen, y la fila mostraria una fecha distinta a la de su
@@ -91,7 +96,7 @@ def _fecha_de_nombre(archivo: Path) -> datetime | None:
         return None
 
 
-def _es_base_de_stith(ruta: Path) -> bool:
+def _es_base_valida(ruta: Path) -> bool:
     try:
         con = sqlite3.connect(f"file:{ruta}?mode=ro", uri=True)
         try:
@@ -120,7 +125,8 @@ class BackupController:
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
 
         copias = []
-        for archivo in BACKUPS_DIR.glob("stith_*.db"):
+        archivos = [a for p in PREFIJOS_COPIA for a in BACKUPS_DIR.glob(f"{p}_*.db")]
+        for archivo in archivos:
             partes = archivo.stem.split("_")
             tipo = partes[1] if len(partes) > 1 and partes[1] in TIPOS else "manual"
             info = archivo.stat()
@@ -190,8 +196,8 @@ class BackupController:
         origen = BACKUPS_DIR / nombre
         if not origen.exists():
             return {"ok": False, "error": "Esa copia ya no existe."}
-        if not _es_base_de_stith(origen):
-            return {"ok": False, "error": "Ese archivo no es una base de datos de Stith."}
+        if not _es_base_valida(origen):
+            return {"ok": False, "error": "Ese archivo no es una base de datos de DM."}
 
         previa = self.crear("previa")
         if not previa["ok"]:
@@ -236,10 +242,10 @@ class BackupController:
         origen = Path(ruta_origen)
         if not origen.exists():
             return {"ok": False, "error": "No se encontró el archivo."}
-        if not _es_base_de_stith(origen):
+        if not _es_base_valida(origen):
             return {
                 "ok": False,
-                "error": "Ese archivo no es una base de datos de Stith, así que no se importó.",
+                "error": "Ese archivo no es una base de datos de DM, así que no se importó.",
             }
 
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
@@ -254,7 +260,7 @@ class BackupController:
     # ------------------------------------------------------------------ vaciar
 
     def borrar_todo(self, ruta_export: str) -> dict:
-        """Deja la base como recien instalada, conservando usuarios y ajustes.
+        """Deja la base como recien instalada, conservando los ajustes.
 
         La exportacion no es un extra: es la condicion para borrar. Si falla
         (ruta invalida, USB sin espacio, permisos) no se toca ni una fila, para
@@ -262,6 +268,15 @@ class BackupController:
         una copia en la carpeta de la aplicacion, por si el archivo exportado
         se pierde.
         """
+        return self._vaciar(ruta_export, TABLAS_QUE_SOBREVIVEN)
+
+    def limpiar_manteniendo_productos(self, ruta_export: str) -> dict:
+        """Igual que `borrar_todo`, pero conserva el catalogo de productos
+        (con su stock, categorias y presentaciones): borra ventas, clientes,
+        fiados, recibos, caja, pedidos e historial, nada mas."""
+        return self._vaciar(ruta_export, TABLAS_QUE_SOBREVIVEN | TABLAS_DE_CATALOGO)
+
+    def _vaciar(self, ruta_export: str, tablas_que_sobreviven: set[str]) -> dict:
         if not DB_PATH.exists():
             return {"ok": False, "error": "Todavía no hay una base de datos que borrar."}
         if not str(ruta_export).strip():
@@ -293,7 +308,7 @@ class BackupController:
                         "SELECT name FROM sqlite_master WHERE type='table' "
                         "AND name NOT LIKE 'sqlite_%'"
                     )
-                    if fila[0] not in TABLAS_QUE_SOBREVIVEN
+                    if fila[0] not in tablas_que_sobreviven
                 ]
 
                 borradas = {}

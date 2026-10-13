@@ -1,16 +1,26 @@
-"""Empaqueta Stith: ejecutable, instalador y (si se pide) un ZIP cifrado.
+"""Empaqueta DM: ejecutable, instalador, actualizador y (si se pide) un ZIP.
 
-    python scripts\\empaquetar.py              -> ejecutable + instalador
-    python scripts\\empaquetar.py --zip        -> ademas, un ZIP cifrado
-    python scripts\\empaquetar.py --solo-exe   -> solo el ejecutable
+    python scripts\\empaquetar.py                  -> ejecutable + instalador + actualizador
+    python scripts\\empaquetar.py --solo-exe        -> solo el ejecutable
+    python scripts\\empaquetar.py --solo-actualizador -> ejecutable + actualizador, sin instalador
+    python scripts\\empaquetar.py --zip             -> ademas, un ZIP cifrado del instalador
+
+El actualizador (`DM_Actualizar-X.Y.Z.exe`) es para cuando ya hay una version
+instalada y solo cambio: lleva adentro los archivos nuevos y, al abrirse, los
+copia sobre la instalacion existente sin tocar la base de datos ni las copias
+de seguridad. Para una maquina nueva sigue haciendo falta el instalador normal.
+
+La version sale de `config.VERSION` (una sola vez, ahi) y se usa para nombrar
+el instalador y el actualizador. Subirla antes de empaquetar una version nueva.
 
 La contrasena del ZIP NO esta escrita aqui a proposito. Se toma de la variable
-de entorno STITH_ZIP_PASSWORD y, si no esta, se pide por teclado sin mostrarla.
+de entorno DM_ZIP_PASSWORD y, si no esta, se pide por teclado sin mostrarla.
 Dejarla en el codigo la habria metido en el repositorio para siempre, y en el
 historial de git no se puede borrar de verdad.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,7 +29,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 DIST = RAIZ / "dist"
-APP = DIST / "Stith"
+APP = DIST / "DM"
 PYTHON = RAIZ / "venv" / "Scripts" / "python.exe"
 
 # Inno Setup se instala en Archivos de programa o, si se instalo "solo para mi"
@@ -35,17 +45,27 @@ def paso(texto: str) -> None:
     print(f"\n=== {texto} ===")
 
 
+def leer_version() -> str:
+    """Lee config.VERSION sin importar el modulo (evita arrastrar PySide6 y
+    demas dependencias pesadas solo para empaquetar)."""
+    texto = (RAIZ / "config.py").read_text(encoding="utf-8")
+    m = re.search(r'^VERSION\s*=\s*"([^"]+)"', texto, re.MULTILINE)
+    if not m:
+        raise SystemExit("No encontré VERSION en config.py")
+    return m.group(1)
+
+
 def construir_ejecutable() -> None:
     paso("Compilando el ejecutable con PyInstaller")
     # --noconfirm para que no pregunte al sobrescribir una compilacion anterior.
     subprocess.run(
-        [str(PYTHON), "-m", "PyInstaller", "Stith.spec", "--noconfirm"],
+        [str(PYTHON), "-m", "PyInstaller", "DM.spec", "--noconfirm"],
         cwd=RAIZ,
         check=True,
     )
-    if not (APP / "Stith.exe").exists():
-        raise SystemExit("PyInstaller termino pero no aparecio dist\\Stith\\Stith.exe")
-    print(f"Listo: {APP / 'Stith.exe'}")
+    if not (APP / "DM.exe").exists():
+        raise SystemExit("PyInstaller termino pero no aparecio dist\\DM\\DM.exe")
+    print(f"Listo: {APP / 'DM.exe'}")
 
 
 def buscar_iscc() -> Path | None:
@@ -55,7 +75,7 @@ def buscar_iscc() -> Path | None:
     return None
 
 
-def construir_instalador() -> Path | None:
+def construir_instalador(version: str) -> Path | None:
     paso("Generando el instalador con Inno Setup")
     iscc = buscar_iscc()
     if iscc is None:
@@ -65,8 +85,11 @@ def construir_instalador() -> Path | None:
         )
         return None
 
-    subprocess.run([str(iscc), str(RAIZ / "instalador" / "stith.iss")], check=True)
-    instaladores = sorted(DIST.glob("StithInstalador-*.exe"))
+    subprocess.run(
+        [str(iscc), f"/DVersionApp={version}", str(RAIZ / "instalador" / "dm.iss")],
+        check=True,
+    )
+    instaladores = sorted(DIST.glob("DMInstalador-*.exe"))
     if not instaladores:
         raise SystemExit("Inno Setup termino pero no aparecio el instalador")
     print(f"Listo: {instaladores[-1]}")
@@ -83,6 +106,20 @@ def construir_instalador() -> Path | None:
     return instaladores[-1]
 
 
+def construir_actualizador(version: str) -> Path | None:
+    paso("Generando el actualizador (para instalaciones ya existentes)")
+    subprocess.run(
+        [str(PYTHON), "-m", "PyInstaller", "actualizador/actualizador.spec", "--noconfirm"],
+        cwd=RAIZ,
+        check=True,
+    )
+    esperado = DIST / f"DM_Actualizar-{version}.exe"
+    if not esperado.exists():
+        raise SystemExit(f"PyInstaller termino pero no aparecio {esperado}")
+    print(f"Listo: {esperado}")
+    return esperado
+
+
 def comprimir_cifrado(objetivo: Path) -> None:
     paso("Comprimiendo en un ZIP cifrado")
     try:
@@ -93,7 +130,7 @@ def comprimir_cifrado(objetivo: Path) -> None:
             "  venv\\Scripts\\python -m pip install pyzipper"
         )
 
-    clave = os.environ.get("STITH_ZIP_PASSWORD") or getpass(
+    clave = os.environ.get("DM_ZIP_PASSWORD") or getpass(
         "Contrasena para el ZIP (no se muestra): "
     )
     if not clave:
@@ -120,7 +157,10 @@ def main() -> None:
         raise SystemExit(f"No encuentro el Python del entorno en {PYTHON}")
 
     solo_exe = "--solo-exe" in sys.argv
+    solo_actualizador = "--solo-actualizador" in sys.argv
     con_zip = "--zip" in sys.argv
+    version = leer_version()
+    print(f"Versión: {version}")
 
     if DIST.exists():
         paso("Limpiando compilaciones anteriores")
@@ -129,14 +169,21 @@ def main() -> None:
     construir_ejecutable()
 
     instalador = None
+    actualizador = None
     if not solo_exe:
-        instalador = construir_instalador()
+        actualizador = construir_actualizador(version)
+        if not solo_actualizador:
+            instalador = construir_instalador(version)
 
-    if con_zip:
-        comprimir_cifrado(instalador if instalador else APP)
+    if con_zip and instalador:
+        comprimir_cifrado(instalador)
 
     paso("Terminado")
     print(f"Resultados en {DIST}")
+    if instalador:
+        print(f"  Instalador (para una maquina nueva):    {instalador.name}")
+    if actualizador:
+        print(f"  Actualizador (para una ya instalada):   {actualizador.name}")
 
 
 if __name__ == "__main__":

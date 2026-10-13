@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Integer, String, ForeignKey, Enum, Boolean
+from sqlalchemy import Integer, String, Enum, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -27,8 +27,13 @@ class Cliente(Base):
 
     # Nombre completo (natural) o nombre de la empresa
     nombre: Mapped[str] = mapped_column(String(150), nullable=False)
-    tipo_documento: Mapped[TipoDocumento] = mapped_column(Enum(TipoDocumento), nullable=False)
-    identificacion: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)
+
+    # El documento es OPCIONAL: en una tienda de barrio, de la mayoría de
+    # clientes solo se sabe el nombre y el teléfono. Si se pone, no puede
+    # repetirse (el índice único deja pasar varios sin documento porque en
+    # SQLite dos NULL no chocan entre sí).
+    tipo_documento: Mapped[TipoDocumento | None] = mapped_column(Enum(TipoDocumento), nullable=True)
+    identificacion: Mapped[str | None] = mapped_column(String(30), nullable=True, unique=True)
 
     telefono: Mapped[str] = mapped_column(String(30), nullable=False)
     telefono_alterno: Mapped[str | None] = mapped_column(String(30), nullable=True)
@@ -49,16 +54,17 @@ class Cliente(Base):
 
     # Ubicacion. Solo obligatoria para reparto a domicilio: un cliente de
     # mostrador (la mayoria en una tienda de barrio) no tiene por que traer
-    # direccion registrada solo para poder venderle.
-    departamento: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # direccion registrada solo para poder venderle. Todo texto libre, escrito
+    # a mano: no hay catalogo de lugares.
     municipio: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    centro_poblado: Mapped[str | None] = mapped_column(String(150), nullable=True)
-    corregimiento: Mapped[str | None] = mapped_column(String(150), nullable=True)
     barrio: Mapped[str | None] = mapped_column(String(150), nullable=True)
     direccion: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    referencia: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    # Opcional: un cliente de mostrador sin reparto no necesita zona.
-    zona_id: Mapped[int | None] = mapped_column(ForeignKey("zonas.id"), nullable=True)
+    # Etiqueta libre para agrupar clientes ("centro", "vereda tal"), no una fila
+    # de un catalogo.
+    zona: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
-    zona: Mapped["Zona"] = relationship(back_populates="clientes")
+    # Notas libres, sobre todo para tiendas mayoristas ("compra los martes",
+    # "plazo 30 dias", "solo efectivo"...).
+    notas: Mapped[str | None] = mapped_column(String(400), nullable=True)
+
     deudas: Mapped[list["Deuda"]] = relationship(back_populates="cliente")

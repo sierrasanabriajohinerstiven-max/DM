@@ -38,8 +38,6 @@ LEGAL_ABONO = [
     "Este documento no tiene efectos tributarios y no reemplaza la factura de venta.",
     "Conserve este documento, es la prueba de su abono y puede ser requerido para "
     "cualquier verificación.",
-    "Responsable de IVA - Actividad económica principal: Fabricación y comercialización "
-    "de jabones y detergentes.",
 ]
 
 
@@ -252,14 +250,14 @@ class ReciboController:
                 session.commit()
 
             antes, despues = self._deuda_alrededor_del_abono(session, abono)
-            ciudad = f"{cliente.municipio} ({cliente.departamento})" if cliente.municipio else ""
+            ciudad = cliente.municipio or ""
 
             return self._documento_abono(
                 consecutivo=abono.consecutivo,
                 fecha=abono.fecha,
                 quien={
                     "nombre": cliente.nombre,
-                    "documento": cliente.identificacion,
+                    "documento": cliente.identificacion or "",
                     "telefono": cliente.telefono or "",
                     "ciudad": ciudad,
                     "barrio": cliente.barrio or "",
