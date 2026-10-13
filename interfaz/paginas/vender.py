@@ -338,6 +338,7 @@ class PaginaVender(PaginaBase):
         self._efectivo.valueChanged.connect(self._pago_editado)
         fila_pago.addWidget(self._efectivo)
 
+        fila_pago.addSpacing(24)
         self._lbl_transfer = QLabel("y transferencia")
         fila_pago.addWidget(self._lbl_transfer)
         self._transfer = SpinPesos(maximo=999_999_999, paso=1000)
@@ -345,6 +346,7 @@ class PaginaVender(PaginaBase):
         self._transfer.valueChanged.connect(self._pago_editado)
         fila_pago.addWidget(self._transfer)
 
+        fila_pago.addSpacing(24)
         self._btn_pago_exacto = QPushButton("Pago justo")
         self._btn_pago_exacto.setObjectName("enlace")
         self._btn_pago_exacto.setToolTip("Poner el efectivo igual al total")
