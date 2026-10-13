@@ -3,6 +3,13 @@ from pathlib import Path
 
 APP_NAME = "DM"
 
+# Version instalada. Es la unica fuente de verdad: scripts/empaquetar.py la lee
+# de aqui (con una expresion regular, sin importar este modulo) para nombrar el
+# instalador y el actualizador, y se la pasa a instalador/dm.iss por linea de
+# comandos. Subirla es lo unico que hay que hacer a mano antes de empaquetar
+# una version nueva.
+VERSION = "1.2.0"
+
 
 def _carpeta_de_datos(base: Path) -> Path:
     carpeta = base / APP_NAME
