@@ -13,7 +13,7 @@ from sqlalchemy.orm import joinedload
 from config import EMPRESA
 from database.db import SessionLocal
 from models.abono_cliente import AbonoCliente
-from models.deuda import Deuda
+from models.deuda import Deuda, EstadoDeuda
 from models.consecutivo import siguiente_numero, siguiente_numero_listado
 from models.recibo import Recibo, TipoRecibo
 from models.venta import Venta, TipoPago
@@ -94,12 +94,13 @@ class ReciboController:
                 consulta = consulta.filter(Recibo.fecha <= fin)
 
             recibos = consulta.order_by(Recibo.numero.desc()).all()
+            pendientes = self._pendiente_por_venta(session)
 
             forma_pago = ETIQUETAS_PAGO.get(TipoPago(filtros["tipo_pago"])) if filtros.get("tipo_pago") else None
 
             resultado = []
             for r in recibos:
-                fila = self._fila(r)
+                fila = self._fila(r, pendientes)
                 if fila is None:
                     continue
                 if forma_pago and fila["forma_pago"] != forma_pago:
@@ -108,7 +109,24 @@ class ReciboController:
 
             return resultado
 
-    def _fila(self, recibo: Recibo) -> dict | None:
+    @staticmethod
+    def _pendiente_por_venta(session) -> dict[int, float]:
+        """Lo que todavia se debe de cada venta, sacado de las deudas vivas (las
+        mismas que ve la cartera). Calcularlo como 'total menos lo cobrado al vender'
+        dejaba la factura con su saldo completo aunque el cliente ya la hubiera
+        pagado con abonos."""
+        filas = (
+            session.query(
+                Deuda.venta_id,
+                func.sum(Deuda.cantidad * Deuda.precio_unitario - Deuda.monto_pagado),
+            )
+            .filter(Deuda.estado == EstadoDeuda.PENDIENTE, Deuda.venta_id.isnot(None))
+            .group_by(Deuda.venta_id)
+            .all()
+        )
+        return {venta_id: round(float(saldo or 0), 2) for venta_id, saldo in filas}
+
+    def _fila(self, recibo: Recibo, pendientes: dict[int, float]) -> dict | None:
         base = {
             "numero": f"{recibo.numero:04d}",
             "numero_crudo": recibo.numero,
@@ -125,7 +143,10 @@ class ReciboController:
             if venta is None:
                 return None  # la venta se borro; el numero queda usado pero sin detalle
             total = sum(d.cantidad * d.precio_unitario for d in venta.detalles)
+            # "recibido" es lo cobrado AL VENDER; los abonos posteriores bajan el
+            # "pendiente" (ver _pendiente_por_venta), no este numero.
             recibido = venta.monto_efectivo + venta.monto_electronico
+            pendiente = max(0.0, pendientes.get(venta.id, 0.0))
             return {
                 **base,
                 "contraparte": venta.cliente.nombre,
@@ -134,7 +155,7 @@ class ReciboController:
                 "unidades": sum(d.cantidad for d in venta.detalles),
                 "total": round(total, 2),
                 "recibido": round(recibido, 2),
-                "pendiente": round(max(0.0, total - recibido), 2),
+                "pendiente": pendiente if pendiente > 0.01 else 0.0,
             }
 
         # Un abono no mueve mercancia: mueve plata en sentido contrario. Se lista

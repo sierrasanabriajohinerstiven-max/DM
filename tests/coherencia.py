@@ -41,6 +41,75 @@ def _pendiente_factura(c, consecutivo) -> float:
     return fila["pendiente"]
 
 
+# ============================================================ K1
+def escenario_k1():
+    """El 'pendiente' de una factura baja cuando el cliente abona, y coincide con la cartera."""
+    c = _preparar()
+    dc = c["dc"]
+    v = _vender(c, "Ana", 10, 4000)            # debe 6.000
+    n = v["consecutivo"]
+    revisar(casi(_pendiente_factura(c, n), 6000, 0.01), f"al vender: pendiente 6.000 ({_pendiente_factura(c, n)})")
+
+    dc.registrar_abono_general(c["cli"]["Ana"], 2500)
+    cartera = dc.listar_deudores()[0]["monto"]
+    revisar(casi(cartera, 3500, 0.01), f"tras abonar 2.500 la cartera dice 3.500 ({cartera})")
+    revisar(casi(_pendiente_factura(c, n), 3500, 0.01),
+            f"y el listado de facturas tambien dice 3.500 ({_pendiente_factura(c, n)})")
+
+    dc.registrar_abono_general(c["cli"]["Ana"], 3500)
+    revisar(dc.listar_deudores() == [], "tras saldar, la cartera queda vacia")
+    revisar(_pendiente_factura(c, n) == 0, f"y la factura ya no figura con saldo ({_pendiente_factura(c, n)})")
+
+
+# ============================================================ K2
+def escenario_k2():
+    """Deuda total, facturado y recaudado: todos los caminos dan el mismo numero."""
+    c = _preparar()
+    dc, rc, dash = c["dc"], c["rc"], c["dash"]
+    _vender(c, "Ana", 10, 10000)               # contado 10.000
+    _vender(c, "Ana", 20, 5000)                # credito 20.000, pago 5.000 -> debe 15.000
+    _vender(c, "Beto", 8, 0)                   # credito 8.000, debe 8.000
+    _vender(c, "Cami", 12, 12000, 0)           # contado 12.000
+    _vender(c, None, 3, 1500, 1500)            # mostrador mixto 3.000
+    dc.registrar_abono_general(c["cli"]["Ana"], 3000)   # Ana debe 12.000
+    dc.registrar_abono_general(c["cli"]["Beto"], 8000)  # Beto salda
+
+    # --- lo que se debe, por todos los caminos
+    deudores = dc.listar_deudores()
+    por_cartera = sum(d["monto"] for d in deudores)
+    por_dashboard = dash.resumen()["deudas_pendientes"]["monto"]
+    por_listado = dc.datos_listado_deudores()["total_cartera"]
+    por_cliente = sum(g["monto"] for d in deudores for g in dc.listar_deudas_por_cliente(d["id"]))
+    por_facturas = sum(f["pendiente"] for f in rc.listar({"tipo": "venta"}))
+    for nombre, valor in (("dashboard", por_dashboard), ("listado de cartera impreso", por_listado),
+                          ("suma por cliente", por_cliente), ("listado de facturas", por_facturas)):
+        revisar(casi(valor, por_cartera, 0.01), f"deuda total segun {nombre} = cartera ({valor} vs {por_cartera})")
+    revisar(casi(por_cartera, 12000, 0.01), f"y es la esperada: 12.000 ({por_cartera})")
+
+    # --- lo facturado y lo recaudado del mes
+    facturas = rc.listar({"tipo": "venta"})
+    facturado = sum(f["total"] for f in facturas)
+    resumen = dash.resumen()
+    revisar(casi(resumen["ventas_mes"]["monto"], facturado, 0.01) and casi(facturado, 53000, 0.01),
+            f"facturado del mes: dashboard = listado = 53.000 ({resumen['ventas_mes']['monto']} / {facturado})")
+    # Los abonos se leen de su tabla: su recibo solo existe cuando se imprime.
+    from database.db import SessionLocal
+    from models.abono_cliente import AbonoCliente
+    with SessionLocal() as s:
+        abonos = sum(a.monto for a in s.query(AbonoCliente).all())
+    recibido_al_vender = sum(f["recibido"] for f in facturas)
+    revisar(casi(resumen["dinero_recaudado_mes"], recibido_al_vender + abonos, 0.01),
+            f"recaudado del mes = lo cobrado al vender + los abonos ({resumen['dinero_recaudado_mes']} vs {recibido_al_vender + abonos})")
+
+    # --- conservacion: facturado = recibido + abonado + pendiente
+    revisar(casi(facturado, recibido_al_vender + abonos + por_cartera, 0.01),
+            f"conservacion: facturado = recibido + abonos + pendiente ({facturado} vs {recibido_al_vender + abonos + por_cartera})")
+    revisar(c["vc"].historial_cliente(c["cli"]["Ana"])[0]["total"] in (10000, 20000), "el historial del cliente trae los totales de cada factura")
+    total_historial = sum(h["total"] for n in c["cli"].values() for h in c["vc"].historial_cliente(n))
+    mostrador = sum(f["total"] for f in facturas if f["contraparte"] == "Cliente de mostrador")
+    revisar(casi(total_historial + mostrador, facturado, 0.01), "la suma de los historiales por cliente (+ mostrador) = lo facturado")
+
+
 # ============================================================ K3
 def escenario_k3():
     """El saldo impreso en el recibo de abono coincide con la cartera de ese momento."""
@@ -62,6 +131,8 @@ def escenario_k3():
 
 
 ESCENARIOS = {
+    "k1": ("K1  Pendiente de la factura vs cartera", escenario_k1),
+    "k2": ("K2  Deuda, facturado y recaudado por todos los caminos", escenario_k2),
     "k3": ("K3  Saldo del recibo de abono vs cartera", escenario_k3),
 }
 
