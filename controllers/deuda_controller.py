@@ -308,19 +308,24 @@ class DeudaController:
 
             restante = monto
             hoy = date.today()
+            ventas_tocadas: set[int | None] = set()
             for d in lineas:
                 if restante <= 0.01:
                     break
                 aplicar = min(restante, _pendiente(d))
                 d.monto_pagado += aplicar
                 restante -= aplicar
+                ventas_tocadas.add(d.venta_id)
                 if _pendiente(d) <= 0.01:
                     d.estado = EstadoDeuda.PAGADA
                     d.fecha_pago = hoy
 
+            # Si el abono repartio plata entre varias facturas no se le puede
+            # atribuir a una sola: venta_id queda en None y el recibo habla de la
+            # cuenta completa del cliente (ver ReciboController).
             abono = AbonoCliente(
                 cliente_id=cliente_id,
-                venta_id=lineas[0].venta_id,
+                venta_id=next(iter(ventas_tocadas)) if len(ventas_tocadas) == 1 else None,
                 fecha=datetime.now(),
                 monto=monto,
                 observaciones=(observaciones or "").strip() or None,
