@@ -265,11 +265,45 @@ def escenario_v4():
     revisar(cj.eliminar(99999).get("ok") is False, "borrar un apunte inexistente avisa")
 
 
+# ============================================================ V5 abonos
+def escenario_v5():
+    """Abonos invalidos, repetidos y contra deudas que no existen."""
+    c = _preparar()
+    vc, dc, pid, cli = c["vc"], c["dc"], c["pid"], c["cli"]
+    vc.crear_venta_directa(cli, 0, 0, [_item(pid, cantidad=2)])    # debe 7.600
+    grupo = dc.listar_deudas_por_cliente(cli)[0]
+    _fijar()
+    antes = _estado()
+
+    for nombre, monto in (("NaN", NAN), ("infinito", INF), ("cero", 0), ("negativo", -5),
+                          ("texto", "abc")):
+        _rechaza(dc.registrar_abono(cli, grupo["id"], monto), antes, f"abono con monto {nombre}")
+        _rechaza(dc.registrar_abono_general(cli, monto), antes, f"abono general con monto {nombre}")
+
+    _rechaza(dc.registrar_abono(cli, "venta-abc", 100), antes, "abono a un grupo ilegible")
+    _rechaza(dc.registrar_abono(cli, "otra-cosa", 100), antes, "abono a un grupo desconocido")
+    _rechaza(dc.registrar_abono(cli, "venta-99999", 100), antes, "abono a una venta que no existe")
+    _rechaza(dc.registrar_abono(99999, grupo["id"], 100), antes, "abono de un cliente que no existe")
+    _rechaza(dc.registrar_abono_general(99999, 100), antes, "abono general de un cliente que no existe")
+    _rechaza(dc.registrar_abono(cli, grupo["id"], 7601), antes, "abono mayor a la deuda")
+    _rechaza(dc.registrar_abono_general(cli, 7601), antes, "abono general mayor a la deuda")
+
+    # Abono repetido por accidente (doble clic): el segundo no puede pasar de lo pendiente.
+    r1 = dc.registrar_abono(cli, grupo["id"], 7600)
+    revisar(r1.get("ok"), "el abono exacto salda la deuda")
+    _fijar()
+    antes2 = _estado()
+    r2 = dc.registrar_abono(cli, grupo["id"], 7600)
+    _rechaza(r2, antes2, "el mismo abono repetido (la deuda ya esta saldada)")
+    revisar(dc.listar_deudores() == [], "ya no hay deudores")
+
+
 ESCENARIOS = {
     "v1": ("V1  Ventas con datos invalidos", escenario_v1),
     "v2": ("V2  Inventario con datos invalidos", escenario_v2),
     "v3": ("V3  Productos con datos invalidos", escenario_v3),
     "v4": ("V4  Caja con datos invalidos", escenario_v4),
+    "v5": ("V5  Abonos invalidos y repetidos", escenario_v5),
 }
 
 if __name__ == "__main__":
