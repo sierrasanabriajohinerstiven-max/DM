@@ -12,6 +12,7 @@ class TipoAccionHistorial(enum.Enum):
     ABONO_CLIENTE = "abono_cliente"
     PRODUCCION = "produccion"
     AJUSTE_INVENTARIO = "ajuste_inventario"
+    DEVOLUCION = "devolucion"
 
 
 class HistorialAccion(Base):

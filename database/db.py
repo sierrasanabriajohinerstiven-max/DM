@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from sqlalchemy import create_engine, event
@@ -5,7 +6,13 @@ from sqlalchemy.orm import sessionmaker
 
 from config import DATABASE_URL
 
-engine = create_engine(DATABASE_URL)
+log = logging.getLogger("dm.db")
+
+# hide_parameters: cuando una consulta falla, SQLAlchemy pega en el mensaje los valores
+# que llevaba (nombre, telefono y documento de un cliente, por ejemplo) y ese mensaje
+# acaba en registro.log. El tipo de error y la consulta se conservan, que es lo que
+# sirve para diagnosticar.
+engine = create_engine(DATABASE_URL, hide_parameters=True)
 
 
 @event.listens_for(engine, "connect")
@@ -36,8 +43,10 @@ def init_db():
     import models.notificacion_stock  # noqa: F401
     import models.apunte_caja  # noqa: F401
     import models.pedido  # noqa: F401
+    import models.devolucion  # noqa: F401
 
     Base.metadata.create_all(engine)
+    _descartar_migraciones_interrumpidas()
     _migrar_columnas_nuevas()
     _migrar_asignaciones_sin_unique()
     _migrar_ventas_sin_vendedor()
@@ -48,6 +57,95 @@ def init_db():
     _migrar_clientes_notas()
     _migrar_quitar_usuarios()
     _migrar_quitar_columnas_reparto()
+    _migrar_devoluciones()       # despues de las reconstrucciones de tablas: se llevarian estas columnas
+    _crear_indices()      # al final: las migraciones que reconstruyen una tabla se llevan sus indices
+
+    problemas = verificar_integridad()
+    if problemas["integridad"] or problemas["referencias_rotas"]:
+        log.error("La base tiene problemas de integridad tras arrancar: %s", problemas)
+
+
+# SQLite no crea indices para las claves foraneas. Sin ellos, mirar las compras o
+# las deudas de UN cliente recorria toda la tabla de ventas/deudas (con 30.000
+# ventas, ~50 ms por cliente) y el libro de movimientos de un producto, todo el libro.
+# (nombre, tabla, columnas). Se crean con IF NOT EXISTS, en cada arranque.
+_INDICES = (
+    ("ix_ventas_cliente_id", "ventas", "cliente_id"),
+    ("ix_ventas_fecha", "ventas", "fecha"),
+    ("ix_venta_detalle_venta_id", "venta_detalle", "venta_id"),
+    ("ix_venta_detalle_producto_id", "venta_detalle", "producto_id"),
+    ("ix_deudas_cliente_estado", "deudas", "cliente_id, estado"),
+    ("ix_deudas_venta_id", "deudas", "venta_id"),
+    ("ix_movimientos_producto_id", "movimientos_inventario", "producto_id"),
+    ("ix_abonos_cliente_cliente_id", "abonos_cliente", "cliente_id"),
+    ("ix_abonos_cliente_fecha", "abonos_cliente", "fecha"),
+    ("ix_recibos_venta_id", "recibos", "venta_id"),
+    ("ix_recibos_abono_cliente_id", "recibos", "abono_cliente_id"),
+)
+
+
+def _migrar_devoluciones() -> None:
+    """Columnas nuevas de las devoluciones en tablas que ya existian. Las tablas
+    'devoluciones' y 'devolucion_detalle' las crea create_all. Va despues de las
+    migraciones que reconstruyen 'deudas' y 'recibos' con una lista fija de columnas:
+    si fuera antes, esas reconstrucciones se llevarian estas columnas."""
+    with engine.connect() as conn:
+        deudas = {f[1] for f in conn.exec_driver_sql("PRAGMA table_info(deudas)")}
+        if "monto_devuelto" not in deudas:
+            conn.exec_driver_sql("ALTER TABLE deudas ADD COLUMN monto_devuelto FLOAT NOT NULL DEFAULT 0")
+        recibos = {f[1] for f in conn.exec_driver_sql("PRAGMA table_info(recibos)")}
+        if "devolucion_id" not in recibos:
+            conn.exec_driver_sql(
+                "ALTER TABLE recibos ADD COLUMN devolucion_id INTEGER REFERENCES devoluciones(id)"
+            )
+        conn.commit()
+
+
+def _crear_indices() -> None:
+    with engine.connect() as conn:
+        for nombre, tabla, columnas in _INDICES:
+            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS {nombre} ON {tabla} ({columnas})")
+        conn.commit()
+
+
+# Tablas temporales que usan las migraciones que reconstruyen una tabla (CREATE
+# TABLE x_nueva, copiar, DROP x, RENAME). Es una lista cerrada a proposito: borrar
+# "todo lo que termine en _nueva" podria llevarse una tabla de verdad.
+_TABLAS_TEMPORALES_DE_MIGRACION = (
+    "clientes_nueva", "ventas_nueva", "deudas_nueva", "recibos_nueva",
+    "abonos_cliente_nueva", "movimientos_inventario_nueva", "usuarios_nueva",
+    "asignaciones_nueva",
+)
+
+
+def _descartar_migraciones_interrumpidas() -> None:
+    """Si el programa se cerro (corte de luz, cierre forzado) en medio de una
+    migracion que reconstruye una tabla, queda la tabla temporal. La copia a medias
+    se deshizo sola (iba dentro de una transaccion), pero sin esto el siguiente
+    arranque falla con 'table ventas_nueva already exists' y la aplicacion no
+    vuelve a abrir. Se descartan y la migracion se rehace desde cero."""
+    with engine.connect() as conn:
+        existentes = {
+            f[0] for f in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        sobrantes = [t for t in _TABLAS_TEMPORALES_DE_MIGRACION if t in existentes]
+        for tabla in sobrantes:
+            conn.exec_driver_sql(f"DROP TABLE IF EXISTS {tabla}")
+        if sobrantes:
+            conn.commit()
+            log.warning("Se descartaron tablas de una migracion interrumpida: %s", sobrantes)
+
+
+def verificar_integridad() -> dict:
+    """Estado de salud de la base: {'integridad': [mensajes], 'referencias_rotas': [filas]}.
+    Ambas listas vacias significa que esta sana."""
+    with engine.connect() as conn:
+        integridad = [f[0] for f in conn.exec_driver_sql("PRAGMA integrity_check")]
+        rotas = [tuple(f) for f in conn.exec_driver_sql("PRAGMA foreign_key_check")]
+    return {
+        "integridad": [] if integridad == ["ok"] else integridad,
+        "referencias_rotas": rotas,
+    }
 
 
 def _migrar_quitar_usuarios():

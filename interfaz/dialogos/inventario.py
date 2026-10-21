@@ -40,7 +40,7 @@ from controllers.inventario_controller import InventarioController
 from controllers.producto_controller import ProductoController
 from interfaz import tema
 from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
-from interfaz.util import cant_unidad, pesos
+from interfaz.util import cant_unidad
 from interfaz.widgets.campos import SpinPesos
 
 UNIDADES_SUGERIDAS = ["unidad", "libra", "kilo", "litro", "gramo", "metro",

@@ -16,7 +16,6 @@ from datetime import date, timedelta
 def recolectar() -> list[dict]:
     from controllers.configuracion_controller import dias_plazo_fiado
     from controllers.dashboard_controller import DashboardController
-    from controllers.deuda_controller import DeudaController
     from database.db import SessionLocal
     from models.deuda import Deuda, EstadoDeuda
     from utils.bloqueo_clientes import clientes_bloqueados

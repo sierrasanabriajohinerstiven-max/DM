@@ -11,6 +11,7 @@ Cada escenario corre en su propio proceso, con una base SQLite nueva y temporal
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -199,7 +200,7 @@ def escenario_3_4():
     from controllers.producto_controller import ProductoController
     from controllers.venta_controller import VentaController
     from database.db import SessionLocal
-    from models.deuda import Deuda, EstadoDeuda
+    from models.deuda import Deuda
 
     revisar(DIAS_PLAZO_FIADO == 15, f"el plazo del negocio es 15 dias (es {DIAS_PLAZO_FIADO})")
     pc, vc, cc, dc = ProductoController(), VentaController(), ClienteController(), DeudaController()
@@ -310,6 +311,144 @@ def escenario_3_6():
             f"recaudado del mes = 130.000 (fue {r['dinero_recaudado_mes']:.0f})")
 
 
+# ========================================================================= 3.7
+def escenario_3_7():
+    """Un abono general que cubre varias facturas: el recibo tiene que decir lo
+    que queda de TODA la cuenta, no solo de la primera factura."""
+    _arrancar_base()
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    from controllers.producto_controller import ProductoController
+    from controllers.recibo_controller import ReciboController
+    from controllers.venta_controller import VentaController
+    from database.db import SessionLocal
+    from models.abono_cliente import AbonoCliente
+
+    pc, vc, cc, dc, rc = (ProductoController(), VentaController(), ClienteController(),
+                          DeudaController(), ReciboController())
+    pc.crear("ARZ", "Arroz", 3333, 1000, "libra", 10, None, None, [])
+    prod = pc.listar_dict()[0]
+    cli = cc.crear({"nombre": "Cliente", "telefono": "3000000000"})["id"]
+
+    def fiar(cantidad):
+        return vc.crear_venta_directa(cli, 0, 0, [
+            {"producto_id": prod["id"], "cantidad": cantidad, "precio_unitario": 3333,
+             "factor_presentacion": 1}])
+
+    fiar(3)   # 9.999
+    fiar(2)   # 6.666  -> debe 16.665 en total
+
+    # Abono que paga la 1.a factura entera y parte de la 2.a, dejando 1.000.
+    ab = dc.registrar_abono_general(cli, 15665)
+    revisar(ab.get("ok"), f"el abono general se registra ({ab.get('error', '')})")
+    with SessionLocal() as s:
+        revisar(s.get(AbonoCliente, ab["abono_id"]).venta_id is None,
+                "un abono repartido en 2 facturas no se atribuye a una sola")
+    rec = rc.datos_abono_cliente(ab["abono_id"])
+    revisar(casi(rec["deuda_pendiente"], 1000),
+            f"el recibo dice que quedan 1.000 (dice {rec['deuda_pendiente']})")
+    revisar(casi(rec["total_abonado"], 15665), "el recibo dice que se abonaron 15.665")
+
+    # Un abono que toca una sola factura sigue atribuido a ella.
+    ab2 = dc.registrar_abono_general(cli, 400)
+    with SessionLocal() as s:
+        revisar(s.get(AbonoCliente, ab2["abono_id"]).venta_id is not None,
+                "un abono que toca una sola factura queda ligado a ella")
+    rec2 = rc.datos_abono_cliente(ab2["abono_id"])
+    revisar(casi(rec2["deuda_pendiente"], 600),
+            f"y su recibo dice que quedan 600 (dice {rec2['deuda_pendiente']})")
+
+
+# ========================================================================= 3.8
+def escenario_3_8():
+    """Editar un apunte de caja que ya no existe da error y NO crea nada."""
+    _arrancar_base()
+    from controllers.caja_controller import CajaController
+
+    cj = CajaController()
+    r = cj.editar(99999, "entra", 1000, "no existe")
+    revisar(not r.get("ok"), "editar un apunte inexistente falla")
+    revisar(len(cj.listar()) == 0, f"sin apuntes huerfanos (hay {len(cj.listar())})")
+
+    ok = cj.registrar("entra", 5000, "venta suelta")
+    revisar(ok.get("ok"), "registrar un apunte funciona")
+    ed = cj.editar(ok["id"], "sale", 2000, "compra", "insumos")
+    filas = cj.listar()
+    revisar(ed.get("ok") and len(filas) == 1, f"editar no duplica filas (hay {len(filas)})")
+    revisar(filas[0]["tipo"] == "sale" and casi(filas[0]["monto"], 2000)
+            and filas[0]["concepto"] == "compra" and filas[0]["categoria"] == "insumos",
+            "los datos quedan cambiados")
+    revisar(cj.editar(ok["id"], "sale", 0, "x").get("ok") is False
+            and casi(cj.listar()[0]["monto"], 2000),
+            "una edicion invalida no cambia el apunte")
+
+
+# ========================================================================= 3.9
+def escenario_3_9():
+    """El cuadre de inventario no se asusta por el ruido de los decimales."""
+    _arrancar_base()
+    from controllers.inventario_controller import InventarioController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc, vc, ic = ProductoController(), VentaController(), InventarioController()
+    pc.crear("QSO", "Queso", 1000, 0, "kilogramo", 1, None, None, [])
+    pid = pc.listar_dict()[0]["id"]
+    for q in (0.1, 0.2, 0.3):
+        ic.registrar_produccion(pid, q, "entrada de prueba")
+    v = vc.crear_venta_directa(0, 600, 0, [
+        {"producto_id": pid, "cantidad": 0.6, "precio_unitario": 1000, "factor_presentacion": 1}])
+    revisar(v.get("ok"), f"se vende todo el queso ({v.get('error', '')})")
+    revisar(ic.verificar_cuadre() == [], f"cuadre limpio con fracciones ({ic.verificar_cuadre()})")
+
+    # Pero un descuadre de verdad sigue apareciendo.
+    from database.db import SessionLocal
+    from models.producto import Producto
+    with SessionLocal() as s:
+        s.get(Producto, pid).stock = 5   # tocado por fuera del libro
+        s.commit()
+    revisar(len(ic.verificar_cuadre()) == 1, "un stock tocado a mano si se detecta")
+
+
+# ========================================================================= 3.10
+def escenario_3_10():
+    """Limpiar manteniendo productos: se conserva el stock y el cuadre queda
+    limpio de inmediato, sin esperar a reiniciar la aplicacion."""
+    _arrancar_base()
+
+    from controllers.backup_controller import BackupController
+    from controllers.cliente_controller import ClienteController
+    from controllers.inventario_controller import InventarioController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+    from database.db import SessionLocal
+    from models.cliente import Cliente
+    from models.producto import Producto
+    from models.venta import Venta
+
+    pc, vc, cc = ProductoController(), VentaController(), ClienteController()
+    pc.crear("ARZ", "Arroz", 3800, 100, "libra", 10, None, None, [])
+    pc.crear("VAC", "Producto sin stock", 1000, 0, "unidad", 10, None, None, [])
+    prod = next(p for p in pc.listar_dict() if p["codigo"] == "ARZ")
+    cli = cc.crear({"nombre": "Cliente", "telefono": "3000000000"})["id"]
+    vc.crear_venta_directa(cli, 3800, 0, [
+        {"producto_id": prod["id"], "cantidad": 1, "precio_unitario": 3800,
+         "factor_presentacion": 1}])
+
+    destino = str(Path(os.environ["DM_DATA_DIR"]) / "export.db")   # dentro de la carpeta temporal del escenario
+    res = BackupController().limpiar_manteniendo_productos(destino)
+    revisar(res.get("ok"), f"la limpieza termina ({res.get('error', '')})")
+
+    with SessionLocal() as s:
+        revisar(s.query(Venta).count() == 0 and s.query(Cliente).count() == 0,
+                "ventas y clientes quedan vacios")
+        revisar(casi(s.get(Producto, prod["id"]).stock, 99, 0.001),
+                "el stock se conserva (99)")
+    descuadrados = InventarioController().verificar_cuadre()
+    revisar(descuadrados == [],
+            f"cuadre limpio sin reiniciar ({[d['producto'] for d in descuadrados]})")
+
+
 ESCENARIOS = {
     "3.1": ("3.1  Presentaciones", escenario_3_1),
     "3.2": ("3.2  Fiado proporcional", escenario_3_2),
@@ -317,6 +456,10 @@ ESCENARIOS = {
     "3.4": ("3.4  Bloqueo por mora", escenario_3_4),
     "3.5": ("3.5  Numeracion que no se reutiliza", escenario_3_5),
     "3.6": ("3.6  Recaudado vs facturado", escenario_3_6),
+    "3.7": ("3.7  Recibo de abono sobre varias facturas", escenario_3_7),
+    "3.8": ("3.8  Editar apuntes de caja", escenario_3_8),
+    "3.9": ("3.9  Cuadre con decimales", escenario_3_9),
+    "3.10": ("3.10 Limpiar manteniendo productos", escenario_3_10),
 }
 
 
@@ -347,6 +490,7 @@ def main() -> int:
             print(res.stderr.rstrip())
         if res.returncode != 0:
             fallidos.append(titulo)
+        shutil.rmtree(carpeta, ignore_errors=True)      # cada escenario limpia su carpeta temporal
 
     print("\n" + "=" * 55)
     if fallidos:

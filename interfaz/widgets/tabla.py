@@ -78,10 +78,10 @@ class _Modelo(QAbstractTableModel):
     def fila(self, r: int) -> dict | None:
         return self._filas[r] if 0 <= r < len(self._filas) else None
 
-    def rowCount(self, parent=QModelIndex()) -> int:
+    def rowCount(self, parent=QModelIndex()) -> int:  # noqa: B008 (la firma de Qt: un indice vacio)
         return 0 if parent.isValid() else len(self._filas)
 
-    def columnCount(self, parent=QModelIndex()) -> int:
+    def columnCount(self, parent=QModelIndex()) -> int:  # noqa: B008 (la firma de Qt: un indice vacio)
         return len(self._cols)
 
     def headerData(self, sec, orient, role=Qt.ItemDataRole.DisplayRole):

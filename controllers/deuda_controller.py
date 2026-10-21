@@ -12,6 +12,7 @@ from models.historial import TipoAccionHistorial
 from controllers.configuracion_controller import dias_plazo_fiado
 from controllers.historial_controller import HistorialController
 from utils.bloqueo_clientes import MENSAJE_BLOQUEO, clientes_bloqueados
+from utils.numeros import dinero
 
 
 def _formato_moneda(valor: float) -> str:
@@ -212,7 +213,9 @@ class DeudaController:
         """Abono de un cliente contra una venta especifica (un 'grupo' de los que
         arma listar_deudas_por_cliente). Se reparte entre las lineas de esa venta
         en el mismo orden en que se crearon."""
-        monto = float(monto)
+        monto = dinero(monto)
+        if monto is None:
+            return {"ok": False, "error": "El monto tiene que ser un número válido."}
         if monto <= 0:
             return {"ok": False, "error": "El monto debe ser mayor a cero."}
 
@@ -220,11 +223,14 @@ class DeudaController:
             consulta = session.query(Deuda).filter(
                 Deuda.cliente_id == cliente_id, Deuda.estado == EstadoDeuda.PENDIENTE
             )
-            if grupo_id.startswith("venta-"):
-                consulta = consulta.filter(Deuda.venta_id == int(grupo_id.removeprefix("venta-")))
-            elif grupo_id.startswith("deuda-"):
-                consulta = consulta.filter(Deuda.id == int(grupo_id.removeprefix("deuda-")))
-            else:
+            try:
+                if grupo_id.startswith("venta-"):
+                    consulta = consulta.filter(Deuda.venta_id == int(grupo_id.removeprefix("venta-")))
+                elif grupo_id.startswith("deuda-"):
+                    consulta = consulta.filter(Deuda.id == int(grupo_id.removeprefix("deuda-")))
+                else:
+                    raise ValueError(grupo_id)
+            except ValueError:
                 return {"ok": False, "error": "No se reconoce esa deuda."}
 
             lineas = consulta.order_by(Deuda.id).all()
@@ -283,7 +289,9 @@ class DeudaController:
         """Abono rápido: se reparte entre TODAS las deudas del cliente, de la más
         vieja a la más nueva. Para el botón "Abonó" de la lista de Fiado, donde
         no hace falta elegir factura."""
-        monto = float(monto)
+        monto = dinero(monto)
+        if monto is None:
+            return {"ok": False, "error": "El monto tiene que ser un número válido."}
         if monto <= 0:
             return {"ok": False, "error": "El monto debe ser mayor a cero."}
 
@@ -308,19 +316,24 @@ class DeudaController:
 
             restante = monto
             hoy = date.today()
+            ventas_tocadas: set[int | None] = set()
             for d in lineas:
                 if restante <= 0.01:
                     break
                 aplicar = min(restante, _pendiente(d))
                 d.monto_pagado += aplicar
                 restante -= aplicar
+                ventas_tocadas.add(d.venta_id)
                 if _pendiente(d) <= 0.01:
                     d.estado = EstadoDeuda.PAGADA
                     d.fecha_pago = hoy
 
+            # Si el abono repartio plata entre varias facturas no se le puede
+            # atribuir a una sola: venta_id queda en None y el recibo habla de la
+            # cuenta completa del cliente (ver ReciboController).
             abono = AbonoCliente(
                 cliente_id=cliente_id,
-                venta_id=lineas[0].venta_id,
+                venta_id=next(iter(ventas_tocadas)) if len(ventas_tocadas) == 1 else None,
                 fecha=datetime.now(),
                 monto=monto,
                 observaciones=(observaciones or "").strip() or None,

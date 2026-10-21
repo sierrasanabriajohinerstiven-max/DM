@@ -1,15 +1,13 @@
 """Punto de entrada de DM (interfaz nativa).
 
-Convive con `main.py` (la app vieja, web dentro de Chromium) mientras se
-termina la reconstrucción. Hace los mismos pasos de arranque y en el mismo
-orden — lo único distinto es que al final abre la ventana nativa.
+Prepara los datos (copia del día, esquema, inventario inicial) y abre la ventana.
 """
 
 import logging
 import sys
 
-from database.db import init_db
-from utils import registro
+from controllers.arranque import preparar_datos
+from utils import registro, temporales
 
 log = logging.getLogger("dm")
 
@@ -22,31 +20,19 @@ def main() -> None:
     registro.instalar_captura_de_errores()
     log.info("Iniciando DM (interfaz nativa). Registro en %s", registro.RUTA_REGISTRO)
 
-    init_db()
-
     # No hay login: DM es de uso propio, un solo computador, una sola persona.
-    # No se siembra ninguna cuenta de acceso.
+    # Copia del día (antes de migrar), esquema e inventario inicial: ver el orden
+    # y el porqué en controllers/arranque.py.
+    preparar_datos()
 
-    # Solo siembra si la base todavía no tiene ni un producto. En una base ya en
-    # uso no hace nada.
+    # Los PDF de vista previa de versiones anteriores quedaban en la carpeta temporal
+    # del sistema con datos de clientes; se limpian (ver utils/temporales.py).
     try:
-        from controllers.inventario_semilla import asegurar_inventario_semilla
-
-        creados = asegurar_inventario_semilla()
-        if creados:
-            log.info("Inventario inicial sembrado: %d productos.", creados)
+        borrados = temporales.barrer_restos_antiguos()
+        if borrados:
+            log.info("Se borraron %d PDF temporales de versiones anteriores.", borrados)
     except Exception:  # noqa: BLE001
-        log.exception("No se pudo sembrar el inventario inicial")
-
-    # Una copia por día, apenas se abre el programa: así el respaldo no depende
-    # de que alguien se acuerde de hacerlo. Si falla no se interrumpe el
-    # arranque: sin base no se puede trabajar, sin copia de hoy sí.
-    try:
-        from controllers.backup_controller import BackupController
-
-        BackupController().crear_automatica_del_dia()
-    except Exception:  # noqa: BLE001
-        log.exception("No se pudo crear la copia de seguridad automática")
+        log.exception("No se pudo limpiar la carpeta temporal")
 
     from interfaz.app import arrancar
 

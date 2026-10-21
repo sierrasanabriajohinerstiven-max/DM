@@ -3,7 +3,7 @@
 ## Lo que hace falta una sola vez
 
 ```bat
-venv\Scripts\python -m pip install pyinstaller pyzipper
+venv\Scripts\python -m pip install -r requirements-build.txt
 winget install --id JRSoftware.InnoSetup -e
 ```
 

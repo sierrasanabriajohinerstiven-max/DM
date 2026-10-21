@@ -85,12 +85,77 @@ def _carpeta_de_origen() -> Path:
     return Path(__file__).resolve().parent.parent / "dist" / "DM"
 
 
+# Donde se aparta lo viejo mientras se copia lo nuevo. Vive dentro de la propia
+# instalacion para que mover cosas ahi sea un simple renombrado (mismo volumen).
+CARPETA_RESPALDO = ".dm_respaldo_actualizacion"
+
+
+def _quitar(ruta: Path) -> None:
+    if ruta.is_dir() and not ruta.is_symlink():
+        shutil.rmtree(ruta)
+    elif ruta.exists() or ruta.is_symlink():
+        ruta.unlink()
+
+
+def aplicar_actualizacion(origen: Path, destino: Path) -> None:
+    """Pone los archivos de `origen` en `destino` y, si algo falla, deja `destino`
+    exactamente como estaba (vuelve a lanzar el error).
+
+    Antes se borraba lo viejo y se copiaba lo nuevo: un disco lleno, un antivirus
+    o un archivo bloqueado a mitad de la copia dejaban DM sin `_internal` y sin
+    poder abrir. Ahora lo viejo se APARTA (un renombrado) y solo se descarta
+    cuando todo lo nuevo ya esta puesto. Lo que no viene en el paquete (por
+    ejemplo el desinstalador de Inno Setup) no se toca."""
+    respaldo = destino / CARPETA_RESPALDO
+    if respaldo.exists():          # resto de un intento anterior que se interrumpio
+        shutil.rmtree(respaldo, ignore_errors=True)
+    respaldo.mkdir(parents=True, exist_ok=True)
+
+    # Por cada elemento del paquete se anota que se llego a hacer de verdad: la
+    # marcha atras solo debe quitar lo que SE puso y devolver lo que SE aparto.
+    # (Si apartar lo viejo falla, lo viejo sigue en su sitio y no hay nada que quitar.)
+    pasos: list[dict] = []
+    try:
+        for item in origen.iterdir():
+            objetivo = destino / item.name
+            paso = {"nombre": item.name, "apartado": False, "copiando": False}
+            pasos.append(paso)
+            if objetivo.exists():
+                os.replace(objetivo, respaldo / item.name)      # apartar lo viejo
+                paso["apartado"] = True
+            paso["copiando"] = True
+            if item.is_dir():
+                shutil.copytree(item, objetivo)
+            else:
+                shutil.copy2(item, objetivo)
+    except BaseException:
+        # Marcha atras: fuera lo nuevo (a medias o completo), de vuelta lo viejo.
+        # Si ni esto se puede, lo apartado NO se borra: es la unica copia del
+        # programa viejo y se deja en CARPETA_RESPALDO para recuperarla a mano.
+        for paso in reversed(pasos):
+            objetivo = destino / paso["nombre"]
+            if paso["copiando"]:
+                _quitar(objetivo)
+            if paso["apartado"]:
+                os.replace(respaldo / paso["nombre"], objetivo)
+        shutil.rmtree(respaldo, ignore_errors=True)
+        raise
+    shutil.rmtree(respaldo, ignore_errors=True)
+
+
+def _abrir_dm(destino: Path) -> None:
+    try:
+        subprocess.Popen([str(destino / NOMBRE_EXE)])
+    except OSError:
+        pass  # que lo abra a mano si esto falla
+
+
 def main() -> int:
     origen = _carpeta_de_origen()
     if not (origen / NOMBRE_EXE).exists():
         _avisar(
             "Este archivo de actualización parece dañado o incompleto: "
-            "no encontré los archivos nuevos de DM adentro.",
+            "no encontré los archivos nuevos de DM adentro. No se cambió nada.",
             es_error=True,
         )
         return 1
@@ -108,27 +173,19 @@ def main() -> int:
     _cerrar_dm()
 
     try:
-        for item in origen.iterdir():
-            objetivo = destino / item.name
-            if item.is_dir():
-                shutil.rmtree(objetivo, ignore_errors=True)
-                shutil.copytree(item, objetivo)
-            else:
-                shutil.copy2(item, objetivo)
+        aplicar_actualizacion(origen, destino)
     except OSError as e:
         _avisar(
             f"No se pudo actualizar DM: {e}\n\n"
-            "Puede que un archivo haya quedado abierto. Cierra DM del todo "
-            "(revisa el Administrador de tareas) y vuelve a intentarlo.",
+            "El programa quedó como estaba y tus datos no se tocaron. Puede que un "
+            "archivo haya quedado abierto: cierra DM del todo (revisa el "
+            "Administrador de tareas) y vuelve a intentarlo.",
             es_error=True,
         )
+        _abrir_dm(destino)      # sigue instalada la version de antes: que pueda trabajar
         return 1
 
-    try:
-        subprocess.Popen([str(destino / NOMBRE_EXE)])
-    except OSError:
-        pass  # la actualizacion ya quedo hecha; que lo abra a mano si esto falla
-
+    _abrir_dm(destino)
     _avisar("DM se actualizó correctamente y ya vuelve a abrirse.")
     return 0
 

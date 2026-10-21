@@ -2,14 +2,47 @@ name: CI
 
 on:
   push:
-    branches: [main, reconstruccion-qt]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Un push nuevo a la misma rama cancela la ejecucion anterior que ya no importa.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  tests:
+  # Lo que no depende de Windows ni de Qt: se ve rapido y barato.
+  calidad:
+    name: Calidad (sintaxis, lint y seguridad estatica)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Herramientas
+        run: pip install ruff==0.17.1 bandit==1.9.4
+
+      # Incluye facturas/ y tests/, que antes no se compilaban.
+      - name: Compilar todo el codigo (sintaxis)
+        run: python -W error -m compileall -q config.py main_qt.py controllers database interfaz models scripts utils actualizador facturas tests
+
+      - name: ruff (errores, pyflakes y bugbear; reglas en pyproject.toml)
+        run: ruff check .
+
+      - name: bandit (severidad media o alta; los falsos positivos conocidos llevan nosec con su motivo)
+        run: bandit -q -r config.py main_qt.py controllers database interfaz models scripts utils actualizador facturas -ll
+
+  # Las pruebas necesitan Windows (el programa es solo para Windows: winreg, rutas, taskkill)
+  # y PySide6 (las de interfaz corren en modo offscreen, sin pantalla).
+  pruebas:
+    name: Pruebas (Windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,14 +51,55 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: requirements.txt
 
-      - name: Install dependencies
+      - name: Dependencias de ejecucion
+        run: pip install -r requirements.txt
+
+      # Todas las suites; cada escenario usa una base temporal (DM_DATA_DIR) y nunca
+      # la real. Termina con error si falla CUALQUIERA.
+      - name: Pruebas
+        run: python tests/todo.py
+
+  # Compila el programa de verdad y comprueba que esta completo y que abre.
+  empaquetado:
+    name: Compilar y verificar el programa (Windows)
+    needs: [calidad, pruebas]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+
+      - name: Dependencias de empaquetado
+        run: pip install -r requirements-build.txt
+
+      - name: Compilar el ejecutable (PyInstaller)
+        run: python -m PyInstaller DM.spec --noconfirm
+
+      # Archivos imprescindibles presentes, nada que no sea del programa, y que el .exe
+      # abra con una carpeta de datos temporal y en modo offscreen.
+      - name: Verificar el ejecutable (contenido y arranque)
+        run: python scripts/verificar_empaquetado.py dist/DM
+
+      - name: Compilar el actualizador
+        run: python -m PyInstaller actualizador/actualizador.spec --noconfirm
+
+      - name: Compilar el instalador (Inno Setup)
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          pip install PySide6==6.7.2 SQLAlchemy==2.0.32 bcrypt==4.2.0 openpyxl==3.1.5
-
-      - name: Compile all sources
-        run: python -m compileall -q config.py controllers database interfaz models scripts utils actualizador
-
-      - name: Business contract tests
-        run: python tests/contrato.py
+          $version = (Select-String -Path config.py -Pattern '^VERSION\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if (-not $version) { throw "No encontre VERSION en config.py" }
+          Write-Host "Version: $version"
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DVersionApp=$version" instalador\dm.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallo" }
+          foreach ($esperado in "dist\DMInstalador-$version.exe", "dist\DM_Actualizar-$version.exe") {
+            if (-not (Test-Path $esperado)) { throw "No se genero $esperado" }
+            Write-Host "ok: $esperado ($([math]::Round((Get-Item $esperado).Length / 1MB, 1)) MB)"
+          }

@@ -7,6 +7,7 @@ dejaria de explicar el stock actual y una diferencia seria imposible de auditar.
 
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from database.db import SessionLocal
@@ -14,11 +15,16 @@ from models.movimiento_inventario import MovimientoInventario, TipoMovimiento
 from models.producto import Producto
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
+from utils.numeros import cantidad as _cantidad_valida
+
+# Diferencia de stock que se considera ruido de punto flotante, no un descuadre.
+TOLERANCIA_STOCK = 0.0001
 
 ETIQUETAS_MOVIMIENTO = {
     TipoMovimiento.PRODUCCION: "Producción",
     TipoMovimiento.SALIDA_VENTA: "Venta directa",
     TipoMovimiento.AJUSTE: "Ajuste",
+    TipoMovimiento.DEVOLUCION: "Devolución",
 }
 
 
@@ -54,9 +60,9 @@ class InventarioController:
 
     def registrar_produccion(self, producto_id: int, cantidad: float, motivo: str | None) -> dict:
         """Entrada de producto fabricado o comprado por la empresa."""
-        cantidad = float(cantidad)
-        if cantidad <= 0:
-            return {"ok": False, "error": "La cantidad debe ser mayor a cero."}
+        cantidad = _cantidad_valida(cantidad)
+        if not cantidad:   # None (no es un numero usable) o 0
+            return {"ok": False, "error": "La cantidad debe ser un número mayor a cero."}
 
         with SessionLocal() as session:
             producto = session.get(Producto, producto_id)
@@ -81,9 +87,9 @@ class InventarioController:
 
         Reemplaza a la edicion directa del stock: el ajuste queda en el libro y
         la diferencia se puede rastrear despues."""
-        stock_real = float(stock_real)
-        if stock_real < 0:
-            return {"ok": False, "error": "El stock no puede ser negativo."}
+        stock_real = _cantidad_valida(stock_real)
+        if stock_real is None:
+            return {"ok": False, "error": "El stock tiene que ser un número, y no puede ser negativo."}
 
         motivo = (motivo or "").strip()
         if not motivo:
@@ -95,7 +101,7 @@ class InventarioController:
                 return {"ok": False, "error": "No se encontró el producto."}
 
             diferencia = stock_real - producto.stock
-            if diferencia == 0:
+            if abs(diferencia) <= TOLERANCIA_STOCK:
                 return {"ok": False, "error": "Ese ya es el stock actual del producto."}
 
             registrar_movimiento(session, producto, TipoMovimiento.AJUSTE, diferencia, motivo)
@@ -145,15 +151,19 @@ class InventarioController:
 
         Si algo aparece aqui es que se movio el stock por fuera del libro."""
         with SessionLocal() as session:
+            # Una sola consulta agrupada: antes se hacia una por producto (con 5.000
+            # productos y 100.000 movimientos tardaba 42 s).
+            sumas = dict(
+                session.query(
+                    MovimientoInventario.producto_id, func.sum(MovimientoInventario.cantidad)
+                ).group_by(MovimientoInventario.producto_id)
+            )
             descuadrados = []
             for producto in session.query(Producto).order_by(Producto.nombre).all():
-                suma = sum(
-                    m.cantidad
-                    for m in session.query(MovimientoInventario).filter(
-                        MovimientoInventario.producto_id == producto.id
-                    )
-                )
-                if suma != producto.stock:
+                suma = float(sumas.get(producto.id) or 0.0)
+                # Con fracciones (0.1 + 0.2 ...) la suma en float nunca es exacta:
+                # se tolera la misma holgura que usa la venta al validar el stock.
+                if abs(suma - producto.stock) > TOLERANCIA_STOCK:
                     descuadrados.append(
                         {
                             "producto": producto.nombre,

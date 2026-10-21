@@ -1,4 +1,4 @@
-"""Facturas — el libro de todos los recibos (ventas y abonos).
+"""Facturas — el libro de todos los recibos (ventas, abonos y devoluciones).
 
 Comparten una sola numeración. Se pueden volver a ver, reimprimir o exportar a
 PDF, de a uno o un rango entero a una carpeta.
@@ -19,10 +19,11 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
+from interfaz.dialogos.devolucion import DialogoDevolucion
 from interfaz.widgets.campos import FechaEdit
 
 from controllers.recibo_controller import ReciboController
-from interfaz import iconos, tema
+from interfaz import iconos
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
@@ -31,8 +32,9 @@ from interfaz.widgets.tabla import Columna, TablaLista
 
 class PaginaFacturas(PaginaBase):
     titulo = "Facturas"
-    proposito = ("El libro de todos los recibos: las ventas y los abonos, con la "
-                 "misma numeración. Puedes volver a imprimirlos o guardarlos en PDF.")
+    proposito = ("El libro de todos los recibos: ventas, abonos y devoluciones, con la "
+                 "misma numeración. Puedes volver a imprimirlos o guardarlos en PDF, y "
+                 "devolver o anular una venta.")
     refresca_siempre = True   # siempre muestra datos al día
 
     def __init__(self, servicio):
@@ -44,7 +46,8 @@ class PaginaFacturas(PaginaBase):
         filtros = QHBoxLayout()
         self._tipo = "todos"
         g = QButtonGroup(self)
-        for clave, texto in [("todos", "Todo"), ("venta", "Ventas"), ("abono_cliente", "Abonos")]:
+        for clave, texto in [("todos", "Todo"), ("venta", "Ventas"), ("abono_cliente", "Abonos"),
+                               ("devolucion", "Devoluciones")]:
             b = QPushButton(texto)
             b.setCheckable(True)
             b.setChecked(clave == "todos")
@@ -107,18 +110,46 @@ class PaginaFacturas(PaginaBase):
         acciones = [
             ("Ver el recibo (y desde ahí imprimir o guardar)", lambda f: self._documento(f, imprimir=False)),
             ("Imprimir sin ver", lambda f: self._documento(f, imprimir=True)),
+            ("Devolver o anular…", self._devolver),
         ]
         self.tabla.con_acciones(acciones)
-        self.tabla.con_resumen(
-            lambda filas: f"{pesos(sum(f['total'] for f in filas))} facturado"
-            + (f"  ·  {pesos(sum(f['pendiente'] for f in filas))} sin cobrar"
-               if any(f['pendiente'] for f in filas) else ""))
+        self.tabla.con_resumen(self._texto_resumen)
         self.tabla.seleccion.connect(self._al_seleccionar)
         self.tabla.elegida.connect(lambda f: self._documento(f, imprimir=False))
         self.agregar(self.tabla, estirar=1)
 
         self._barra = BarraAcciones(acciones, etiqueta=lambda f: f"Recibo {f['numero']} · {f['contraparte']}")
         self.contenido.addWidget(self._barra)
+
+    @staticmethod
+    def _texto_resumen(filas: list[dict]) -> str:
+        """Pie de la tabla. Solo las ventas son «facturado»: un abono o una devolución
+        no es una venta, y sumarlos juntos daba una cifra que no significaba nada."""
+        t = ReciboController.totales(filas)
+        partes = [f"{pesos(t['facturado'])} facturado"]
+        if t["abonado"]:
+            partes.append(f"{pesos(t['abonado'])} abonado")
+        if t["devuelto"]:
+            partes.append(f"{pesos(t['devuelto'])} devuelto")
+        if t["sin_cobrar"]:
+            partes.append(f"{pesos(t['sin_cobrar'])} sin cobrar")
+        return "  ·  ".join(partes)
+
+    def _devolver(self, fila: dict | None) -> None:
+        if not fila:
+            return
+        if fila.get("tipo") != "venta" or not fila.get("venta_id"):
+            QMessageBox.information(
+                self, "Devolver o anular",
+                "Solo se puede devolver o anular una venta. Elige una fila de tipo «Venta».")
+            return
+        dialogo = DialogoDevolucion(fila["venta_id"], self.servicio, self)
+        if dialogo.exec() and dialogo.resultado:
+            # Lo devuelto vuelve al inventario: el catálogo que tienen en memoria
+            # Vender e Inventario ya no es el de ahora.
+            self.servicio.cache.invalidar("catalogo")
+            self.window().avisar(f"Devolución N.º {dialogo.resultado['consecutivo']:04d} registrada.")
+            self.refrescar()
 
     def _al_seleccionar(self, fila) -> None:
         self._barra.mostrar_para(fila)
@@ -198,9 +229,8 @@ class PaginaFacturas(PaginaBase):
             return
 
         # vista previa: se genera a un PDF temporal y se muestra en pantalla
-        import tempfile
-        temporal = os.path.join(tempfile.gettempdir(),
-                                f"DM_{fila['tipo_etiqueta']}_{fila['numero']}.pdf")
+        from utils import temporales
+        temporal = temporales.ruta_pdf(f"DM_{fila['tipo_etiqueta']}_{fila['numero']}")
         motor.exportar_pdf(
             datos, temporal,
             al_terminar=lambda r: self._previa(r, datos),

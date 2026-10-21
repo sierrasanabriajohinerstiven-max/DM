@@ -2,7 +2,7 @@ name: Dependency audit
 
 on:
   pull_request:
-    paths: [requirements.txt]
+    paths: [requirements.txt, requirements-build.txt]
   schedule:
     - cron: "0 12 * * 1"
   workflow_dispatch:
@@ -20,7 +20,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Las dos listas: la de ejecucion (lo que lleva el programa) y la de empaquetado.
       - name: Audit pinned dependencies
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt --no-deps --disable-pip
+          pip-audit -r requirements.txt -r requirements-build.txt --no-deps --disable-pip

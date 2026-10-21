@@ -13,7 +13,8 @@ from sqlalchemy.orm import joinedload
 from config import EMPRESA
 from database.db import SessionLocal
 from models.abono_cliente import AbonoCliente
-from models.deuda import Deuda
+from models.deuda import Deuda, EstadoDeuda
+from models.devolucion import Devolucion
 from models.consecutivo import siguiente_numero, siguiente_numero_listado
 from models.recibo import Recibo, TipoRecibo
 from models.venta import Venta, TipoPago
@@ -23,6 +24,7 @@ from utils.numero_a_letras import pesos_en_letras
 ETIQUETAS_TIPO = {
     TipoRecibo.VENTA: "Venta",
     TipoRecibo.ABONO_CLIENTE: "Abono",
+    TipoRecibo.DEVOLUCION: "Devolución",
 }
 
 TITULO_ABONO = "RECIBO DE ABONO No."
@@ -81,6 +83,8 @@ class ReciboController:
                 joinedload(Recibo.venta).joinedload(Venta.cliente),
                 joinedload(Recibo.venta).joinedload(Venta.detalles),
                 joinedload(Recibo.abono_cliente).joinedload(AbonoCliente.cliente),
+                joinedload(Recibo.devolucion).joinedload(Devolucion.venta).joinedload(Venta.cliente),
+                joinedload(Recibo.devolucion).joinedload(Devolucion.detalles),
             )
 
             if filtros.get("tipo"):
@@ -94,12 +98,13 @@ class ReciboController:
                 consulta = consulta.filter(Recibo.fecha <= fin)
 
             recibos = consulta.order_by(Recibo.numero.desc()).all()
+            pendientes = self._pendiente_por_venta(session)
 
             forma_pago = ETIQUETAS_PAGO.get(TipoPago(filtros["tipo_pago"])) if filtros.get("tipo_pago") else None
 
             resultado = []
             for r in recibos:
-                fila = self._fila(r)
+                fila = self._fila(r, pendientes)
                 if fila is None:
                     continue
                 if forma_pago and fila["forma_pago"] != forma_pago:
@@ -108,7 +113,26 @@ class ReciboController:
 
             return resultado
 
-    def _fila(self, recibo: Recibo) -> dict | None:
+    @staticmethod
+    def _pendiente_por_venta(session) -> dict[int, float]:
+        """Lo que todavia se debe de cada venta, sacado de las deudas vivas (las
+        mismas que ve la cartera). Calcularlo como 'total menos lo cobrado al vender'
+        dejaba la factura con su saldo completo aunque el cliente ya la hubiera
+        pagado con abonos."""
+        filas = (
+            session.query(
+                Deuda.venta_id,
+                func.sum(
+                    Deuda.cantidad * Deuda.precio_unitario - Deuda.monto_pagado - Deuda.monto_devuelto
+                ),
+            )
+            .filter(Deuda.estado == EstadoDeuda.PENDIENTE, Deuda.venta_id.isnot(None))
+            .group_by(Deuda.venta_id)
+            .all()
+        )
+        return {venta_id: round(float(saldo or 0), 2) for venta_id, saldo in filas}
+
+    def _fila(self, recibo: Recibo, pendientes: dict[int, float]) -> dict | None:
         base = {
             "numero": f"{recibo.numero:04d}",
             "numero_crudo": recibo.numero,
@@ -125,7 +149,10 @@ class ReciboController:
             if venta is None:
                 return None  # la venta se borro; el numero queda usado pero sin detalle
             total = sum(d.cantidad * d.precio_unitario for d in venta.detalles)
+            # "recibido" es lo cobrado AL VENDER; los abonos posteriores bajan el
+            # "pendiente" (ver _pendiente_por_venta), no este numero.
             recibido = venta.monto_efectivo + venta.monto_electronico
+            pendiente = max(0.0, pendientes.get(venta.id, 0.0))
             return {
                 **base,
                 "contraparte": venta.cliente.nombre,
@@ -134,7 +161,25 @@ class ReciboController:
                 "unidades": sum(d.cantidad for d in venta.detalles),
                 "total": round(total, 2),
                 "recibido": round(recibido, 2),
-                "pendiente": round(max(0.0, total - recibido), 2),
+                "pendiente": pendiente if pendiente > 0.01 else 0.0,
+            }
+
+        # Una devolucion es un documento aparte: la factura original no cambia.
+        if recibo.tipo == TipoRecibo.DEVOLUCION:
+            dev = recibo.devolucion
+            if dev is None:
+                return None
+            return {
+                **base,
+                "contraparte": dev.venta.cliente.nombre,
+                "vendedor": EMPRESA["nombre"],
+                "forma_pago": "Devolución",
+                "unidades": sum(d.cantidad for d in dev.detalles),
+                "total": round(dev.valor, 2),
+                "recibido": 0.0,
+                "pendiente": 0.0,
+                "reembolso": round(dev.reembolso, 2),
+                "aplicado_a_deuda": round(dev.aplicado_a_deuda, 2),
             }
 
         # Un abono no mueve mercancia: mueve plata en sentido contrario. Se lista
@@ -155,6 +200,18 @@ class ReciboController:
             }
 
         return None
+
+    @staticmethod
+    def totales(filas: list[dict]) -> dict:
+        """Cifras del pie de la pantalla de recibos, sin mezclar peras con manzanas:
+        lo facturado son SOLO las ventas (un abono o una devolucion no es una venta)."""
+        ventas = [f for f in filas if f["tipo"] == TipoRecibo.VENTA.value]
+        return {
+            "facturado": round(sum(f["total"] for f in ventas), 2),
+            "sin_cobrar": round(sum(f["pendiente"] for f in ventas), 2),
+            "abonado": round(sum(f["total"] for f in filas if f["tipo"] == TipoRecibo.ABONO_CLIENTE.value), 2),
+            "devuelto": round(sum(f["total"] for f in filas if f["tipo"] == TipoRecibo.DEVOLUCION.value), 2),
+        }
 
     # ---------------------------------------------------------------- abonos
 
@@ -294,18 +351,17 @@ class ReciboController:
             if abono.venta_id
             else session.query(Deuda).filter(Deuda.cliente_id == abono.cliente_id).all()
         )
-        pendiente_hoy = sum(
-            max(0.0, d.cantidad * d.precio_unitario - d.monto_pagado) for d in lineas
-        )
-        posteriores = (
-            session.query(func.coalesce(func.sum(AbonoCliente.monto), 0.0))
-            .filter(
-                AbonoCliente.cliente_id == abono.cliente_id,
-                AbonoCliente.venta_id == abono.venta_id,
-                AbonoCliente.id > abono.id,
+        pendiente_hoy = sum(max(0.0, d.monto_pendiente) for d in lineas)
+        consulta_posteriores = session.query(
+            func.coalesce(func.sum(AbonoCliente.monto), 0.0)
+        ).filter(AbonoCliente.cliente_id == abono.cliente_id, AbonoCliente.id > abono.id)
+        if abono.venta_id:
+            consulta_posteriores = consulta_posteriores.filter(
+                AbonoCliente.venta_id == abono.venta_id
             )
-            .scalar()
-        )
+        # Sin factura concreta el saldo es el de toda la cuenta: cuenta cualquier
+        # abono posterior, sea a la factura que sea.
+        posteriores = consulta_posteriores.scalar()
         despues = round(pendiente_hoy + float(posteriores or 0), 2)
         return round(despues + abono.monto, 2), despues
 
@@ -323,4 +379,14 @@ class ReciboController:
             return self.datos_abono_cliente(abono_cliente_id)
         if tipo == TipoRecibo.VENTA:
             return self.venta_controller.datos_factura(venta_id)
+        if tipo == TipoRecibo.DEVOLUCION:
+            # La plantilla de impresion todavia no tiene un diseno para devoluciones.
+            # El movimiento esta registrado; solo falta el papel.
+            return {
+                "ok": False,
+                "error": (
+                    f"La devolución N.º {int(numero):04d} quedó registrada, pero todavía no se puede "
+                    "imprimir: la plantilla de factura aún no tiene un formato para devoluciones."
+                ),
+            }
         return {"ok": False, "error": f"No existe el recibo N.º {numero}."}

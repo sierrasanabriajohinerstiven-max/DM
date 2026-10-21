@@ -10,6 +10,8 @@ from models.base import Base
 class TipoRecibo(enum.Enum):
     VENTA = "venta"
     ABONO_CLIENTE = "abono_cliente"
+    # Devolucion o anulacion de una venta: va en la misma serie de numeracion.
+    DEVOLUCION = "devolucion"
 
 
 class Recibo(Base):
@@ -36,5 +38,11 @@ class Recibo(Base):
         ForeignKey("abonos_cliente.id"), nullable=True
     )
 
+    # Devolucion o anulacion de una venta.
+    devolucion_id: Mapped[int | None] = mapped_column(
+        ForeignKey("devoluciones.id"), nullable=True
+    )
+
     venta: Mapped["Venta"] = relationship()
     abono_cliente: Mapped["AbonoCliente"] = relationship()
+    devolucion: Mapped["Devolucion"] = relationship()

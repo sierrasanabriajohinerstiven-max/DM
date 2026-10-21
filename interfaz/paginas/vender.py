@@ -800,9 +800,9 @@ class PaginaVender(PaginaBase):
         if not datos.get("ok"):
             QMessageBox.warning(self, "Factura", datos.get("error", "No se pudo armar la factura."))
             return
-        import os, tempfile
+        from utils import temporales
         motor = self._asegurar_motor()
-        temporal = os.path.join(tempfile.gettempdir(), f"DM_Factura_{datos['consecutivo']}.pdf")
+        temporal = temporales.ruta_pdf(f"DM_Factura_{datos['consecutivo']}")
         motor.exportar_pdf(
             datos, temporal,
             al_terminar=lambda r: self._previa_factura(r, datos),

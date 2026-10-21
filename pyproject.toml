@@ -1,0 +1,17 @@
+# Configuracion de las herramientas de desarrollo. DM no es un paquete instalable:
+# este archivo solo existe para que `ruff` (y quien lo corra en el CI) use las mismas
+# reglas que se acordaron aqui.
+
+[tool.ruff]
+target-version = "py312"
+extend-exclude = ["venv", "build", "dist", "tests/fixtures"]
+
+[tool.ruff.lint]
+# E9: errores de sintaxis; F: pyflakes (imports sin usar, nombres indefinidos, variables
+# sin usar); B: bugbear (errores tipicos: argumentos por defecto mutables, raise sin from...).
+select = ["E9", "F", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Los modelos de SQLAlchemy se relacionan con anotaciones en texto ("Cliente") para no
+# importarse entre si en circulos: pyflakes las ve como nombres indefinidos y no lo son.
+"models/*.py" = ["F821"]
