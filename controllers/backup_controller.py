@@ -330,6 +330,21 @@ class BackupController:
                     ).fetchone():
                         marcadores = ",".join("?" for _ in tablas)
                         con.execute(f"DELETE FROM sqlite_sequence WHERE name IN ({marcadores})", tablas)
+                    # Si el catalogo sobrevive, su stock tambien: sin un asiento de
+                    # apertura por producto, la suma de movimientos (ahora vacia) no
+                    # lo explicaria y el cuadre los marcaria todos como descuadrados.
+                    if "productos" in tablas_que_sobreviven:
+                        ahora = datetime.now().isoformat(sep=" ", timespec="seconds")
+                        con.execute(
+                            """
+                            INSERT INTO movimientos_inventario
+                                (producto_id, tipo, cantidad, stock_resultante, fecha, motivo)
+                            SELECT id, 'AJUSTE', stock, stock, ?,
+                                   'Saldo inicial al empezar a registrar los movimientos'
+                            FROM productos WHERE stock <> 0
+                            """,
+                            (ahora,),
+                        )
                 con.execute("PRAGMA foreign_keys=ON")
                 con.execute("VACUUM")  # devuelve al disco el espacio liberado
             finally:

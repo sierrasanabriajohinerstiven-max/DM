@@ -409,6 +409,46 @@ def escenario_3_9():
     revisar(len(ic.verificar_cuadre()) == 1, "un stock tocado a mano si se detecta")
 
 
+# ========================================================================= 3.10
+def escenario_3_10():
+    """Limpiar manteniendo productos: se conserva el stock y el cuadre queda
+    limpio de inmediato, sin esperar a reiniciar la aplicacion."""
+    _arrancar_base()
+    import tempfile as _tf
+
+    from controllers.backup_controller import BackupController
+    from controllers.cliente_controller import ClienteController
+    from controllers.inventario_controller import InventarioController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+    from database.db import SessionLocal
+    from models.cliente import Cliente
+    from models.producto import Producto
+    from models.venta import Venta
+
+    pc, vc, cc = ProductoController(), VentaController(), ClienteController()
+    pc.crear("ARZ", "Arroz", 3800, 100, "libra", 10, None, None, [])
+    pc.crear("VAC", "Producto sin stock", 1000, 0, "unidad", 10, None, None, [])
+    prod = next(p for p in pc.listar_dict() if p["codigo"] == "ARZ")
+    cli = cc.crear({"nombre": "Cliente", "telefono": "3000000000"})["id"]
+    vc.crear_venta_directa(cli, 3800, 0, [
+        {"producto_id": prod["id"], "cantidad": 1, "precio_unitario": 3800,
+         "factor_presentacion": 1}])
+
+    destino = str(Path(_tf.mkdtemp()) / "export.db")
+    res = BackupController().limpiar_manteniendo_productos(destino)
+    revisar(res.get("ok"), f"la limpieza termina ({res.get('error', '')})")
+
+    with SessionLocal() as s:
+        revisar(s.query(Venta).count() == 0 and s.query(Cliente).count() == 0,
+                "ventas y clientes quedan vacios")
+        revisar(casi(s.get(Producto, prod["id"]).stock, 99, 0.001),
+                "el stock se conserva (99)")
+    descuadrados = InventarioController().verificar_cuadre()
+    revisar(descuadrados == [],
+            f"cuadre limpio sin reiniciar ({[d['producto'] for d in descuadrados]})")
+
+
 ESCENARIOS = {
     "3.1": ("3.1  Presentaciones", escenario_3_1),
     "3.2": ("3.2  Fiado proporcional", escenario_3_2),
@@ -419,6 +459,7 @@ ESCENARIOS = {
     "3.7": ("3.7  Recibo de abono sobre varias facturas", escenario_3_7),
     "3.8": ("3.8  Editar apuntes de caja", escenario_3_8),
     "3.9": ("3.9  Cuadre con decimales", escenario_3_9),
+    "3.10": ("3.10 Limpiar manteniendo productos", escenario_3_10),
 }
 
 
