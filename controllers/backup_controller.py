@@ -474,8 +474,11 @@ class BackupController:
                 con.execute("PRAGMA foreign_keys=OFF")
                 with con:
                     for tabla in tablas:
-                        n = con.execute(f'SELECT COUNT(*) FROM "{tabla}"').fetchone()[0]
-                        con.execute(f'DELETE FROM "{tabla}"')
+                        # El nombre sale del propio sqlite_master (no de un usuario), pero la
+                        # base puede venir de una copia importada: se escapan las comillas.
+                        ident = '"' + tabla.replace('"', '""') + '"'
+                        n = con.execute(f"SELECT COUNT(*) FROM {ident}").fetchone()[0]  # nosec B608
+                        con.execute(f"DELETE FROM {ident}")  # nosec B608
                         if n:
                             borradas[tabla] = n
                     # Sin esto los ids seguirian donde quedaron y el primer
@@ -484,6 +487,7 @@ class BackupController:
                         "SELECT name FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
                     ).fetchone():
                         marcadores = ",".join("?" for _ in tablas)
+                        # solo '?' repetidos: los nombres viajan como parametros
                         con.execute(f"DELETE FROM sqlite_sequence WHERE name IN ({marcadores})", tablas)
                     # Si el catalogo sobrevive, su stock tambien: sin un asiento de
                     # apertura por producto, la suma de movimientos (ahora vacia) no

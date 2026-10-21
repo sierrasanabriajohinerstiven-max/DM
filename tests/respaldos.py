@@ -380,6 +380,25 @@ def escenario_b11():
     revisar(_volcado(_db()) == antes, "no se borro nada")
 
 
+# ============================================================ B12
+def escenario_b12():
+    """Borrar todo funciona aunque la base traiga una tabla con comillas en el nombre."""
+    bc, pc = _preparar()
+    con = sqlite3.connect(_db())
+    con.execute('CREATE TABLE "extra""rara" (x INTEGER)')
+    con.execute('INSERT INTO "extra""rara" VALUES (1), (2)')
+    con.commit()
+    con.close()
+    destino = _carpeta() / "salida" / "todo.db"
+    r = bc.borrar_todo(str(destino))
+    revisar(r.get("ok"), f"el borrado termina ({r.get('error', '')})")
+    con = sqlite3.connect(_db())
+    n = con.execute('SELECT COUNT(*) FROM "extra""rara"').fetchone()[0]
+    con.close()
+    revisar(n == 0, "la tabla con comillas en el nombre queda vacia")
+    revisar(_productos() == [], "y los productos tambien")
+
+
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
     "b2": ("B2  Restaurar copias corruptas o ajenas", escenario_b2),
@@ -392,6 +411,7 @@ ESCENARIOS = {
     "b9": ("B9  Rotacion de copias automaticas", escenario_b9),
     "b10": ("B10 Borrado de datos con destino invalido", escenario_b10),
     "b11": ("B11 Copia de borrado encima de la base en uso", escenario_b11),
+    "b12": ("B12 Borrar todo con un nombre de tabla con comillas", escenario_b12),
 }
 
 if __name__ == "__main__":
