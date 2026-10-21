@@ -7,6 +7,7 @@ dejaria de explicar el stock actual y una diferencia seria imposible de auditar.
 
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from database.db import SessionLocal
@@ -149,14 +150,16 @@ class InventarioController:
 
         Si algo aparece aqui es que se movio el stock por fuera del libro."""
         with SessionLocal() as session:
+            # Una sola consulta agrupada: antes se hacia una por producto (con 5.000
+            # productos y 100.000 movimientos tardaba 42 s).
+            sumas = dict(
+                session.query(
+                    MovimientoInventario.producto_id, func.sum(MovimientoInventario.cantidad)
+                ).group_by(MovimientoInventario.producto_id)
+            )
             descuadrados = []
             for producto in session.query(Producto).order_by(Producto.nombre).all():
-                suma = sum(
-                    m.cantidad
-                    for m in session.query(MovimientoInventario).filter(
-                        MovimientoInventario.producto_id == producto.id
-                    )
-                )
+                suma = float(sumas.get(producto.id) or 0.0)
                 # Con fracciones (0.1 + 0.2 ...) la suma en float nunca es exacta:
                 # se tolera la misma holgura que usa la venta al validar el stock.
                 if abs(suma - producto.stock) > TOLERANCIA_STOCK:

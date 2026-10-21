@@ -61,9 +61,53 @@ def escenario_r2():
     revisar(not faltan, f"todos los indices existen tras migrar una base vieja (faltan {faltan})")
 
 
+# ============================================================ R3
+def escenario_r3():
+    """El cuadre de inventario es correcto y rapido con miles de productos y movimientos."""
+    arrancar_base()
+    random.seed(11)
+    n_prod, por_producto = 5000, 20
+    con = sqlite3.connect(_db())
+    cur = con.cursor()
+    cur.executemany(
+        "INSERT INTO productos (codigo, nombre, precio, stock, stock_minimo, unidad_base) VALUES (?,?,?,?,?,?)",
+        [(f"{i:06d}", f"Producto {i}", 1000, 0.0, 1.0, "unidad") for i in range(1, n_prod + 1)])
+    ahora = datetime.now()
+    movimientos, stock, desajustados = [], {}, set()
+    for pid in range(1, n_prod + 1):
+        total = 0.0
+        for k in range(por_producto):
+            c = float(random.randint(1, 50)) if k == 0 else float(random.choice([-1, 1]) * random.randint(1, 3))
+            total += c
+            movimientos.append((pid, "AJUSTE", c, total, (ahora - timedelta(minutes=k)).isoformat(sep=" "), "x"))
+        stock[pid] = total
+    # 7 productos con el stock tocado "por fuera del libro"
+    for pid in random.sample(range(1, n_prod + 1), 7):
+        stock[pid] += 5
+        desajustados.add(pid)
+    cur.executemany(
+        "INSERT INTO movimientos_inventario (producto_id,tipo,cantidad,stock_resultante,fecha,motivo) VALUES (?,?,?,?,?,?)",
+        movimientos)
+    cur.executemany("UPDATE productos SET stock = ? WHERE id = ?", [(s, p) for p, s in stock.items()])
+    con.commit()
+    con.close()
+
+    from controllers.inventario_controller import InventarioController
+
+    t0 = time.time()
+    resultado = InventarioController().verificar_cuadre()
+    segundos = time.time() - t0
+    nombres = {f"Producto {p}" for p in desajustados}
+    revisar({r["producto"] for r in resultado} == nombres,
+            f"detecta exactamente los 7 productos descuadrados (detecto {len(resultado)})")
+    revisar(all(abs(r["diferencia"] - 5) < 1e-6 for r in resultado), "y la diferencia de cada uno es la real (5)")
+    revisar(segundos < 10, f"con {n_prod} productos y {n_prod * por_producto} movimientos tarda poco ({segundos:.2f} s; antes ~40 s)")
+
+
 ESCENARIOS = {
     "r1": ("R1  Consultas habituales con indice", escenario_r1),
     "r2": ("R2  Indices tambien en bases migradas", escenario_r2),
+    "r3": ("R3  Cuadre con miles de productos", escenario_r3),
 }
 
 if __name__ == "__main__":
