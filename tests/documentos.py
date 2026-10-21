@@ -315,7 +315,6 @@ def escenario_l6():
 def escenario_l7():
     """Si QtWebEngine nunca responde, el trabajo se da por fallido y la cola sigue."""
     arrancar_base()
-    import time
 
     from controllers.cliente_controller import ClienteController
     from controllers.producto_controller import ProductoController
@@ -415,6 +414,50 @@ def escenario_l8():
     revisar("ok" in pdf and resultado2.get("ok") is True, f"un PDF y una impresion pedidos seguidos terminan los dos bien ({pdf}, {resultado2})")
 
 
+# ============================================================ L9
+def escenario_l9():
+    """Los listados imprimibles (clientes, inventario, cartera...): todas las filas, paginados, y la vista previa abre."""
+    # Plataforma real de Windows (no se muestra ninguna ventana): `offscreen` no trae las fuentes del
+    # sistema y todo el texto saldria como cuadros.
+    os.environ["QT_QPA_PLATFORM"] = "windows"
+    import interfaz.app  # noqa: F401
+    from PySide6.QtPdf import QPdfDocument
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    from interfaz import tema
+    from interfaz.impresion import Reporte, VistaPreviaPdf
+    from utils import temporales
+
+    tema.aplicar(app)
+    filas = [[f"C{i:04d}", f'Cliente <{i}> & "Ñ" \u202e', f"{i * 1000:,}".replace(",", ".")] for i in range(300)]
+    rep = Reporte("Clientes", ["Código", "Nombre", "Valor"], filas, etiqueta_tipo="CLIENTES",
+                  resumen="300 en total", columnas_numero={2}, caja_totales=[("Total", "$ 1")])
+    ruta = rep.a_pdf_temporal()
+    revisar(Path(ruta).parent == temporales.carpeta(), "el PDF del listado va a la carpeta temporal privada")
+    doc = QPdfDocument()
+    doc.load(ruta)
+    paginas = doc.pageCount()
+    texto = "\n".join(doc.getAllText(i).text() for i in range(paginas))
+    faltan = [i for i in range(300) if f"C{i:04d}" not in texto]
+    revisar(paginas > 1 and not faltan, f"300 filas: {paginas} paginas y no falta ninguna ({faltan[:3]})")
+    revisar("<5>" in texto and "Página 1 de" in texto and "CLIENTES" in texto and "300 en total" in texto,
+            "se ve el titulo, el resumen, los caracteres especiales como texto y la numeracion de paginas")
+    revisar(texto.count("Código") >= paginas, "el encabezado de la tabla se repite en cada pagina")
+
+    v = VistaPreviaPdf(ruta, "Prueba")
+    revisar(any(type(h).__name__ == "QPdfView" for h in v.findChildren(object)), "la vista previa muestra el PDF en pantalla")
+    # Un PDF que no existe no debe tumbar la ventana: si construirla lanzara una excepcion, este
+    # escenario fallaria (no se afirma nada mas porque el visor vacio no tiene nada que comprobar).
+    VistaPreviaPdf(str(Path(os.environ["DM_DATA_DIR"]) / "no_existe.pdf"), "Prueba2")
+
+    vacio = Reporte("Vacio", ["A", "B"], [], etiqueta_tipo="VACIO")
+    doc2 = QPdfDocument()
+    doc2.load(vacio.a_pdf_temporal())
+    revisar(doc2.pageCount() == 1, "un listado sin filas da una hoja con solo el encabezado")
+    temporales.limpiar()
+
+
 ESCENARIOS = {
     "l1": ("L1  Total en letras", escenario_l1),
     "l2": ("L2  Total en letras en todo el rango permitido", escenario_l2),
@@ -424,6 +467,7 @@ ESCENARIOS = {
     "l6": ("L6  Varios PDF a la vez: cada uno con sus datos y en orden", escenario_l6),
     "l7": ("L7  QtWebEngine que no responde", escenario_l7),
     "l8": ("L8  Imprimir en papel (a PDF) por la ruta de una impresora", escenario_l8),
+    "l9": ("L9  Listados imprimibles y vista previa", escenario_l9),
 }
 
 if __name__ == "__main__":
