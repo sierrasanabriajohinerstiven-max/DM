@@ -399,6 +399,23 @@ def escenario_b12():
     revisar(_productos() == [], "y los productos tambien")
 
 
+# ============================================================ B13
+def escenario_b13():
+    """Los restos de una copia interrumpida se limpian al abrir y nunca figuran como copias."""
+    bc, pc = _preparar()
+    resto_copias = _copias() / "dm_manual_2026-01-01_000000.db.parcial"
+    resto_base = _db().with_name(_db().name + ".parcial")
+    resto_copias.write_bytes(b"copia a medias")
+    resto_base.write_bytes(b"restauracion a medias")
+    revisar(all("parcial" not in c["nombre"] for c in bc.listar()), "un .parcial nunca aparece en la lista de copias")
+
+    from controllers.backup_controller import BackupController
+
+    BackupController()
+    revisar(not resto_copias.exists() and not resto_base.exists(), "al abrir se borran los restos de copias y restauraciones interrumpidas")
+    revisar(_productos() == ["Arroz"], "y la base no se toco")
+
+
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
     "b2": ("B2  Restaurar copias corruptas o ajenas", escenario_b2),
@@ -412,6 +429,7 @@ ESCENARIOS = {
     "b10": ("B10 Borrado de datos con destino invalido", escenario_b10),
     "b11": ("B11 Copia de borrado encima de la base en uso", escenario_b11),
     "b12": ("B12 Borrar todo con un nombre de tabla con comillas", escenario_b12),
+    "b13": ("B13 Restos de una copia interrumpida", escenario_b13),
 }
 
 if __name__ == "__main__":
