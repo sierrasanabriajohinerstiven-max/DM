@@ -245,10 +245,31 @@ def escenario_v3():
     revisar(pc.eliminar(99999).get("ok") is True, "borrar un producto inexistente es inocuo")
 
 
+# ============================================================ V4 caja
+def escenario_v4():
+    """Apuntes de caja invalidos."""
+    c = _preparar()
+    cj = c["cj"]
+    antes = _estado()
+
+    for nombre, monto in (("NaN", NAN), ("infinito", INF), ("cero", 0), ("negativo", -1),
+                          ("enorme (1e15)", 1e15), ("texto", "abc"), ("None", None)):
+        _rechaza(cj.registrar("entra", monto, "x"), antes, f"apunte con monto {nombre}")
+    _rechaza(cj.registrar("otro", 100, "x"), antes, "apunte con tipo invalido")
+    _rechaza(cj.registrar("entra", 100, "   "), antes, "apunte sin concepto")
+    _rechaza(cj.registrar("entra", 100, "x", None, "ayer"), antes, "apunte con fecha ilegible")
+    _rechaza(cj.editar(99999, "entra", NAN, "x"), antes, "editar apunte con monto NaN")
+
+    ok = cj.registrar("entra", 100, "venta suelta")
+    revisar(ok.get("ok") and cj.resumen()["saldo"] == 100, "un apunte valido suma al saldo")
+    revisar(cj.eliminar(99999).get("ok") is False, "borrar un apunte inexistente avisa")
+
+
 ESCENARIOS = {
     "v1": ("V1  Ventas con datos invalidos", escenario_v1),
     "v2": ("V2  Inventario con datos invalidos", escenario_v2),
     "v3": ("V3  Productos con datos invalidos", escenario_v3),
+    "v4": ("V4  Caja con datos invalidos", escenario_v4),
 }
 
 if __name__ == "__main__":

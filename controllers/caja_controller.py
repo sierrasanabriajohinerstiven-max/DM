@@ -12,6 +12,7 @@ from sqlalchemy import func
 
 from database.db import SessionLocal
 from models.apunte_caja import ApunteCaja, TipoApunte
+from utils.numeros import dinero
 
 
 def _a_dict(a: ApunteCaja) -> dict:
@@ -35,7 +36,10 @@ def _validar(tipo, monto, concepto, categoria, fecha_iso) -> tuple[str | None, d
         tp = TipoApunte(tipo)
     except ValueError:
         return "El tipo debe ser «entra» o «sale».", {}
-    monto = round(float(monto or 0), 2)
+    monto = dinero(monto)
+    if monto is None:
+        return "El monto tiene que ser un número válido (y no absurdamente grande).", {}
+    monto = round(monto, 2)
     if monto <= 0:
         return "El monto debe ser mayor a cero.", {}
     concepto = (concepto or "").strip()
