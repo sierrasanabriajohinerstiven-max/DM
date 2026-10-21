@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import deque
 from typing import Callable
 
 from PySide6.QtCore import QMarginsF, QObject, QTimer, QUrl, Signal
@@ -44,6 +45,9 @@ PLANTILLA = ruta_recurso("assets", "factura", "factura.html")
 # texto largo (que mide con canvas) y maquetar antes de capturar la hoja.
 MS_MAQUETACION = 150
 
+# Si QtWebEngine no contesta en este tiempo, el trabajo se da por fallido y sigue la cola.
+TIEMPO_MAXIMO_TRABAJO_MS = 60_000
+
 
 def hoja_carta() -> QPageLayout:
     """La plantilla dibuja la carta al milímetro: Qt no puede imponer ni A4 ni
@@ -56,6 +60,14 @@ def hoja_carta() -> QPageLayout:
 
 
 class MotorFacturas(QObject):
+    """Genera PDF y papel con UNA sola página web oculta.
+
+    Como la página es una sola, los trabajos se hacen UNO A LA VEZ, en el orden en que se
+    piden: dibujar un documento mientras el anterior sigue imprimiéndose mezclaba los
+    datos (el PDF de un cliente salía con los de otro) y los dos terminaban en error.
+    Cada trabajo tiene un vigilante de tiempo: si QtWebEngine no contesta, se da por
+    fallido y sigue el siguiente en vez de bloquear la cola para siempre."""
+
     #: se emite cuando termina un printToPdf: (ruta, ok)
     pdf_listo = Signal(str, bool)
 
@@ -66,38 +78,84 @@ class MotorFacturas(QObject):
         # La plantilla no cargo (falta el archivo, instalacion danada): hay que decirlo,
         # no quedarse esperando para siempre como si no hubiera pasado nada.
         self._fallo = False
-        # (que hacer cuando cargue, que hacer si no carga)
-        self._pendiente: list[tuple[Callable[[], None], Callable[[], None] | None]] = []
         self._printer: QPrinter | None = None
+
+        # Cola de trabajos: (iniciar, fallar). `iniciar(terminar)` empieza el trabajo y
+        # llama a `terminar()` cuando acaba; `fallar()` se llama si no se puede hacer.
+        self._cola: deque[tuple[Callable[[Callable[[], None]], None], Callable[[], None]]] = deque()
+        self._actual: tuple[int, Callable[[], None]] | None = None   # (numero, fallar) del que esta en marcha
+        self._numero = 0
+        self._pdf_en_curso: tuple[str, Callable[[bool], None]] | None = None
+        self._papel_en_curso: Callable[[bool], None] | None = None
+        self._vigilante = QTimer(self)
+        self._vigilante.setSingleShot(True)
+        self._vigilante.timeout.connect(self._se_colgo)
 
         self._vista.loadFinished.connect(self._al_cargar)
         self._vista.page().pdfPrintingFinished.connect(self._al_terminar_pdf)
+        # printFinished es de la VISTA (QWebEngineView), no de la pagina: conectarlo en la pagina
+        # lanzaba AttributeError justo al imprimir y la impresion en papel no funcionaba.
+        self._vista.printFinished.connect(self._al_terminar_papel)
         self._vista.load(QUrl.fromLocalFile(str(PLANTILLA)))
 
     # ------------------------------------------------------------------ carga
 
     def _al_cargar(self, ok: bool) -> None:
-        pendientes, self._pendiente = self._pendiente, []
         if not ok:
             log.error("No se pudo cargar la plantilla de factura: %s", PLANTILLA)
             self._fallo = True
-            for _accion, al_fallar in pendientes:
-                if al_fallar:
-                    al_fallar()
-            return
-        self._lista = True
-        for accion, _al_fallar in pendientes:
-            accion()
-
-    def _cuando_lista(self, accion: Callable[[], None],
-                      al_fallar: Callable[[], None] | None = None) -> None:
-        if self._lista:
-            accion()
-        elif self._fallo:
-            if al_fallar:
-                al_fallar()
         else:
-            self._pendiente.append((accion, al_fallar))
+            self._lista = True
+        self._avanzar()
+
+    # ------------------------------------------------------------------ cola
+
+    def _encolar(self, iniciar, fallar) -> None:
+        self._cola.append((iniciar, fallar))
+        self._avanzar()
+
+    def _avanzar(self) -> None:
+        if self._actual is not None or not self._cola:
+            return
+        if self._fallo:
+            pendientes, self._cola = list(self._cola), deque()
+            for _iniciar, fallar in pendientes:
+                fallar()
+            return
+        if not self._lista:
+            return                       # _al_cargar vuelve a llamar cuando cargue la plantilla
+        iniciar, fallar = self._cola.popleft()
+        self._numero += 1
+        numero = self._numero
+        self._actual = (numero, fallar)
+        self._vigilante.start(TIEMPO_MAXIMO_TRABAJO_MS)
+        try:
+            iniciar(lambda: self._liberar(numero))
+        except Exception:  # noqa: BLE001
+            log.exception("No se pudo iniciar el trabajo de impresión")
+            self._liberar(numero)
+            fallar()
+
+    def _liberar(self, numero: int) -> None:
+        if self._actual is None or self._actual[0] != numero:
+            return                       # un aviso tardio de un trabajo que ya se dio por perdido
+        self._actual = None
+        self._vigilante.stop()
+        QTimer.singleShot(0, self._avanzar)
+
+    def _se_colgo(self) -> None:
+        if self._actual is None:
+            return
+        numero, fallar = self._actual
+        log.error("QtWebEngine no respondió en %d s; se descarta el trabajo y sigue la cola",
+                  TIEMPO_MAXIMO_TRABAJO_MS // 1000)
+        self._pdf_en_curso = None
+        self._papel_en_curso = None
+        self._liberar(numero)
+        fallar()
+
+    def _vigente(self, numero: int) -> bool:
+        return self._actual is not None and self._actual[0] == numero
 
     def _dibujar(self, datos: dict, luego: Callable[[], None]) -> None:
         carga = json.dumps(datos, ensure_ascii=False)
@@ -123,37 +181,47 @@ class MotorFacturas(QObject):
         if not ruta.lower().endswith(".pdf"):
             ruta += ".pdf"
 
-        def _resultado(ruta_hecha: str, ok: bool) -> None:
-            self.pdf_listo.disconnect(_resultado)
-            if ok and al_terminar:
-                al_terminar(ruta_hecha)
-            elif not ok and al_fallar:
+        def fallo() -> None:
+            if al_fallar:
                 al_fallar("No se pudo generar el PDF de la factura.")
+            self.pdf_listo.emit(ruta, False)
 
-        self.pdf_listo.connect(_resultado)
-        self._cuando_lista(
-            lambda: self._dibujar(
+        def iniciar(terminar: Callable[[], None]) -> None:
+            numero = self._actual[0]
+
+            def fin(ok: bool) -> None:
+                self._pdf_en_curso = None
+                terminar()
+                if ok:
+                    if al_terminar:
+                        al_terminar(ruta)
+                else:
+                    fallo()
+
+            self._pdf_en_curso = (ruta, fin)
+            self._dibujar(
                 datos,
-                lambda: self._vista.page().printToPdf(ruta, hoja_carta()),
-            ),
-            al_fallar=lambda: self.pdf_listo.emit(ruta, False),
-        )
+                lambda: self._vista.page().printToPdf(ruta, hoja_carta()) if self._vigente(numero) else None,
+            )
+
+        self._encolar(iniciar, fallo)
 
     def _al_terminar_pdf(self, ruta: str, ok: bool) -> None:
         if ok:
             log.info("PDF de factura generado: %s", ruta)
         else:
             log.error("printToPdf falló para %s", ruta)
+        en_curso = self._pdf_en_curso
+        if en_curso is not None and en_curso[0] == ruta:
+            en_curso[1](ok)
         self.pdf_listo.emit(ruta, ok)
 
     # ------------------------------------------------------------------ papel
 
     def imprimir(self, datos: dict, ventana_padre=None) -> None:
+        """Pregunta en qué impresora y manda el documento."""
         if self._fallo:
-            QMessageBox.warning(
-                ventana_padre, "Imprimir",
-                "No se pudo cargar la plantilla de la factura (falta un archivo del programa). "
-                "Reinstala DM para repararlo.")
+            self._avisar_plantilla(ventana_padre)
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
@@ -161,23 +229,58 @@ class MotorFacturas(QObject):
         if dialogo.exec() != QPrintDialog.DialogCode.Accepted:
             log.info("El usuario canceló el diálogo de impresión.")
             return
+        self.imprimir_en(printer, datos, ventana_padre)
+
+    def imprimir_en(self, printer: QPrinter, datos: dict, ventana_padre=None,
+                    al_terminar: Callable[[bool], None] | None = None) -> None:
+        """Manda el documento a una impresora YA elegida. Separado de `imprimir` para poder
+        usarlo (y probarlo) sin el diálogo: con un QPrinter en formato PDF recorre el mismo
+        camino que una impresora de verdad. `al_terminar(ok)` avisa cómo terminó."""
+        if self._fallo:
+            self._avisar_plantilla(ventana_padre)
+            if al_terminar:
+                al_terminar(False)
+            return
 
         # Después del diálogo y no antes: al elegir impresora, Qt rehace la
         # disposición de página con la del equipo elegido y se lleva por delante
         # cualquier margen puesto de antemano.
         self._margenes_al_borde(printer)
-        self._printer = printer  # imprimir es asíncrono: hay que sostenerlo vivo
-        self._vista.printFinished.connect(self._al_terminar_papel)
-        self._cuando_lista(
-            lambda: self._dibujar(datos, lambda: self._vista.print(printer))
-        )
+
+        def fallo() -> None:
+            QMessageBox.warning(ventana_padre, "Imprimir", "No se pudo preparar la factura para imprimir.")
+            if al_terminar:
+                al_terminar(False)
+
+        def iniciar(terminar: Callable[[], None]) -> None:
+            numero = self._actual[0]
+            self._printer = printer  # imprimir es asíncrono: hay que sostenerlo vivo
+
+            def fin(ok: bool) -> None:
+                self._papel_en_curso = None
+                if not ok:
+                    log.error("La impresión de la factura terminó con error. %s", self._describir(self._printer))
+                self._printer = None
+                terminar()
+                if al_terminar:
+                    al_terminar(ok)
+
+            self._papel_en_curso = fin
+            self._dibujar(datos, lambda: self._vista.print(printer) if self._vigente(numero) else None)
+
+        self._encolar(iniciar, fallo)
+
+    @staticmethod
+    def _avisar_plantilla(ventana_padre) -> None:
+        QMessageBox.warning(
+            ventana_padre, "Imprimir",
+            "No se pudo cargar la plantilla de la factura (falta un archivo del programa). "
+            "Reinstala DM para repararlo.")
 
     def _al_terminar_papel(self, ok: bool) -> None:
-        self._vista.printFinished.disconnect(self._al_terminar_papel)
-        if not ok:
-            log.error("La impresión de la factura terminó con error. %s",
-                      self._describir(self._printer))
-        self._printer = None
+        fin = self._papel_en_curso
+        if fin is not None:
+            fin(ok)
 
     def _margenes_al_borde(self, printer: QPrinter) -> None:
         """Deja la factura dueña de toda la hoja. Casi ninguna impresora de tinta

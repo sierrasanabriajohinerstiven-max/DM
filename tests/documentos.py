@@ -257,12 +257,173 @@ def escenario_l5():
     revisar(not (Path(os.environ["DM_DATA_DIR"]) / "x1.pdf").exists(), "y no se deja un PDF vacio")
 
 
+# ============================================================ L6
+def escenario_l6():
+    """Varios PDF pedidos casi a la vez: cada uno sale con SUS datos, en orden, y uno malo no frena a los demas."""
+    arrancar_base()
+    import time
+
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc, cc, vc = ProductoController(), ClienteController(), VentaController()
+    pc.crear("A", "Arroz", 3800, 1000, "unidad", 1, None, None, [])
+    pid = pc.listar_dict()[0]["id"]
+    nombres = ["Cliente AAA", "Cliente BBB", "Cliente CCC", "Cliente DDD", "Cliente EEE"]
+    datos = []
+    for i, nombre in enumerate(nombres):
+        cli = cc.crear({"nombre": nombre, "telefono": f"30{i}"})["id"]
+        v = vc.crear_venta_directa(cli, 3800 * (i + 1), 0, [{"producto_id": pid, "cantidad": i + 1, "precio_unitario": 3800, "factor_presentacion": 1}])
+        datos.append(vc.datos_factura(v["venta_id"]))
+
+    app, motor = _motor_y_app()
+    carpeta = Path(os.environ["DM_DATA_DIR"])
+    resultados = {}
+    orden = []
+
+    def pedir(clave, d, ruta):
+        motor.exportar_pdf(d, str(ruta), al_terminar=lambda r: (resultados.__setitem__(clave, ("ok", r)), orden.append(clave)),
+                           al_fallar=lambda m: (resultados.__setitem__(clave, ("fallo", m)), orden.append(clave)))
+
+    # 5 pedidos SIN esperar, y uno malo (carpeta que no existe) en medio
+    for i, d in enumerate(datos[:2]):
+        pedir(i, d, carpeta / f"f{i}.pdf")
+    pedir("malo", datos[2], carpeta / "no_existe" / "x.pdf")
+    for i, d in enumerate(datos[3:], start=3):
+        pedir(i, d, carpeta / f"f{i}.pdf")
+
+    limite = time.time() + 90
+    while time.time() < limite and len(resultados) < 5:
+        app.processEvents()
+        time.sleep(0.02)
+    revisar(len(resultados) == 5, f"los 5 pedidos terminan, con exito o con error ({len(resultados)})")
+    revisar(orden == [0, 1, "malo", 3, 4], f"y en el mismo orden en que se pidieron ({orden})")
+    revisar(resultados.get("malo", ("", ""))[0] == "fallo", "el que no se puede guardar avisa de su error")
+    for i, nombre in enumerate(nombres):
+        if i == 2:
+            continue
+        estado = resultados.get(i, ("nada", ""))[0]
+        revisar(estado == "ok", f"{nombre}: se genero el PDF ({estado})")
+        if estado == "ok":
+            _paginas, texto = _texto_pdf(carpeta / f"f{i}.pdf")
+            otros = [n for n in nombres if n != nombre and n in texto]
+            revisar(nombre in texto and not otros, f"{nombre}: el PDF tiene sus datos y los de nadie mas (mezclo con {otros})")
+
+
+# ============================================================ L7
+def escenario_l7():
+    """Si QtWebEngine nunca responde, el trabajo se da por fallido y la cola sigue."""
+    arrancar_base()
+    import time
+
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc = ProductoController()
+    pc.crear("A", "Arroz", 3800, 100, "unidad", 1, None, None, [])
+    cli = ClienteController().crear({"nombre": "Ana", "telefono": "300"})["id"]
+    vc = VentaController()
+    v = vc.crear_venta_directa(cli, 3800, 0, [{"producto_id": pc.listar_dict()[0]["id"], "cantidad": 1, "precio_unitario": 3800, "factor_presentacion": 1}])
+    datos = vc.datos_factura(v["venta_id"])
+
+    import facturas.impresora as impresora
+
+    impresora.TIEMPO_MAXIMO_TRABAJO_MS = 1500          # en uso real son 60 s
+    app, motor = _motor_y_app()
+    carpeta = Path(os.environ["DM_DATA_DIR"])
+
+    pagina = motor._vista.page()
+    real = pagina.printToPdf
+    pagina.printToPdf = lambda *a, **k: None            # QtWebEngine "se cuelga": nunca llama de vuelta
+    estado1, detalle1 = _generar_pdf(app, motor, datos, carpeta / "colgado.pdf", segundos=20)
+    revisar(estado1 == "fallo", f"el trabajo colgado se da por fallido a los pocos segundos ({estado1})")
+    pagina.printToPdf = real
+    estado2, _ = _generar_pdf(app, motor, datos, carpeta / "despues.pdf", segundos=60)
+    revisar(estado2 == "ok", f"y el siguiente trabajo funciona con normalidad ({estado2})")
+
+
+# ============================================================ L8
+def escenario_l8():
+    """Imprimir en 'papel' (aqui un PDF por la misma ruta que una impresora): antes lanzaba un error."""
+    arrancar_base()
+    import time
+
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc = ProductoController()
+    pc.crear("A", "Arroz", 3800, 100, "unidad", 1, None, None, [])
+    cli = ClienteController().crear({"nombre": "Cliente Impreso", "telefono": "300"})["id"]
+    vc = VentaController()
+    v = vc.crear_venta_directa(cli, 7600, 0, [{"producto_id": pc.listar_dict()[0]["id"], "cantidad": 2, "precio_unitario": 3800, "factor_presentacion": 1}])
+    datos = vc.datos_factura(v["venta_id"])
+
+    app, motor = _motor_y_app()
+    from PySide6.QtGui import QPageSize
+    from PySide6.QtPrintSupport import QPrinter
+
+    carpeta = Path(os.environ["DM_DATA_DIR"])
+    salida = carpeta / "impresa.pdf"
+    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    printer.setOutputFileName(str(salida))
+    printer.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
+
+    errores = []
+    resultado = {}
+    import sys as _sys
+    _sys.excepthook = lambda tipo, valor, rastro: errores.append(f"{tipo.__name__}: {valor}")
+    motor.imprimir_en(printer, datos, al_terminar=lambda ok: resultado.update(ok=ok))
+    limite = time.time() + 60
+    while time.time() < limite and not resultado:
+        app.processEvents()
+        time.sleep(0.02)
+    revisar(not errores, f"imprimir no lanza ninguna excepcion ({errores[:1]})")
+    revisar(resultado.get("ok") is True, f"la impresion termina bien ({resultado})")
+    revisar(salida.exists() and salida.read_bytes().startswith(b"%PDF-"), "y sale un documento")
+    if salida.exists():
+        # Lo que sale por la via de impresora es una imagen (sin capa de texto): se juzga por
+        # la pagina renderizada. Una hoja en blanco o a medias no pasaria.
+        from PySide6.QtCore import QSize
+        from PySide6.QtPdf import QPdfDocument
+
+        doc = QPdfDocument()
+        doc.load(str(salida))
+        imagen = doc.render(0, QSize(850, 1100)).scaled(85, 110)
+        pixeles = [imagen.pixelColor(x, y) for x in range(imagen.width()) for y in range(imagen.height())]
+        no_blancos = sum(1 for c in pixeles if (c.red(), c.green(), c.blue()) != (255, 255, 255)) / len(pixeles)
+        rojos = sum(1 for c in pixeles if c.red() > 170 and c.green() < 90 and c.blue() < 90)    # el numero de factura
+        azules = sum(1 for c in pixeles if c.blue() > 180 and c.red() < 90)                     # cabecera, tabla y total
+        revisar(doc.pageCount() == 1 and no_blancos > 0.08 and rojos >= 3 and azules >= 150,
+                f"la hoja impresa tiene el contenido de la factura (1 hoja, {no_blancos:.0%} con tinta, {rojos} px del numero, {azules} px azules)")
+
+    # un PDF y una impresion pedidos seguidos no se pisan
+    resultado2, pdf = {}, {}
+    otro = QPrinter(QPrinter.PrinterMode.HighResolution)
+    otro.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    otro.setOutputFileName(str(carpeta / "impresa2.pdf"))
+    otro.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
+    motor.exportar_pdf(datos, str(carpeta / "pdf.pdf"), al_terminar=lambda r: pdf.update(ok=r), al_fallar=lambda m: pdf.update(fallo=m))
+    motor.imprimir_en(otro, datos, al_terminar=lambda ok: resultado2.update(ok=ok))
+    limite = time.time() + 60
+    while time.time() < limite and not (pdf and resultado2):
+        app.processEvents()
+        time.sleep(0.02)
+    revisar("ok" in pdf and resultado2.get("ok") is True, f"un PDF y una impresion pedidos seguidos terminan los dos bien ({pdf}, {resultado2})")
+
+
 ESCENARIOS = {
     "l1": ("L1  Total en letras", escenario_l1),
     "l2": ("L2  Total en letras en todo el rango permitido", escenario_l2),
     "l3": ("L3  Datos de factura con caracteres raros", escenario_l3),
     "l4": ("L4  El PDF de la factura y del abono se genera y dice lo correcto", escenario_l4),
     "l5": ("L5  Plantilla de factura ausente", escenario_l5),
+    "l6": ("L6  Varios PDF a la vez: cada uno con sus datos y en orden", escenario_l6),
+    "l7": ("L7  QtWebEngine que no responde", escenario_l7),
+    "l8": ("L8  Imprimir en papel (a PDF) por la ruta de una impresora", escenario_l8),
 }
 
 if __name__ == "__main__":
