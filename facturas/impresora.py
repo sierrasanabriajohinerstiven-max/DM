@@ -167,13 +167,13 @@ class MotorFacturas(QObject):
         # cualquier margen puesto de antemano.
         self._margenes_al_borde(printer)
         self._printer = printer  # imprimir es asíncrono: hay que sostenerlo vivo
-        self._vista.page().printFinished.connect(self._al_terminar_papel)
+        self._vista.printFinished.connect(self._al_terminar_papel)
         self._cuando_lista(
             lambda: self._dibujar(datos, lambda: self._vista.print(printer))
         )
 
     def _al_terminar_papel(self, ok: bool) -> None:
-        self._vista.page().printFinished.disconnect(self._al_terminar_papel)
+        self._vista.printFinished.disconnect(self._al_terminar_papel)
         if not ok:
             log.error("La impresión de la factura terminó con error. %s",
                       self._describir(self._printer))
