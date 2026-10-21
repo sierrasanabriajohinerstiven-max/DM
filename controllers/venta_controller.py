@@ -17,7 +17,7 @@ from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
 from utils.numero_a_letras import pesos_en_letras
 from utils.bloqueo_clientes import deuda_vencida_de
-from utils.numeros import LIMITE_CANTIDAD, LIMITE_DINERO, dinero, en_rango
+from utils.numeros import LIMITE_CANTIDAD, LIMITE_DINERO, dinero, en_rango, repartir_proporcional
 from controllers.configuracion_controller import dias_plazo_fiado
 
 ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
@@ -200,9 +200,12 @@ class VentaController:
             session.add(venta)
             session.flush()
 
-            fraccion_pendiente = (pendiente / total_venta) if total_venta > 0 else 0.0
+            # Lo que queda debiendo se reparte entre las lineas en proporcion a su valor y
+            # las partes suman EXACTAMENTE lo pendiente (ver repartir_proporcional).
+            pendientes_linea = repartir_proporcional(
+                round(pendiente, 2), [i["precio_unitario"] * i["cantidad"] for i in items])
 
-            for item in items:
+            for item, pendiente_linea in zip(items, pendientes_linea):
                 producto_id = int(item["producto_id"])
                 cantidad = float(item["cantidad"])
                 precio_unitario = float(item["precio_unitario"])
@@ -232,7 +235,6 @@ class VentaController:
                     f"Venta directa a {cliente.nombre}",
                 )
 
-                pendiente_linea = round(cantidad * precio_unitario * fraccion_pendiente)
                 if pendiente_linea > 0:
                     session.add(
                         Deuda(
