@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import deque
+from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QMarginsF, QObject, QTimer, QUrl, Signal
@@ -47,6 +48,10 @@ MS_MAQUETACION = 150
 
 # Si QtWebEngine no contesta en este tiempo, el trabajo se da por fallido y sigue la cola.
 TIEMPO_MAXIMO_TRABAJO_MS = 60_000
+
+# Reintentos de la carga de la plantilla antes de darla por perdida, y pausa entre ellos.
+MAX_REINTENTOS_CARGA = 2
+PAUSA_REINTENTO_MS = 500
 
 
 def hoja_carta() -> QPageLayout:
@@ -91,22 +96,56 @@ class MotorFacturas(QObject):
         self._vigilante.setSingleShot(True)
         self._vigilante.timeout.connect(self._se_colgo)
 
+        self._intentos_carga = 0
         self._vista.loadFinished.connect(self._al_cargar)
+        self._vista.page().renderProcessTerminated.connect(self._al_morir_render)
         self._vista.page().pdfPrintingFinished.connect(self._al_terminar_pdf)
         # printFinished es de la VISTA (QWebEngineView), no de la pagina: conectarlo en la pagina
         # lanzaba AttributeError justo al imprimir y la impresion en papel no funcionaba.
         self._vista.printFinished.connect(self._al_terminar_papel)
-        self._vista.load(QUrl.fromLocalFile(str(PLANTILLA)))
+        self._cargar()
 
     # ------------------------------------------------------------------ carga
 
+    def _cargar(self) -> None:
+        self._vista.load(QUrl.fromLocalFile(str(PLANTILLA)))
+
     def _al_cargar(self, ok: bool) -> None:
-        if not ok:
-            log.error("No se pudo cargar la plantilla de factura: %s", PLANTILLA)
-            self._fallo = True
-        else:
+        if ok:
+            self._intentos_carga = 0
             self._lista = True
+            self._avanzar()
+            return
+        # Una carga puede fallar de forma pasajera (el motor de Chromium arrancando, el
+        # equipo ocupado): se reintenta un par de veces ANTES de dar la plantilla por
+        # perdida, porque una vez dada por perdida la impresion queda muerta hasta reiniciar.
+        # Si el archivo directamente no existe, no tiene sentido reintentar.
+        if Path(PLANTILLA).exists() and self._intentos_carga < MAX_REINTENTOS_CARGA:
+            self._intentos_carga += 1
+            log.warning("La plantilla de factura no cargó (intento %d de %d): %s",
+                        self._intentos_carga, MAX_REINTENTOS_CARGA + 1, PLANTILLA)
+            QTimer.singleShot(PAUSA_REINTENTO_MS, self._cargar)
+            return
+        log.error("No se pudo cargar la plantilla de factura: %s", PLANTILLA)
+        self._fallo = True
         self._avanzar()
+
+    def _al_morir_render(self, estado, codigo: int) -> None:
+        """El proceso que dibuja las paginas se cayo (memoria, antivirus, un fallo de Chromium).
+        El trabajo en marcha se da por fallido y se vuelve a cargar la plantilla: sin esto,
+        todo lo que se pidiera despues esperaba a un proceso que ya no existia."""
+        log.error("El proceso de render de QtWebEngine terminó (%s, código %s); se recarga la plantilla",
+                  getattr(estado, "name", estado), codigo)
+        self._lista = False
+        self._fallo = False
+        self._intentos_carga = 0
+        self._pdf_en_curso = None
+        self._papel_en_curso = None
+        if self._actual is not None:
+            numero, fallar = self._actual
+            self._liberar(numero)
+            fallar()
+        self._cargar()
 
     # ------------------------------------------------------------------ cola
 
