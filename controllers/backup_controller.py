@@ -13,12 +13,17 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from datetime import datetime, date
 from pathlib import Path
 
 from config import BACKUPS_DIR, BACKUPS_AUTOMATICAS_A_CONSERVAR, DB_PATH
 
 log = logging.getLogger("dm.respaldos")
+
+# Cuanto se espera a que otro programa suelte la base antes de rendirse. Sin
+# limite, un archivo bloqueado dejaba la copia (y la ventana) esperando para siempre.
+ESPERA_MAXIMA_SEGUNDOS = 15
 
 # Sufijo de los archivos a medio escribir. No terminan en .db, asi que nunca
 # aparecen en la lista de copias ni se pueden confundir con una copia buena.
@@ -74,13 +79,23 @@ def _ruta_libre(carpeta: Path, tipo: str) -> Path:
 
 
 def _copiar_base(origen: Path, destino: Path) -> None:
-    """Respaldo en caliente: seguro aunque la aplicacion tenga la base abierta."""
+    """Respaldo en caliente: seguro aunque la aplicacion tenga la base abierta.
+
+    Si otro programa tiene la base bloqueada, `Connection.backup` reintenta sin
+    limite; el callback de progreso (se llama tras cada intento, tambien los
+    fallidos) corta la espera pasado ESPERA_MAXIMA_SEGUNDOS."""
+    limite = time.monotonic() + ESPERA_MAXIMA_SEGUNDOS
+
+    def _no_esperar_para_siempre(estado, restantes, total):
+        if estado in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and time.monotonic() > limite:
+            raise sqlite3.OperationalError("la base de datos está ocupada por otro programa")
+
     con_origen = sqlite3.connect(f"file:{origen}?mode=ro", uri=True)
     try:
         con_destino = sqlite3.connect(destino)
         try:
             with con_destino:
-                con_origen.backup(con_destino)
+                con_origen.backup(con_destino, progress=_no_esperar_para_siempre)
         finally:
             con_destino.close()
     finally:

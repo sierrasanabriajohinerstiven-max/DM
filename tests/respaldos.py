@@ -79,6 +79,35 @@ def escenario_b1():
     revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "la base restaurada esta sana")
 
 
+# ============================================================ B5
+def escenario_b5():
+    """Una base bloqueada por otro programa: error claro, nada se pierde."""
+    bc, pc = _preparar()
+    n1 = bc.crear("manual")["nombre"]
+    pc.crear("B", "Frijol", 5000, 5, "libra", 5, None, None, [])
+    antes = _volcado(_db())
+
+    import controllers.backup_controller as bcm
+    bcm.ESPERA_MAXIMA_SEGUNDOS = 1          # en uso real son 15; aqui no hace falta esperar tanto
+
+    bloqueo = sqlite3.connect(_db(), timeout=0.1)
+    bloqueo.execute("BEGIN EXCLUSIVE")
+    try:
+        t0 = time.time()
+        try:
+            r = bc.restaurar(n1)
+        except Exception as e:  # noqa: BLE001
+            r = {"ok": False, "excepcion": f"{type(e).__name__}: {str(e)[:70]}"}
+        revisar(r.get("ok") is False and bool(r.get("error")) and not r.get("excepcion"),
+                f"con la base bloqueada se informa con un mensaje, sin excepcion ({r})")
+        revisar(time.time() - t0 < 60, "y no se queda esperando para siempre")
+    finally:
+        bloqueo.rollback()
+        bloqueo.close()
+    revisar(_volcado(_db()) == antes, "al soltarse el bloqueo la base sigue exactamente igual")
+    revisar(bc.restaurar(n1).get("ok"), "y ahora la restauracion si funciona")
+
+
 # ============================================================ B6
 def escenario_b6():
     """Crear, importar y exportar copias cuando el disco falla."""
@@ -242,6 +271,7 @@ def escenario_b10():
 
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
+    "b5": ("B5  Base bloqueada durante la restauracion", escenario_b5),
     "b6": ("B6  Disco lleno al crear, exportar e importar", escenario_b6),
     "b7": ("B7  Importar copias invalidas y repetidas", escenario_b7),
     "b8": ("B8  Nombres de copia con rutas peligrosas", escenario_b8),
