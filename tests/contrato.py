@@ -11,6 +11,7 @@ Cada escenario corre en su propio proceso, con una base SQLite nueva y temporal
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -414,7 +415,6 @@ def escenario_3_10():
     """Limpiar manteniendo productos: se conserva el stock y el cuadre queda
     limpio de inmediato, sin esperar a reiniciar la aplicacion."""
     _arrancar_base()
-    import tempfile as _tf
 
     from controllers.backup_controller import BackupController
     from controllers.cliente_controller import ClienteController
@@ -435,7 +435,7 @@ def escenario_3_10():
         {"producto_id": prod["id"], "cantidad": 1, "precio_unitario": 3800,
          "factor_presentacion": 1}])
 
-    destino = str(Path(_tf.mkdtemp()) / "export.db")
+    destino = str(Path(os.environ["DM_DATA_DIR"]) / "export.db")   # dentro de la carpeta temporal del escenario
     res = BackupController().limpiar_manteniendo_productos(destino)
     revisar(res.get("ok"), f"la limpieza termina ({res.get('error', '')})")
 
@@ -490,6 +490,7 @@ def main() -> int:
             print(res.stderr.rstrip())
         if res.returncode != 0:
             fallidos.append(titulo)
+        shutil.rmtree(carpeta, ignore_errors=True)      # cada escenario limpia su carpeta temporal
 
     print("\n" + "=" * 55)
     if fallidos:
