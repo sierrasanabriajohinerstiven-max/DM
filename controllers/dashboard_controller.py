@@ -8,6 +8,7 @@ from models.abono_cliente import AbonoCliente
 from models.notificacion_stock import NotificacionStock
 from models.producto import Producto
 from models.deuda import Deuda, EstadoDeuda
+from models.devolucion import Devolucion
 from models.venta import Venta, VentaDetalle
 
 
@@ -57,7 +58,25 @@ def _recaudado(session, desde: date, hasta: date) -> float:
         AbonoCliente.fecha >= desde, AbonoCliente.fecha < hasta
     )
 
-    return round(float(consulta_ventas.scalar() or 0) + float(consulta_abonos.scalar() or 0), 2)
+    cobrado = float(consulta_ventas.scalar() or 0) + float(consulta_abonos.scalar() or 0)
+    # Lo que se le devolvio al cliente en dinero sale de lo recaudado.
+    reembolsado = float(
+        session.query(func.sum(Devolucion.reembolso))
+        .filter(Devolucion.fecha >= desde, Devolucion.fecha < hasta)
+        .scalar() or 0
+    )
+    return round(cobrado - reembolsado, 2)
+
+
+def _devuelto(session, desde: date, hasta: date) -> dict:
+    """Lo devuelto en un rango (se cuenta el dia en que se hizo la devolucion, no el de
+    la venta original). El facturado no se toca: sigue siendo lo que se facturo."""
+    cantidad, monto = (
+        session.query(func.count(Devolucion.id), func.sum(Devolucion.valor))
+        .filter(Devolucion.fecha >= desde, Devolucion.fecha < hasta)
+        .one()
+    )
+    return {"cantidad": cantidad or 0, "monto": round(float(monto or 0), 2)}
 
 
 # Franja del dia en que la empresa trabaja. Fuera de ella la linea seria una
@@ -160,6 +179,7 @@ class DashboardController:
                 "ventas_hoy": _facturado(session, hoy, manana),
                 "ventas_mes": _facturado(session, inicio_mes, fin_mes),
                 "dinero_recaudado_mes": _recaudado(session, inicio_mes, fin_mes),
+                "devuelto_mes": _devuelto(session, inicio_mes, fin_mes),
                 "deudas_pendientes": {
                     "monto": round(deudas_total, 2),
                     "clientes": deudas_clientes,

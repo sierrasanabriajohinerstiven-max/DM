@@ -122,7 +122,9 @@ class ReciboController:
         filas = (
             session.query(
                 Deuda.venta_id,
-                func.sum(Deuda.cantidad * Deuda.precio_unitario - Deuda.monto_pagado),
+                func.sum(
+                    Deuda.cantidad * Deuda.precio_unitario - Deuda.monto_pagado - Deuda.monto_devuelto
+                ),
             )
             .filter(Deuda.estado == EstadoDeuda.PENDIENTE, Deuda.venta_id.isnot(None))
             .group_by(Deuda.venta_id)
@@ -198,6 +200,18 @@ class ReciboController:
             }
 
         return None
+
+    @staticmethod
+    def totales(filas: list[dict]) -> dict:
+        """Cifras del pie de la pantalla de recibos, sin mezclar peras con manzanas:
+        lo facturado son SOLO las ventas (un abono o una devolucion no es una venta)."""
+        ventas = [f for f in filas if f["tipo"] == TipoRecibo.VENTA.value]
+        return {
+            "facturado": round(sum(f["total"] for f in ventas), 2),
+            "sin_cobrar": round(sum(f["pendiente"] for f in ventas), 2),
+            "abonado": round(sum(f["total"] for f in filas if f["tipo"] == TipoRecibo.ABONO_CLIENTE.value), 2),
+            "devuelto": round(sum(f["total"] for f in filas if f["tipo"] == TipoRecibo.DEVOLUCION.value), 2),
+        }
 
     # ---------------------------------------------------------------- abonos
 
@@ -337,9 +351,7 @@ class ReciboController:
             if abono.venta_id
             else session.query(Deuda).filter(Deuda.cliente_id == abono.cliente_id).all()
         )
-        pendiente_hoy = sum(
-            max(0.0, d.cantidad * d.precio_unitario - d.monto_pagado) for d in lineas
-        )
+        pendiente_hoy = sum(max(0.0, d.monto_pendiente) for d in lineas)
         consulta_posteriores = session.query(
             func.coalesce(func.sum(AbonoCliente.monto), 0.0)
         ).filter(AbonoCliente.cliente_id == abono.cliente_id, AbonoCliente.id > abono.id)

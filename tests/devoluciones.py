@@ -82,6 +82,40 @@ def _foto():
         }
 
 
+# ============================================================ D1
+def escenario_d1():
+    """Devolucion parcial de una venta de contado."""
+    c = _preparar()
+    v = c["vc"].crear_venta_directa(c["cli"], 10000, 0, [_item(c["A"], 10, 1000)])
+    revisar(_stock(c, "A") == 90, "tras vender 10, quedan 90")
+    ln = _lineas(c, v["venta_id"])[0]
+    revisar(ln["disponible"] == 10 and ln["devuelto"] == 0, "se pueden devolver las 10")
+
+    r = c["dv"].devolver(v["venta_id"], [{"venta_detalle_id": ln["venta_detalle_id"], "cantidad": 3}], "no le gusto")
+    revisar(r.get("ok"), f"la devolucion se registra ({r.get('error', '')})")
+    revisar(r["tipo"] == "parcial", "es parcial")
+    revisar(casi(r["valor"], 3000) and casi(r["aplicado_a_deuda"], 0) and casi(r["reembolso"], 3000),
+            f"valor 3.000: nada de deuda que bajar, 3.000 de reembolso ({r['valor']}/{r['aplicado_a_deuda']}/{r['reembolso']})")
+    revisar(_stock(c, "A") == 93, f"el stock sube solo en lo devuelto: 93 ({_stock(c, 'A')})")
+    revisar(c["ic"].verificar_cuadre() == [], "el libro de inventario cuadra")
+
+    # la factura original no cambia
+    d = c["vc"].datos_factura(v["venta_id"])
+    revisar(casi(d["total"], 10000) and d["items"][0]["cantidad"] == 10, "la factura original sigue diciendo 10 unidades y 10.000")
+    # numeracion
+    revisar(r["consecutivo"] == v["consecutivo"] + 1, f"la devolucion toma el numero siguiente de la serie ({r['consecutivo']})")
+    filas = c["rc"].listar({"tipo": "devolucion"})
+    revisar(len(filas) == 1 and filas[0]["tipo_etiqueta"] == "Devolución" and casi(filas[0]["total"], 3000),
+            "aparece en el listado de recibos como Devolucion de 3.000")
+    revisar(any("evoluci" in h["descripcion"] for h in __import__("controllers.historial_controller", fromlist=["x"]).HistorialController().listar()),
+            "y queda en el historial")
+    # dashboard
+    res = c["dash"].resumen()
+    revisar(casi(res["ventas_mes"]["monto"], 10000), f"el facturado sigue en 10.000 ({res['ventas_mes']['monto']})")
+    revisar(casi(res["devuelto_mes"]["monto"], 3000), f"lo devuelto del mes: 3.000 ({res.get('devuelto_mes')})")
+    revisar(casi(res["dinero_recaudado_mes"], 7000), f"lo recaudado descuenta el reembolso: 7.000 ({res['dinero_recaudado_mes']})")
+
+
 # ============================================================ D2
 def escenario_d2():
     """Anular una venta: todo vuelve, y no se puede anular dos veces."""
@@ -101,6 +135,52 @@ def escenario_d2():
     revisar(_foto() == antes, "y los rechazos no cambian nada")
     revisar(c["ic"].verificar_cuadre() == [], "cuadre de inventario limpio")
     revisar(c["vc"].datos_factura(v["venta_id"])["ok"], "la factura original se sigue pudiendo reimprimir")
+
+
+# ============================================================ D3
+def escenario_d3():
+    """Venta a credito: la devolucion baja primero la deuda, lo que sobra es reembolso."""
+    c = _preparar()
+    v = c["vc"].crear_venta_directa(c["cli"], 4000, 0, [_item(c["A"], 10, 1000)])      # debe 6.000
+    revisar(casi(c["dc"].listar_deudores()[0]["monto"], 6000), "debe 6.000")
+    ln = _lineas(c, v["venta_id"])[0]["venta_detalle_id"]
+
+    r1 = c["dv"].devolver(v["venta_id"], [{"venta_detalle_id": ln, "cantidad": 5}], "devuelve la mitad")
+    revisar(casi(r1["valor"], 5000) and casi(r1["aplicado_a_deuda"], 5000) and casi(r1["reembolso"], 0),
+            f"5.000 de valor: todo a la deuda, sin reembolso ({r1.get('aplicado_a_deuda')}/{r1.get('reembolso')})")
+    cartera = c["dc"].listar_deudores()[0]["monto"]
+    revisar(casi(cartera, 1000), f"queda debiendo 1.000 ({cartera})")
+    revisar(casi(c["dash"].resumen()["deudas_pendientes"]["monto"], 1000), "el dashboard dice lo mismo")
+    revisar(casi(c["rc"].listar({"tipo": "venta"})[0]["pendiente"], 1000), "y el listado de facturas tambien")
+    revisar(casi(sum(g["monto"] for g in c["dc"].listar_deudas_por_cliente(c["cli"])), 1000), "y el detalle por factura")
+
+    r2 = c["dv"].devolver(v["venta_id"], [{"venta_detalle_id": ln, "cantidad": 5}], "devuelve el resto")
+    revisar(r2["tipo"] == "total", "devolver el resto la completa")
+    revisar(casi(r2["aplicado_a_deuda"], 1000) and casi(r2["reembolso"], 4000),
+            f"1.000 saldan la deuda y 4.000 (lo que ya pago) son reembolso ({r2.get('aplicado_a_deuda')}/{r2.get('reembolso')})")
+    revisar(c["dc"].listar_deudores() == [], "el cliente ya no debe nada")
+    res = c["dash"].resumen()
+    revisar(casi(res["deudas_pendientes"]["monto"], 0) and casi(res["dinero_recaudado_mes"], 0),
+            f"recaudado neto 0 (cobro 4.000 y devolvio 4.000): ({res['dinero_recaudado_mes']})")
+    revisar(c["rc"].listar({"tipo": "venta"})[0]["pendiente"] == 0, "la factura ya no figura con saldo")
+
+
+# ============================================================ D4
+def escenario_d4():
+    """Con abonos de por medio: se reembolsa lo que de verdad pago el cliente."""
+    c = _preparar()
+    v = c["vc"].crear_venta_directa(c["cli"], 0, 0, [_item(c["A"], 10, 1000)])         # debe 10.000
+    c["dc"].registrar_abono_general(c["cli"], 3000)                                    # debe 7.000
+    r = c["dv"].anular(v["venta_id"], "cliente se arrepintio")
+    revisar(casi(r["aplicado_a_deuda"], 7000) and casi(r["reembolso"], 3000),
+            f"anular: 7.000 de deuda condonada y 3.000 que habia abonado son reembolso ({r.get('aplicado_a_deuda')}/{r.get('reembolso')})")
+    revisar(c["dc"].listar_deudores() == [], "no queda deuda")
+    # conservacion: facturado - devuelto = recibido + abonos - reembolsos + pendiente
+    res = c["dash"].resumen()
+    revisar(casi(res["ventas_mes"]["monto"] - res["devuelto_mes"]["monto"], 0)
+            and casi(res["dinero_recaudado_mes"], 0), "facturado - devuelto = 0 y recaudado neto = 0")
+    # un abono nuevo sobre algo ya devuelto no se puede
+    revisar(c["dc"].registrar_abono_general(c["cli"], 100).get("ok") is False, "ya no se puede abonar a una deuda anulada")
 
 
 # ============================================================ D5
@@ -229,13 +309,114 @@ def escenario_d9():
     revisar(casi(r2["valor"], 28800), f"aunque el precio cambio, se devuelve al precio de la factura ({r2.get('valor')})")
 
 
+# ============================================================ D10
+def escenario_d10():
+    """Listados y recibos con devoluciones: nada se rompe y los totales cuadran."""
+    c = _preparar()
+    v1 = c["vc"].crear_venta_directa(c["cli"], 10000, 0, [_item(c["A"], 10, 1000)])
+    v2 = c["vc"].crear_venta_directa(c["cli"], 2000, 0, [_item(c["A"], 4, 1000)])           # debe 2.000
+    c["dc"].registrar_abono_general(c["cli"], 500)
+    c["dv"].anular(v1["venta_id"], "a")
+    ln2 = _lineas(c, v2["venta_id"])[0]["venta_detalle_id"]
+    c["dv"].devolver(v2["venta_id"], [{"venta_detalle_id": ln2, "cantidad": 1}], "b")
+
+    todos = c["rc"].listar()
+    tipos = sorted({f["tipo"] for f in todos})
+    revisar(tipos == ["abono_cliente", "devolucion", "venta"] or tipos == ["devolucion", "venta"],
+            f"el listado general mezcla ventas y devoluciones sin romperse ({tipos})")
+    dev = next(f for f in todos if f["tipo"] == "devolucion")
+    revisar(dev["numero_crudo"] > v2["consecutivo"] - 1 and dev["contraparte"] == "Ana", "la devolucion muestra el cliente")
+    imp = c["rc"].datos_impresion(dev["numero_crudo"])
+    revisar(imp.get("ok") is False and imp.get("error"), "pedir imprimir una devolucion da un mensaje claro (aun sin plantilla), no una excepcion")
+    t = c["rc"].totales(todos)
+    revisar(casi(t["facturado"], 14000) and casi(t["devuelto"], 11000), f"totales del pie de la pantalla: facturado 14.000, devuelto 11.000 ({t})")
+    # conservacion global con devoluciones
+    from database.db import SessionLocal
+    from models.abono_cliente import AbonoCliente
+    with SessionLocal() as s:
+        abonos = sum(a.monto for a in s.query(AbonoCliente).all())
+    facturas = c["rc"].listar({"tipo": "venta"})
+    recibido = sum(f["recibido"] for f in facturas)
+    pendiente = sum(f["pendiente"] for f in facturas)
+    from models.devolucion import Devolucion
+    with SessionLocal() as s:
+        reembolsos = sum(d.reembolso for d in s.query(Devolucion).all())
+        devuelto = sum(d.valor for d in s.query(Devolucion).all())
+    revisar(casi(t["facturado"] - devuelto, recibido + abonos - reembolsos + pendiente),
+            f"facturado - devuelto = recibido + abonos - reembolsos + pendiente ({t['facturado'] - devuelto} vs {recibido + abonos - reembolsos + pendiente})")
+
+
+# ============================================================ D11
+def escenario_d11():
+    """Una base de una version anterior (sin las tablas nuevas) puede devolver."""
+    import os
+    import sqlite3
+    from pathlib import Path
+
+    from migraciones import DATOS_STITH, FIXTURES
+
+    ruta = Path(os.environ["DM_DATA_DIR"]) / "dm.db"
+    con = sqlite3.connect(ruta)
+    con.executescript((FIXTURES / "esquema_stith.sql").read_text(encoding="utf-8"))
+    con.executescript(DATOS_STITH)
+    con.commit()
+    con.close()
+    from database.db import init_db, verificar_integridad
+
+    init_db()
+    con = sqlite3.connect(ruta)
+    cols = {f[1] for f in con.execute("PRAGMA table_info(deudas)")}
+    tablas = {f[0] for f in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    rec = {f[1] for f in con.execute("PRAGMA table_info(recibos)")}
+    con.close()
+    revisar("monto_devuelto" in cols and "devoluciones" in tablas and "devolucion_detalle" in tablas and "devolucion_id" in rec,
+            "la migracion agrega las tablas y columnas de devoluciones")
+
+    from controllers.dashboard_controller import DashboardController
+    from controllers.deuda_controller import DeudaController
+    from controllers.devolucion_controller import DevolucionController
+
+    dv = DevolucionController()
+    ln = dv.disponible(1)["lineas"]
+    revisar(len(ln) == 2, "la venta 1 migrada tiene sus 2 lineas devolvibles")
+    r = dv.anular(1, "prueba sobre base migrada")        # venta 1: total 10.200, abonado 500, debe 5.700
+    revisar(r.get("ok") and casi(r["valor"], 10200) and casi(r["aplicado_a_deuda"], 5700) and casi(r["reembolso"], 4500),
+            f"anular una venta migrada: 5.700 de deuda y 4.500 de reembolso ({r})")
+    revisar(DeudaController().listar_deudores() == [], "la cartera migrada queda en cero")
+    revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "la base queda sana")
+    revisar(casi(DashboardController().resumen()["deudas_pendientes"]["monto"], 0), "el dashboard lo refleja")
+
+
+# ============================================================ D12
+def escenario_d12():
+    """Se puede devolver de una presentacion que despues se quito del producto."""
+    c = _preparar()
+    pres = c["G"]["presentaciones"][0]
+    v = c["vc"].crear_venta_directa(c["cli"], 57600, 0, [_item(c["G"], 2, 28800, factor=24, pres=pres)])
+    r = c["pc"].editar(c["G"]["id"], "G", "Gaseosa", 1300, "unidad", 1, None, None, [])   # sin presentaciones
+    revisar(r.get("ok"), f"se quitan todas las presentaciones del producto ({r.get('error', '')})")
+    ln = _lineas(c, v["venta_id"])[0]
+    revisar(ln["presentacion_nombre"] == "Canastilla" and ln["factor"] == 24,
+            "la linea de la venta sigue diciendo canastilla de 24")
+    d = c["dv"].devolver(v["venta_id"], [{"venta_detalle_id": ln["venta_detalle_id"], "cantidad": 1}], "x")
+    revisar(d.get("ok") and casi(d["valor"], 28800), f"se devuelve 1 canastilla de una presentacion que ya no existe ({d.get('error', '')})")
+    revisar(_stock(c, "G") == 76, f"y vuelven 24 unidades al stock ({_stock(c, 'G')})")
+    revisar(c["ic"].verificar_cuadre() == [], "cuadre limpio")
+
+
 ESCENARIOS = {
+    "d1": ("D1  Devolucion parcial de una venta de contado", escenario_d1),
     "d2": ("D2  Anular una venta", escenario_d2),
+    "d3": ("D3  Devolucion sobre una venta a credito", escenario_d3),
+    "d4": ("D4  Anular con abonos de por medio", escenario_d4),
     "d5": ("D5  Anular desbloquea al cliente moroso", escenario_d5),
     "d6": ("D6  Datos invalidos", escenario_d6),
     "d7": ("D7  Fallo a mitad de la devolucion", escenario_d7),
     "d8": ("D8  Mercancia danada: sin reingreso", escenario_d8),
     "d9": ("D9  Presentaciones y precio de factura", escenario_d9),
+    "d10": ("D10 Listados, totales y conservacion", escenario_d10),
+    "d11": ("D11 Sobre una base migrada", escenario_d11),
+    "d12": ("D12 Devolver de una presentacion que ya no existe", escenario_d12),
 }
 
 if __name__ == "__main__":
