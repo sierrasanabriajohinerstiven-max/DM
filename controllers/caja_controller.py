@@ -70,20 +70,16 @@ class CajaController:
 
     def editar(self, apunte_id: int, tipo: str, monto: float, concepto: str,
                categoria: str | None = None, fecha_iso: str | None = None) -> dict:
-        base = self.registrar(tipo, monto, concepto, categoria, fecha_iso)
-        if not base.get("ok"):
-            return base
+        error, valores = _validar(tipo, monto, concepto, categoria, fecha_iso)
+        if error:
+            return {"ok": False, "error": error}
+
         with SessionLocal() as session:
-            nuevo = session.get(ApunteCaja, base["id"])
-            viejo = session.get(ApunteCaja, apunte_id)
-            if viejo is None:
+            apunte = session.get(ApunteCaja, apunte_id)
+            if apunte is None:
                 return {"ok": False, "error": "Ese apunte ya no existe."}
-            viejo.fecha = nuevo.fecha
-            viejo.tipo = nuevo.tipo
-            viejo.monto = nuevo.monto
-            viejo.concepto = nuevo.concepto
-            viejo.categoria = nuevo.categoria
-            session.delete(nuevo)
+            for campo, valor in valores.items():
+                setattr(apunte, campo, valor)
             session.commit()
         return {"ok": True, "id": apunte_id}
 

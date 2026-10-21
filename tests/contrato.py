@@ -358,6 +358,30 @@ def escenario_3_7():
             f"y su recibo dice que quedan 600 (dice {rec2['deuda_pendiente']})")
 
 
+# ========================================================================= 3.8
+def escenario_3_8():
+    """Editar un apunte de caja que ya no existe da error y NO crea nada."""
+    _arrancar_base()
+    from controllers.caja_controller import CajaController
+
+    cj = CajaController()
+    r = cj.editar(99999, "entra", 1000, "no existe")
+    revisar(not r.get("ok"), "editar un apunte inexistente falla")
+    revisar(len(cj.listar()) == 0, f"sin apuntes huerfanos (hay {len(cj.listar())})")
+
+    ok = cj.registrar("entra", 5000, "venta suelta")
+    revisar(ok.get("ok"), "registrar un apunte funciona")
+    ed = cj.editar(ok["id"], "sale", 2000, "compra", "insumos")
+    filas = cj.listar()
+    revisar(ed.get("ok") and len(filas) == 1, f"editar no duplica filas (hay {len(filas)})")
+    revisar(filas[0]["tipo"] == "sale" and casi(filas[0]["monto"], 2000)
+            and filas[0]["concepto"] == "compra" and filas[0]["categoria"] == "insumos",
+            "los datos quedan cambiados")
+    revisar(cj.editar(ok["id"], "sale", 0, "x").get("ok") is False
+            and casi(cj.listar()[0]["monto"], 2000),
+            "una edicion invalida no cambia el apunte")
+
+
 ESCENARIOS = {
     "3.1": ("3.1  Presentaciones", escenario_3_1),
     "3.2": ("3.2  Fiado proporcional", escenario_3_2),
@@ -366,6 +390,7 @@ ESCENARIOS = {
     "3.5": ("3.5  Numeracion que no se reutiliza", escenario_3_5),
     "3.6": ("3.6  Recaudado vs facturado", escenario_3_6),
     "3.7": ("3.7  Recibo de abono sobre varias facturas", escenario_3_7),
+    "3.8": ("3.8  Editar apuntes de caja", escenario_3_8),
 }
 
 
