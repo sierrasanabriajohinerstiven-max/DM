@@ -28,32 +28,42 @@ def _a_dict(a: ApunteCaja) -> dict:
     }
 
 
+def _validar(tipo, monto, concepto, categoria, fecha_iso) -> tuple[str | None, dict]:
+    """(error, valores). Si hay error, valores va vacio. Sirve para registrar y
+    para editar: se valida todo antes de tocar la base."""
+    try:
+        tp = TipoApunte(tipo)
+    except ValueError:
+        return "El tipo debe ser «entra» o «sale».", {}
+    monto = round(float(monto or 0), 2)
+    if monto <= 0:
+        return "El monto debe ser mayor a cero.", {}
+    concepto = (concepto or "").strip()
+    if not concepto:
+        return "Escribe de qué es (el concepto).", {}
+
+    cuando = datetime.now()
+    if fecha_iso:
+        try:
+            cuando = datetime.fromisoformat(fecha_iso)
+        except ValueError:
+            return "La fecha no es válida.", {}
+
+    return None, {
+        "fecha": cuando, "tipo": tp, "monto": monto, "concepto": concepto,
+        "categoria": (categoria or "").strip() or None,
+    }
+
+
 class CajaController:
     def registrar(self, tipo: str, monto: float, concepto: str,
                   categoria: str | None = None, fecha_iso: str | None = None) -> dict:
-        try:
-            tp = TipoApunte(tipo)
-        except ValueError:
-            return {"ok": False, "error": "El tipo debe ser «entra» o «sale»."}
-        monto = round(float(monto or 0), 2)
-        if monto <= 0:
-            return {"ok": False, "error": "El monto debe ser mayor a cero."}
-        concepto = (concepto or "").strip()
-        if not concepto:
-            return {"ok": False, "error": "Escribe de qué es (el concepto)."}
-
-        cuando = datetime.now()
-        if fecha_iso:
-            try:
-                cuando = datetime.fromisoformat(fecha_iso)
-            except ValueError:
-                return {"ok": False, "error": "La fecha no es válida."}
+        error, valores = _validar(tipo, monto, concepto, categoria, fecha_iso)
+        if error:
+            return {"ok": False, "error": error}
 
         with SessionLocal() as session:
-            apunte = ApunteCaja(
-                fecha=cuando, tipo=tp, monto=monto, concepto=concepto,
-                categoria=(categoria or "").strip() or None,
-            )
+            apunte = ApunteCaja(**valores)
             session.add(apunte)
             session.commit()
             return {"ok": True, "id": apunte.id}
