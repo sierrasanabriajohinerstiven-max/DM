@@ -66,15 +66,24 @@ def _grupo_miles(n: int) -> str:
 
 
 def numero_a_letras(n: int) -> str:
-    """Numero entero a palabras. Soporta hasta 999.999.999."""
+    """Numero entero a palabras (hasta 999.999 billones).
+
+    Devuelve la forma "neutra": un 1 final sale como "uno". Quien la use delante de
+    un sustantivo masculino debe aplicar `_apocope` (ver `pesos_en_letras`)."""
     n = int(n)
     if n < 0:
         return f"menos {numero_a_letras(-n)}"
     if n == 0:
         return "cero"
 
-    millones, resto = divmod(n, 1_000_000)
+    billones, resto = divmod(n, 1_000_000_000_000)
+    millones, resto = divmod(resto, 1_000_000)
     partes = []
+
+    if billones == 1:
+        partes.append("un billón")
+    elif billones:
+        partes.append(f"{_apocope(numero_a_letras(billones))} billones")
 
     if millones == 1:
         partes.append("un millón")
@@ -88,6 +97,17 @@ def numero_a_letras(n: int) -> str:
 
 
 def pesos_en_letras(monto: float) -> str:
-    """'Treinta y ocho mil pesos m/cte.' — lo que va en la caja TOTAL EN LETRAS."""
-    texto = numero_a_letras(round(monto))
-    return f"{texto[0].upper()}{texto[1:]} pesos m/cte."
+    """'Treinta y ocho mil pesos m/cte.' — lo que va en la caja TOTAL EN LETRAS.
+
+    Concordancia: "un peso", "veintiún pesos", "treinta y un pesos"; y cuando la
+    cifra termina en millones o billones exactos, "dos millones DE pesos"."""
+    n = round(monto)
+    texto = _apocope(numero_a_letras(n))
+    if n == 1:
+        moneda = "peso"
+    elif n != 0 and n % 1_000_000 == 0:
+        moneda = "de pesos"
+    else:
+        moneda = "pesos"
+    texto = f"{texto[0].upper()}{texto[1:]}"
+    return f"{texto} {moneda} m/cte."

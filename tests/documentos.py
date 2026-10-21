@@ -10,6 +10,70 @@ import _arnes as arnes
 from _arnes import arrancar_base, casi, revisar
 
 
+# ============================================================ L1
+def escenario_l1():
+    """El total en letras se escribe en español correcto."""
+    from utils.numero_a_letras import pesos_en_letras
+
+    esperado = {
+        0: "Cero pesos m/cte.",
+        1: "Un peso m/cte.",
+        2: "Dos pesos m/cte.",
+        15: "Quince pesos m/cte.",
+        21: "Veintiún pesos m/cte.",
+        30: "Treinta pesos m/cte.",
+        31: "Treinta y un pesos m/cte.",
+        100: "Cien pesos m/cte.",
+        101: "Ciento un pesos m/cte.",
+        999: "Novecientos noventa y nueve pesos m/cte.",
+        1000: "Mil pesos m/cte.",
+        1001: "Mil un pesos m/cte.",
+        1021: "Mil veintiún pesos m/cte.",
+        21000: "Veintiún mil pesos m/cte.",
+        21001: "Veintiún mil un pesos m/cte.",
+        61500: "Sesenta y un mil quinientos pesos m/cte.",
+        28800: "Veintiocho mil ochocientos pesos m/cte.",
+        100000: "Cien mil pesos m/cte.",
+        101000: "Ciento un mil pesos m/cte.",
+        1000000: "Un millón de pesos m/cte.",
+        1000001: "Un millón un pesos m/cte.",
+        1500000: "Un millón quinientos mil pesos m/cte.",
+        2000000: "Dos millones de pesos m/cte.",
+        21000000: "Veintiún millones de pesos m/cte.",
+        1000000000: "Mil millones de pesos m/cte.",
+        1000000000000: "Un billón de pesos m/cte.",
+        2000000000000: "Dos billones de pesos m/cte.",
+        1999.8: "Dos mil pesos m/cte.",
+    }
+    for monto, texto in esperado.items():
+        try:
+            obtenido = pesos_en_letras(monto)
+        except Exception as e:  # noqa: BLE001
+            obtenido = f"EXCEPCION {type(e).__name__}"
+        revisar(obtenido == texto, f"{monto!r} -> «{obtenido}» (esperado «{texto}»)")
+
+
+# ============================================================ L2
+def escenario_l2():
+    """Ningun monto permitido por la aplicacion rompe la factura, y el texto siempre es limpio."""
+    from utils.numeros import LIMITE_DINERO
+    from utils.numero_a_letras import pesos_en_letras
+
+    muestras = list(range(0, 3001)) + [10 ** k + d for k in range(4, 15) for d in (-1, 0, 1)] \
+        + [int(LIMITE_DINERO), int(LIMITE_DINERO) - 1, 999_999_999_999_999]
+    fallos = []
+    for n in muestras:
+        try:
+            t = pesos_en_letras(n)
+        except Exception as e:  # noqa: BLE001
+            fallos.append((n, type(e).__name__))
+            continue
+        if ("  " in t or not t[0].isupper() or not t.endswith(("pesos m/cte.", "peso m/cte.")) or " uno pesos" in t
+                or " uno mil" in t or "unos" in t):
+            fallos.append((n, t))
+    revisar(not fallos, f"{len(muestras)} montos de 0 a 1e15 dan un texto limpio y sin excepcion ({fallos[:3]})")
+
+
 # ============================================================ L3
 def escenario_l3():
     """Datos de la factura con caracteres raros, textos largos y campos vacios."""
@@ -68,6 +132,8 @@ def escenario_l3():
 
 
 ESCENARIOS = {
+    "l1": ("L1  Total en letras", escenario_l1),
+    "l2": ("L2  Total en letras en todo el rango permitido", escenario_l2),
     "l3": ("L3  Datos de factura con caracteres raros", escenario_l3),
 }
 
