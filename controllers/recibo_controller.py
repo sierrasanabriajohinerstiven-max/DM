@@ -297,15 +297,16 @@ class ReciboController:
         pendiente_hoy = sum(
             max(0.0, d.cantidad * d.precio_unitario - d.monto_pagado) for d in lineas
         )
-        posteriores = (
-            session.query(func.coalesce(func.sum(AbonoCliente.monto), 0.0))
-            .filter(
-                AbonoCliente.cliente_id == abono.cliente_id,
-                AbonoCliente.venta_id == abono.venta_id,
-                AbonoCliente.id > abono.id,
+        consulta_posteriores = session.query(
+            func.coalesce(func.sum(AbonoCliente.monto), 0.0)
+        ).filter(AbonoCliente.cliente_id == abono.cliente_id, AbonoCliente.id > abono.id)
+        if abono.venta_id:
+            consulta_posteriores = consulta_posteriores.filter(
+                AbonoCliente.venta_id == abono.venta_id
             )
-            .scalar()
-        )
+        # Sin factura concreta el saldo es el de toda la cuenta: cuenta cualquier
+        # abono posterior, sea a la factura que sea.
+        posteriores = consulta_posteriores.scalar()
         despues = round(pendiente_hoy + float(posteriores or 0), 2)
         return round(despues + abono.monto, 2), despues
 

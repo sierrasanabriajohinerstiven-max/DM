@@ -310,6 +310,54 @@ def escenario_3_6():
             f"recaudado del mes = 130.000 (fue {r['dinero_recaudado_mes']:.0f})")
 
 
+# ========================================================================= 3.7
+def escenario_3_7():
+    """Un abono general que cubre varias facturas: el recibo tiene que decir lo
+    que queda de TODA la cuenta, no solo de la primera factura."""
+    _arrancar_base()
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    from controllers.producto_controller import ProductoController
+    from controllers.recibo_controller import ReciboController
+    from controllers.venta_controller import VentaController
+    from database.db import SessionLocal
+    from models.abono_cliente import AbonoCliente
+
+    pc, vc, cc, dc, rc = (ProductoController(), VentaController(), ClienteController(),
+                          DeudaController(), ReciboController())
+    pc.crear("ARZ", "Arroz", 3333, 1000, "libra", 10, None, None, [])
+    prod = pc.listar_dict()[0]
+    cli = cc.crear({"nombre": "Cliente", "telefono": "3000000000"})["id"]
+
+    def fiar(cantidad):
+        return vc.crear_venta_directa(cli, 0, 0, [
+            {"producto_id": prod["id"], "cantidad": cantidad, "precio_unitario": 3333,
+             "factor_presentacion": 1}])
+
+    fiar(3)   # 9.999
+    fiar(2)   # 6.666  -> debe 16.665 en total
+
+    # Abono que paga la 1.a factura entera y parte de la 2.a, dejando 1.000.
+    ab = dc.registrar_abono_general(cli, 15665)
+    revisar(ab.get("ok"), f"el abono general se registra ({ab.get('error', '')})")
+    with SessionLocal() as s:
+        revisar(s.get(AbonoCliente, ab["abono_id"]).venta_id is None,
+                "un abono repartido en 2 facturas no se atribuye a una sola")
+    rec = rc.datos_abono_cliente(ab["abono_id"])
+    revisar(casi(rec["deuda_pendiente"], 1000),
+            f"el recibo dice que quedan 1.000 (dice {rec['deuda_pendiente']})")
+    revisar(casi(rec["total_abonado"], 15665), "el recibo dice que se abonaron 15.665")
+
+    # Un abono que toca una sola factura sigue atribuido a ella.
+    ab2 = dc.registrar_abono_general(cli, 400)
+    with SessionLocal() as s:
+        revisar(s.get(AbonoCliente, ab2["abono_id"]).venta_id is not None,
+                "un abono que toca una sola factura queda ligado a ella")
+    rec2 = rc.datos_abono_cliente(ab2["abono_id"])
+    revisar(casi(rec2["deuda_pendiente"], 600),
+            f"y su recibo dice que quedan 600 (dice {rec2['deuda_pendiente']})")
+
+
 ESCENARIOS = {
     "3.1": ("3.1  Presentaciones", escenario_3_1),
     "3.2": ("3.2  Fiado proporcional", escenario_3_2),
@@ -317,6 +365,7 @@ ESCENARIOS = {
     "3.4": ("3.4  Bloqueo por mora", escenario_3_4),
     "3.5": ("3.5  Numeracion que no se reutiliza", escenario_3_5),
     "3.6": ("3.6  Recaudado vs facturado", escenario_3_6),
+    "3.7": ("3.7  Recibo de abono sobre varias facturas", escenario_3_7),
 }
 
 
