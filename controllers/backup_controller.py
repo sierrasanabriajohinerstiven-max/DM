@@ -495,7 +495,7 @@ class BackupController:
                     ).fetchone():
                         marcadores = ",".join("?" for _ in tablas)
                         # solo '?' repetidos: los nombres viajan como parametros
-                        con.execute(f"DELETE FROM sqlite_sequence WHERE name IN ({marcadores})", tablas)
+                        con.execute(f"DELETE FROM sqlite_sequence WHERE name IN ({marcadores})", tablas)  # nosec B608
                     # Si el catalogo sobrevive, su stock tambien: sin un asiento de
                     # apertura por producto, la suma de movimientos (ahora vacia) no
                     # lo explicaria y el cuadre los marcaria todos como descuadrados.
