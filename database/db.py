@@ -53,6 +53,10 @@ def init_db():
     _migrar_quitar_usuarios()
     _migrar_quitar_columnas_reparto()
 
+    problemas = verificar_integridad()
+    if problemas["integridad"] or problemas["referencias_rotas"]:
+        log.error("La base tiene problemas de integridad tras arrancar: %s", problemas)
+
 
 # Tablas temporales que usan las migraciones que reconstruyen una tabla (CREATE
 # TABLE x_nueva, copiar, DROP x, RENAME). Es una lista cerrada a proposito: borrar
@@ -80,6 +84,18 @@ def _descartar_migraciones_interrumpidas() -> None:
         if sobrantes:
             conn.commit()
             log.warning("Se descartaron tablas de una migracion interrumpida: %s", sobrantes)
+
+
+def verificar_integridad() -> dict:
+    """Estado de salud de la base: {'integridad': [mensajes], 'referencias_rotas': [filas]}.
+    Ambas listas vacias significa que esta sana."""
+    with engine.connect() as conn:
+        integridad = [f[0] for f in conn.exec_driver_sql("PRAGMA integrity_check")]
+        rotas = [tuple(f) for f in conn.exec_driver_sql("PRAGMA foreign_key_check")]
+    return {
+        "integridad": [] if integridad == ["ok"] else integridad,
+        "referencias_rotas": rotas,
+    }
 
 
 def _migrar_quitar_usuarios():

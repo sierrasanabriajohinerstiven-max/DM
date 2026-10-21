@@ -250,11 +250,32 @@ def escenario_m4():
     revisar(_consultar(ruta, "PRAGMA foreign_key_check") == [], "la base nueva no tiene referencias rotas")
 
 
+# ============================================================ M5
+def escenario_m5():
+    """El chequeo de integridad avisa de una referencia rota y no da falsas alarmas."""
+    from database.db import init_db, verificar_integridad
+
+    init_db()
+    sano = verificar_integridad()
+    revisar(sano == {"integridad": [], "referencias_rotas": []}, f"una base sana no da alarmas ({sano})")
+
+    ruta = Path(os.environ["DM_DATA_DIR"]) / "dm.db"
+    con = sqlite3.connect(ruta)       # sin foreign_keys: permite dejar una fila huerfana
+    con.execute("INSERT INTO ventas (id, consecutivo, cliente_id, fecha, tipo_pago, monto_efectivo, "
+                "monto_electronico) VALUES (1, 1, 999, '2026-09-01 10:00:00', 'CONTADO', 0, 0)")
+    con.commit()
+    con.close()
+    roto = verificar_integridad()
+    revisar(len(roto["referencias_rotas"]) == 1 and roto["referencias_rotas"][0][0] == "ventas",
+            f"una venta de un cliente inexistente se detecta ({roto['referencias_rotas']})")
+
+
 ESCENARIOS = {
     "m1": ("M1  Migrar una base antigua con datos", escenario_m1),
     "m2": ("M2  La base migrada se usa y es idempotente", escenario_m2),
     "m3": ("M3  Migracion interrumpida antes", escenario_m3),
     "m4": ("M4  Primer inicio y arranque repetido", escenario_m4),
+    "m5": ("M5  Chequeo de integridad", escenario_m5),
 }
 
 if __name__ == "__main__":
