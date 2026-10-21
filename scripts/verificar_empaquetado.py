@@ -63,6 +63,17 @@ def _mirar_contenido(app: Path) -> list[str]:
     return errores
 
 
+def _hay_productos(base: Path) -> bool:
+    try:
+        con = sqlite3.connect(f"file:{base}?mode=ro", uri=True, timeout=1)
+        try:
+            return con.execute("SELECT COUNT(*) FROM productos").fetchone()[0] > 0
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return False        # la base aun se esta creando o esta ocupada: seguir esperando
+
+
 def _arrancar(app: Path, espera: int = 60, vivo: int = 10) -> list[str]:
     errores = []
     datos = Path(tempfile.mkdtemp(prefix="dm_verificar_"))
@@ -78,8 +89,10 @@ def _arrancar(app: Path, espera: int = 60, vivo: int = 10) -> list[str]:
                 errores.append(f"DM.exe se cerro solo con codigo {proceso.returncode} antes de terminar de arrancar")
                 break
             if base.exists() and registro.exists() and "Iniciando DM" in registro.read_text(encoding="utf-8", errors="replace"):
-                # esperar a que termine la siembra del inventario
-                time.sleep(3)
+                # la siembra del inventario ocurre despues de ese mensaje y en un equipo lento
+                # tarda mas de unos segundos: esperar a que haya productos, no un tiempo fijo
+                while time.time() < limite and proceso.poll() is None and not _hay_productos(base):
+                    time.sleep(0.5)
                 break
             time.sleep(0.5)
         else:
@@ -101,7 +114,11 @@ def _arrancar(app: Path, espera: int = 60, vivo: int = 10) -> list[str]:
                     if t not in tablas:
                         errores.append(f"la base creada no tiene la tabla {t}")
                 if "productos" in tablas and con.execute("SELECT COUNT(*) FROM productos").fetchone()[0] == 0:
-                    errores.append("el primer arranque no sembro el inventario inicial")
+                    pista = ""
+                    if registro.exists():
+                        lineas = [l for l in registro.read_text(encoding="utf-8", errors="replace").splitlines() if "embr" in l or "ERROR" in l]
+                        pista = " | registro: " + " / ".join(l[:160] for l in lineas[-3:])
+                    errores.append("el primer arranque no sembro el inventario inicial" + pista)
                 if con.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     errores.append("la base recien creada no pasa integrity_check")
             finally:
