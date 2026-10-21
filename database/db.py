@@ -39,6 +39,7 @@ def init_db():
     import models.notificacion_stock  # noqa: F401
     import models.apunte_caja  # noqa: F401
     import models.pedido  # noqa: F401
+    import models.devolucion  # noqa: F401
 
     Base.metadata.create_all(engine)
     _descartar_migraciones_interrumpidas()
@@ -52,6 +53,7 @@ def init_db():
     _migrar_clientes_notas()
     _migrar_quitar_usuarios()
     _migrar_quitar_columnas_reparto()
+    _migrar_devoluciones()       # despues de las reconstrucciones de tablas: se llevarian estas columnas
     _crear_indices()      # al final: las migraciones que reconstruyen una tabla se llevan sus indices
 
     problemas = verificar_integridad()
@@ -76,6 +78,23 @@ _INDICES = (
     ("ix_recibos_venta_id", "recibos", "venta_id"),
     ("ix_recibos_abono_cliente_id", "recibos", "abono_cliente_id"),
 )
+
+
+def _migrar_devoluciones() -> None:
+    """Columnas nuevas de las devoluciones en tablas que ya existian. Las tablas
+    'devoluciones' y 'devolucion_detalle' las crea create_all. Va despues de las
+    migraciones que reconstruyen 'deudas' y 'recibos' con una lista fija de columnas:
+    si fuera antes, esas reconstrucciones se llevarian estas columnas."""
+    with engine.connect() as conn:
+        deudas = {f[1] for f in conn.exec_driver_sql("PRAGMA table_info(deudas)")}
+        if "monto_devuelto" not in deudas:
+            conn.exec_driver_sql("ALTER TABLE deudas ADD COLUMN monto_devuelto FLOAT NOT NULL DEFAULT 0")
+        recibos = {f[1] for f in conn.exec_driver_sql("PRAGMA table_info(recibos)")}
+        if "devolucion_id" not in recibos:
+            conn.exec_driver_sql(
+                "ALTER TABLE recibos ADD COLUMN devolucion_id INTEGER REFERENCES devoluciones(id)"
+            )
+        conn.commit()
 
 
 def _crear_indices() -> None:

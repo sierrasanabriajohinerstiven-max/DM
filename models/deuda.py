@@ -28,6 +28,9 @@ class Deuda(Base):
     # Cuanto ha abonado el cliente de esta linea. Cuando llega al monto total
     # (cantidad * precio_unitario) la linea pasa sola a PAGADA.
     monto_pagado: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    # Cuanto de esta linea se cancelo porque el cliente DEVOLVIO la mercancia. No es
+    # dinero cobrado (no cuenta como recaudado): es deuda que dejo de existir.
+    monto_devuelto: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     fecha: Mapped[date] = mapped_column(Date, nullable=False)
     estado: Mapped[EstadoDeuda] = mapped_column(Enum(EstadoDeuda), nullable=False, default=EstadoDeuda.PENDIENTE)
     fecha_pago: Mapped[date] = mapped_column(Date, nullable=True)
@@ -44,4 +47,6 @@ class Deuda(Base):
         es silencioso: la deuda sigue apareciendo completa despues de que el
         cliente ya abono, y en el cierre eso hace ver como respaldada una plata
         que en realidad el vendedor ya tiene en el bolsillo."""
-        return round(self.cantidad * self.precio_unitario - self.monto_pagado, 2)
+        return round(
+            self.cantidad * self.precio_unitario - self.monto_pagado - (self.monto_devuelto or 0.0), 2
+        )

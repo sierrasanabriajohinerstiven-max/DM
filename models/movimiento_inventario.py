@@ -13,6 +13,8 @@ class TipoMovimiento(enum.Enum):
     # general.
     SALIDA_VENTA = "salida_venta"
     AJUSTE = "ajuste"
+    # Mercancia que un cliente devuelve (total o parcialmente) y vuelve a existencias.
+    DEVOLUCION = "devolucion"
 
 
 class MovimientoInventario(Base):

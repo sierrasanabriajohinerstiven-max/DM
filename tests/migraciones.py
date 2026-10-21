@@ -312,6 +312,39 @@ def escenario_m7():
     revisar("usuarios" not in tablas and "apuntes_caja" in tablas, "pero la base se migra y la aplicacion puede abrir")
 
 
+# ============================================================ M8
+def escenario_m8():
+    """Una base nueva trae las tablas y columnas de las devoluciones."""
+    from database.db import init_db
+
+    init_db()
+    ruta = Path(os.environ["DM_DATA_DIR"]) / "dm.db"
+    tablas = {f[0] for f in _consultar(ruta, "SELECT name FROM sqlite_master WHERE type='table'")}
+    revisar({"devoluciones", "devolucion_detalle"} <= tablas, "tablas devoluciones y devolucion_detalle")
+    revisar("monto_devuelto" in {f[1] for f in _consultar(ruta, "PRAGMA table_info(deudas)")}, "columna deudas.monto_devuelto")
+    revisar("devolucion_id" in {f[1] for f in _consultar(ruta, "PRAGMA table_info(recibos)")}, "columna recibos.devolucion_id")
+
+
+# ============================================================ M9
+def escenario_m9():
+    """Una base vieja con datos recibe las columnas nuevas sin cambiar lo que habia."""
+    ruta = _base_legacy()
+    from database.db import SessionLocal, init_db, verificar_integridad
+    from models.deuda import Deuda
+
+    init_db()
+    revisar("monto_devuelto" in {f[1] for f in _consultar(ruta, "PRAGMA table_info(deudas)")},
+            "deudas.monto_devuelto aparece tras migrar")
+    revisar("devolucion_id" in {f[1] for f in _consultar(ruta, "PRAGMA table_info(recibos)")},
+            "recibos.devolucion_id aparece tras migrar")
+    filas = _consultar(ruta, "SELECT id, monto_devuelto, monto_pagado FROM deudas ORDER BY id")
+    revisar(filas == [(1, 0.0, 0.0), (2, 0.0, 500.0)], f"con 0 devuelto en las deudas que ya existian ({filas})")
+    with SessionLocal() as s:
+        pendientes = sum(d.monto_pendiente for d in s.query(Deuda).all())
+    revisar(casi(pendientes, 5700, 0.001), f"y el saldo pendiente sigue siendo 5.700 ({pendientes})")
+    revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "la base queda sana")
+
+
 ESCENARIOS = {
     "m1": ("M1  Migrar una base antigua con datos", escenario_m1),
     "m2": ("M2  La base migrada se usa y es idempotente", escenario_m2),
@@ -320,6 +353,8 @@ ESCENARIOS = {
     "m5": ("M5  Chequeo de integridad", escenario_m5),
     "m6": ("M6  La copia del dia se toma antes de migrar", escenario_m6),
     "m7": ("M7  Si la copia falla, la aplicacion abre igual", escenario_m7),
+    "m8": ("M8  Esquema de devoluciones en una base nueva", escenario_m8),
+    "m9": ("M9  Esquema de devoluciones en una base migrada", escenario_m9),
 }
 
 if __name__ == "__main__":
