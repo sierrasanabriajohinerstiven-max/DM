@@ -79,6 +79,100 @@ def escenario_b1():
     revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "la base restaurada esta sana")
 
 
+# ============================================================ B2
+def escenario_b2():
+    """Copias corruptas, truncadas o ajenas se rechazan y la base activa no se toca."""
+    bc, pc = _preparar()
+    buena = bc.crear("manual")["nombre"]
+    original = (_copias() / buena).read_bytes()
+    antes = _volcado(_db())
+
+    candidatos = {}
+    candidatos["texto que no es una base"] = b"esto no es una base de datos " * 50
+    candidatos["archivo vacio"] = b""
+    candidatos["base valida truncada a la mitad"] = original[: len(original) // 2]
+    # Una pagina del medio pisada: las tablas se ven, pero la base esta danada.
+    danada = bytearray(original)
+    inicio = (len(danada) // 4096 // 2) * 4096
+    danada[inicio:inicio + 4096] = b"\xff" * 4096
+    candidatos["base con una pagina danada"] = bytes(danada)
+
+    ajena = _carpeta() / "ajena.db"
+    con = sqlite3.connect(ajena)
+    con.execute("CREATE TABLE cosas (x INTEGER)")
+    con.commit()
+    con.close()
+    candidatos["base de otro programa"] = ajena.read_bytes()
+
+    for i, (nombre, contenido) in enumerate(candidatos.items()):
+        archivo = _copias() / f"dm_manual_2026-01-0{i + 1}_000000.db"
+        archivo.write_bytes(contenido)
+        r = bc.restaurar(archivo.name)
+        revisar(r.get("ok") is False and bool(r.get("error")), f"restaurar «{nombre}» se rechaza con mensaje")
+        revisar(_volcado(_db()) == antes, f"restaurar «{nombre}»: la base activa queda intacta")
+    revisar(not any("previa" in f.name for f in _copias().iterdir()),
+            "al rechazar una copia mala no se genera ninguna copia previa inutil")
+    revisar(_productos() == ["Arroz"], "y la aplicacion sigue funcionando con sus datos")
+
+
+# ============================================================ B3
+def escenario_b3():
+    """Restaurar una copia de una VERSION ANTERIOR deja la aplicacion usable sin reiniciar."""
+    bc, pc = _preparar()
+    vieja = _copias() / "dm_manual_2026-09-01_100000.db"
+    con = sqlite3.connect(vieja)
+    con.executescript((FIXTURES / "esquema_stith.sql").read_text(encoding="utf-8"))
+    con.executescript(DATOS_STITH)
+    con.commit()
+    con.close()
+
+    r = bc.restaurar(vieja.name)
+    revisar(r.get("ok"), f"la copia vieja se restaura ({r.get('error', '')})")
+
+    # La pantalla le pide al usuario reiniciar, pero hasta que lo haga la aplicacion
+    # sigue abierta sobre la base restaurada: tiene que funcionar ya.
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    try:
+        clientes = ClienteController().listar()
+        revisar(len(clientes) == 2, f"se listan los 2 clientes de la copia vieja sin reiniciar ({len(clientes)})")
+        revisar(len(DeudaController().listar_deudores()) == 1, "y la cartera funciona")
+    except Exception as e:  # noqa: BLE001
+        revisar(False, f"la base vieja restaurada se usa sin reiniciar [{type(e).__name__}: {str(e)[:80]}]")
+
+
+# ============================================================ B4
+def escenario_b4():
+    """La copia falla a mitad de la restauracion: la base activa no queda a medias."""
+    bc, pc = _preparar()
+    n1 = bc.crear("manual")["nombre"]
+    pc.crear("B", "Frijol", 5000, 5, "libra", 5, None, None, [])
+    antes = _volcado(_db())
+    archivos_antes = _archivos_de_datos()
+
+    import controllers.backup_controller as bcm
+
+    real = bcm._copiar_base
+    llamadas = {"n": 0}
+
+    def _copia_que_se_corta(origen, destino):
+        llamadas["n"] += 1
+        if llamadas["n"] == 1:        # la copia previa se hace bien
+            return real(origen, destino)
+        Path(destino).write_bytes(b"SQLite format 3\x00" + b"\x00" * 100)   # media pagina de basura
+        raise sqlite3.OperationalError("disk I/O error (inyectado)")
+
+    bcm._copiar_base = _copia_que_se_corta
+    try:
+        r = bc.restaurar(n1)
+    finally:
+        bcm._copiar_base = real
+    revisar(r.get("ok") is False and bool(r.get("error")), f"el fallo se informa ({r.get('error', '')[:60]})")
+    revisar(_volcado(_db()) == antes, "la base activa queda EXACTAMENTE como estaba")
+    revisar(sorted(_productos()) == ["Arroz", "Frijol"], "y la aplicacion sigue con sus datos")
+    revisar(_archivos_de_datos() == archivos_antes, f"no quedan archivos temporales sueltos ({_archivos_de_datos() - archivos_antes})")
+
+
 # ============================================================ B5
 def escenario_b5():
     """Una base bloqueada por otro programa: error claro, nada se pierde."""
@@ -271,6 +365,9 @@ def escenario_b10():
 
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
+    "b2": ("B2  Restaurar copias corruptas o ajenas", escenario_b2),
+    "b3": ("B3  Restaurar una copia de version anterior", escenario_b3),
+    "b4": ("B4  Fallo a mitad de la restauracion", escenario_b4),
     "b5": ("B5  Base bloqueada durante la restauracion", escenario_b5),
     "b6": ("B6  Disco lleno al crear, exportar e importar", escenario_b6),
     "b7": ("B7  Importar copias invalidas y repetidas", escenario_b7),

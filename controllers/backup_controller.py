@@ -137,6 +137,10 @@ def _fecha_de_nombre(archivo: Path) -> datetime | None:
 
 
 def _es_base_valida(ruta: Path) -> bool:
+    """Es una base de DM, se puede leer y esta sana por dentro.
+
+    Tener las tablas no basta: una copia con una pagina danada las muestra y
+    aun asi, restaurada, deja la aplicacion con una base corrupta."""
     try:
         con = sqlite3.connect(f"file:{ruta}?mode=ro", uri=True)
         try:
@@ -144,11 +148,34 @@ def _es_base_valida(ruta: Path) -> bool:
                 fila[0]
                 for fila in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
             }
+            if not TABLAS_ESPERADAS.issubset(tablas):
+                return False
+            return [f[0] for f in con.execute("PRAGMA integrity_check")] == ["ok"]
         finally:
             con.close()
     except sqlite3.Error:
         return False
-    return TABLAS_ESPERADAS.issubset(tablas)
+
+
+def _poner_como_base_activa(nuevo: Path) -> str | None:
+    """Reemplaza la base activa por `nuevo` (un archivo ya verificado) en una sola
+    operacion atomica. Devuelve el motivo del fallo, o None si todo salio bien.
+
+    Se sueltan antes las conexiones abiertas; si no, la aplicacion seguiria
+    leyendo paginas de la base anterior desde su cache. Un archivo bloqueado por
+    otro programa hace fallar el reemplazo SIN tocar la base."""
+    from database.db import engine
+
+    engine.dispose()
+    try:
+        os.replace(nuevo, DB_PATH)
+    except OSError as e:
+        return str(e)
+    # El diario de la base anterior no tiene sentido para el archivo nuevo: si se
+    # dejara, SQLite intentaria "recuperarlo" sobre la base restaurada.
+    for sufijo in ("-journal", "-wal", "-shm"):
+        DB_PATH.with_name(DB_PATH.name + sufijo).unlink(missing_ok=True)
+    return None
 
 
 class BackupController:
@@ -244,32 +271,84 @@ class BackupController:
     # ------------------------------------------------------------------ usar
 
     def restaurar(self, nombre: str) -> dict:
-        """Reemplaza la base actual por una copia. Antes guarda el estado actual,
-        por si se restauro la copia equivocada."""
+        """Reemplaza la base actual por una copia.
+
+        Orden pensado para que NUNCA se pierda lo que hay:
+          1. la copia elegida se valida (es de DM, se lee y esta sana por dentro);
+          2. se guarda una copia previa del estado actual;
+          3. la copia elegida se escribe en un archivo temporal junto a la base y
+             se vuelve a validar;
+          4. solo entonces el temporal reemplaza a la base, en una sola operacion
+             atomica. Cualquier fallo antes de ese paso deja la base intacta;
+          5. se actualiza el esquema de la base restaurada (puede venir de una
+             version anterior) y, si eso falla, se vuelve a lo de antes.
+        """
         origen = _ruta_de_copia(nombre)
         if origen is None:
             return {"ok": False, "error": "Ese nombre de copia no es válido."}
         if not origen.exists():
             return {"ok": False, "error": "Esa copia ya no existe."}
         if not _es_base_valida(origen):
-            return {"ok": False, "error": "Ese archivo no es una base de datos de DM."}
+            return {
+                "ok": False,
+                "error": "Ese archivo no es una base de datos de DM, o está dañado. No se cambió nada.",
+            }
 
         previa = self.crear("previa")
         if not previa["ok"]:
             return {"ok": False, "error": f"No se restauró nada: {previa['error']}"}
 
-        # Se sueltan las conexiones abiertas antes de sobrescribir; si no, la
-        # aplicacion seguiria leyendo paginas de la base anterior desde su cache.
-        from database.db import engine
+        temporal = _temporal_junto_a_la_base()
+        try:
+            _copiar_base(origen, temporal)
+            if not _es_base_valida(temporal):
+                raise sqlite3.DatabaseError("la copia quedó incompleta")
+        except (sqlite3.Error, OSError) as e:
+            temporal.unlink(missing_ok=True)
+            return {"ok": False, "error": f"No se pudo restaurar: {e}. La base actual no se tocó."}
 
-        engine.dispose()
+        error = _poner_como_base_activa(temporal)
+        if error:
+            temporal.unlink(missing_ok=True)
+            return {"ok": False, "error": f"No se pudo restaurar: {error}. La base actual no se tocó."}
 
         try:
-            _copiar_base(origen, DB_PATH)
-        except (sqlite3.Error, OSError) as e:
-            return {"ok": False, "error": f"No se pudo restaurar: {e}"}
+            from database.db import init_db
+
+            init_db()
+        except Exception as e:  # noqa: BLE001
+            log.exception("La copia restaurada no se pudo actualizar; se vuelve a la anterior")
+            if self._volver_a(previa["nombre"]):
+                return {
+                    "ok": False,
+                    "error": f"La copia no se pudo usar ({e}). Se volvió a los datos de antes.",
+                }
+            return {
+                "ok": False,
+                "error": (
+                    f"La copia no se pudo usar ({e}) y no se pudo volver atrás sola. "
+                    f"Restaura a mano la copia «{previa['nombre']}»."
+                ),
+            }
 
         return {"ok": True, "copia_previa": previa["nombre"]}
+
+    def _volver_a(self, nombre_copia: str) -> bool:
+        """Pone de nuevo como base activa una copia ya guardada. True si lo logra."""
+        temporal = _temporal_junto_a_la_base()
+        try:
+            _copiar_base(BACKUPS_DIR / nombre_copia, temporal)
+            if _poner_como_base_activa(temporal):
+                return False
+            from database.db import init_db
+
+            init_db()
+            return True
+        except Exception:  # noqa: BLE001
+            log.exception("No se pudo volver a la copia %s", nombre_copia)
+            return False
+        finally:
+            temporal.unlink(missing_ok=True)
 
     def eliminar(self, nombre: str) -> dict:
         archivo = _ruta_de_copia(nombre)
