@@ -14,6 +14,7 @@ from config import EMPRESA
 from database.db import SessionLocal
 from models.abono_cliente import AbonoCliente
 from models.deuda import Deuda, EstadoDeuda
+from models.devolucion import Devolucion
 from models.consecutivo import siguiente_numero, siguiente_numero_listado
 from models.recibo import Recibo, TipoRecibo
 from models.venta import Venta, TipoPago
@@ -23,6 +24,7 @@ from utils.numero_a_letras import pesos_en_letras
 ETIQUETAS_TIPO = {
     TipoRecibo.VENTA: "Venta",
     TipoRecibo.ABONO_CLIENTE: "Abono",
+    TipoRecibo.DEVOLUCION: "Devolución",
 }
 
 TITULO_ABONO = "RECIBO DE ABONO No."
@@ -81,6 +83,8 @@ class ReciboController:
                 joinedload(Recibo.venta).joinedload(Venta.cliente),
                 joinedload(Recibo.venta).joinedload(Venta.detalles),
                 joinedload(Recibo.abono_cliente).joinedload(AbonoCliente.cliente),
+                joinedload(Recibo.devolucion).joinedload(Devolucion.venta).joinedload(Venta.cliente),
+                joinedload(Recibo.devolucion).joinedload(Devolucion.detalles),
             )
 
             if filtros.get("tipo"):
@@ -156,6 +160,24 @@ class ReciboController:
                 "total": round(total, 2),
                 "recibido": round(recibido, 2),
                 "pendiente": pendiente if pendiente > 0.01 else 0.0,
+            }
+
+        # Una devolucion es un documento aparte: la factura original no cambia.
+        if recibo.tipo == TipoRecibo.DEVOLUCION:
+            dev = recibo.devolucion
+            if dev is None:
+                return None
+            return {
+                **base,
+                "contraparte": dev.venta.cliente.nombre,
+                "vendedor": EMPRESA["nombre"],
+                "forma_pago": "Devolución",
+                "unidades": sum(d.cantidad for d in dev.detalles),
+                "total": round(dev.valor, 2),
+                "recibido": 0.0,
+                "pendiente": 0.0,
+                "reembolso": round(dev.reembolso, 2),
+                "aplicado_a_deuda": round(dev.aplicado_a_deuda, 2),
             }
 
         # Un abono no mueve mercancia: mueve plata en sentido contrario. Se lista
@@ -345,4 +367,14 @@ class ReciboController:
             return self.datos_abono_cliente(abono_cliente_id)
         if tipo == TipoRecibo.VENTA:
             return self.venta_controller.datos_factura(venta_id)
+        if tipo == TipoRecibo.DEVOLUCION:
+            # La plantilla de impresion todavia no tiene un diseno para devoluciones.
+            # El movimiento esta registrado; solo falta el papel.
+            return {
+                "ok": False,
+                "error": (
+                    f"La devolución N.º {int(numero):04d} quedó registrada, pero todavía no se puede "
+                    "imprimir: la plantilla de factura aún no tiene un formato para devoluciones."
+                ),
+            }
         return {"ok": False, "error": f"No existe el recibo N.º {numero}."}

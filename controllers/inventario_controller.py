@@ -24,6 +24,7 @@ ETIQUETAS_MOVIMIENTO = {
     TipoMovimiento.PRODUCCION: "Producción",
     TipoMovimiento.SALIDA_VENTA: "Venta directa",
     TipoMovimiento.AJUSTE: "Ajuste",
+    TipoMovimiento.DEVOLUCION: "Devolución",
 }
 
 
