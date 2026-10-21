@@ -343,12 +343,46 @@ class ProductoController:
             producto.categoria_id = categoria_id
 
             if presentaciones is not None:
-                producto.presentaciones.clear()
-                for p in presentaciones:
-                    producto.presentaciones.append(PresentacionProducto(**p))
+                self._actualizar_presentaciones(session, producto, presentaciones)
 
             session.commit()
             return {"ok": True, "id": producto.id}
+
+    @staticmethod
+    def _actualizar_presentaciones(session, producto: Producto, nuevas: list[dict]) -> None:
+        """Deja las presentaciones del producto como dice `nuevas`, SIN borrar y recrear
+        las que siguen existiendo.
+
+        La pantalla reenvia la lista completa (sin ids) en cada edicion. Borrarla y
+        volver a crearla chocaba con las facturas que ya vendieron por esa presentacion
+        (venta_detalle.presentacion_id es una clave foranea): no se podia ni cambiar el
+        nombre de un producto vendido por canastilla. Por eso: la que coincide por
+        nombre se actualiza (conserva su id), la nueva se agrega y a la que se quita se
+        le suelta la referencia en las ventas viejas, que ya guardan una copia del nombre
+        y del factor para seguir explicandose."""
+        por_nombre: dict[str, PresentacionProducto] = {}
+        for existente in producto.presentaciones:
+            por_nombre.setdefault(existente.nombre.strip().lower(), existente)
+
+        usadas: set[int] = set()
+        for datos in nuevas:
+            clave = datos["nombre"].strip().lower()
+            actual = por_nombre.get(clave)
+            if actual is not None and actual.id not in usadas:
+                actual.nombre = datos["nombre"]
+                actual.factor = datos["factor"]
+                actual.precio = datos["precio"]
+                actual.es_predeterminada = datos["es_predeterminada"]
+                usadas.add(actual.id)
+            else:
+                producto.presentaciones.append(PresentacionProducto(**datos))
+
+        for existente in list(producto.presentaciones):
+            if existente.id is not None and existente.id not in usadas:
+                session.query(VentaDetalle).filter(
+                    VentaDetalle.presentacion_id == existente.id
+                ).update({VentaDetalle.presentacion_id: None}, synchronize_session=False)
+                producto.presentaciones.remove(existente)
 
     def eliminar(self, producto_id: int) -> dict:
         """No deja borrar un producto que ya se vendio o que tiene deuda

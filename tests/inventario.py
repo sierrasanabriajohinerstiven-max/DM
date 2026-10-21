@@ -38,6 +38,61 @@ def _editar(c, presentaciones, nombre="Gaseosa", precio=1300):
     return c["pc"].editar(c["prod"]["id"], "G", nombre, precio, "unidad", 10, None, None, presentaciones)
 
 
+# ============================================================ I1
+def escenario_i1():
+    """Editar un producto cuyas presentaciones ya se vendieron no rompe ni toca el historial."""
+    c = _preparar()
+    pres = _pres(c)
+    v = c["vc"].crear_venta_directa(c["cli"], 57600, 0, [{
+        "producto_id": c["prod"]["id"], "cantidad": 2, "precio_unitario": 28800, "factor_presentacion": 24,
+        "presentacion_id": pres["Canastilla"]["id"], "presentacion_nombre": "Canastilla"}])
+    revisar(v.get("ok"), "se vende por canastilla")
+    id_canastilla = pres["Canastilla"]["id"]
+
+    def intentar(**kw):
+        try:
+            return _editar(c, **kw)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "excepcion": f"{type(e).__name__}: {str(e)[:70]}"}
+
+    # 1) cambiar solo el nombre del producto: la interfaz reenvia las mismas presentaciones
+    r = intentar(presentaciones=[
+        {"nombre": "Canastilla", "factor": 24, "precio": 28800, "es_predeterminada": True},
+        {"nombre": "Six pack", "factor": 6, "precio": 7000, "es_predeterminada": False}], nombre="Gaseosa Cola")
+    revisar(r.get("ok"), f"cambiar el nombre de un producto ya vendido por presentacion funciona ({r.get('excepcion', r.get('error', ''))})")
+
+    # 2) subir el precio de la canastilla: misma presentacion (mismo id), precio nuevo
+    r = intentar(presentaciones=[
+        {"nombre": "Canastilla", "factor": 24, "precio": 30000, "es_predeterminada": True},
+        {"nombre": "Six pack", "factor": 6, "precio": 7000, "es_predeterminada": False}])
+    revisar(r.get("ok"), f"cambiar el precio de la canastilla funciona ({r.get('excepcion', r.get('error', ''))})")
+    ahora = _pres(c)
+    revisar(ahora["Canastilla"]["id"] == id_canastilla and casi(ahora["Canastilla"]["precio"], 30000),
+            "la presentacion conserva su identidad y toma el precio nuevo")
+
+    # 3) quitar la canastilla (ya vendida): la factura vieja sigue explicandose
+    r = intentar(presentaciones=[{"nombre": "Six pack", "factor": 6, "precio": 7000, "es_predeterminada": False}])
+    revisar(r.get("ok"), f"quitar una presentacion que ya se vendio funciona ({r.get('excepcion', r.get('error', ''))})")
+    f = c["vc"].datos_factura(v["venta_id"])
+    revisar(f["ok"] and f["items"][0]["descripcion"] == "Canastilla" and casi(f["total"], 57600),
+            "la factura vieja sigue diciendo 'Canastilla' y 57.600")
+    from database.db import SessionLocal
+    from models.venta import VentaDetalle
+
+    with SessionLocal() as s:
+        linea = s.query(VentaDetalle).filter(VentaDetalle.venta_id == v["venta_id"]).one()
+        revisar((linea.presentacion_nombre, linea.factor_presentacion, linea.cantidad, linea.precio_unitario)
+                == ("Canastilla", 24.0, 2.0, 28800.0),
+                "la linea vieja conserva nombre, factor, cantidad y precio de la factura")
+        revisar(linea.presentacion_id is None, "y suelta la referencia a la presentacion que ya no existe")
+
+    from controllers.inventario_controller import InventarioController
+    from database.db import verificar_integridad
+
+    revisar(InventarioController().verificar_cuadre() == [], "el inventario cuadra")
+    revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "sin referencias rotas")
+
+
 # ============================================================ I3
 def escenario_i3():
     """Alertas de stock bajo: leida, silenciada y que reaparece si empeora."""
@@ -122,6 +177,7 @@ def escenario_i5():
 
 
 ESCENARIOS = {
+    "i1": ("I1  Editar un producto ya vendido por presentacion", escenario_i1),
     "i3": ("I3  Alertas de stock bajo", escenario_i3),
     "i4": ("I4  Eliminar productos", escenario_i4),
     "i5": ("I5  Presentaciones, busqueda y duplicados", escenario_i5),
