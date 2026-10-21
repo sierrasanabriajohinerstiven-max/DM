@@ -31,6 +31,7 @@ from datetime import datetime
 
 from database.db import SessionLocal
 from models.categoria import Categoria
+from models.configuracion import guardar, obtener_booleano
 from models.movimiento_inventario import MovimientoInventario, TipoMovimiento
 from models.presentacion_producto import PresentacionProducto
 from models.producto import Producto
@@ -1713,13 +1714,27 @@ def _precio_por_mayor(precio_unitario: float, factor: float, descuento: float) -
     return round(bruto / paso) * paso
 
 
-def asegurar_inventario_semilla() -> int:
-    """Siembra el catalogo si la tabla de productos esta vacia.
+# Marca (en la tabla de ajustes, que sobrevive a "Borrar todos los datos") de que
+# esta instalacion ya paso por la siembra. Sin ella, vaciar los productos a
+# proposito hacia que el siguiente arranque volviera a llenar el catalogo con
+# precios y existencias inventados.
+CLAVE_SEMILLA_APLICADA = "inventario_semilla_aplicada"
 
-    Devuelve cuantos productos se crearon (0 si no hizo falta sembrar nada,
-    porque ya habia productos -- de la semilla o cargados a mano, da igual)."""
+
+def asegurar_inventario_semilla() -> int:
+    """Siembra el catalogo UNA sola vez por instalacion, y solo en una base sin productos.
+
+    Devuelve cuantos productos se crearon (0 si no hizo falta sembrar nada: ya
+    se sembro antes, o ya habia productos -- de la semilla o cargados a mano).
+    Todo o nada: la siembra y la marca van en la misma transaccion."""
     with SessionLocal() as session:
+        if obtener_booleano(session, CLAVE_SEMILLA_APLICADA, False):
+            return 0
         if session.query(Producto).first() is not None:
+            # Una base que ya se usaba antes de existir la marca: queda marcada y
+            # nunca se sembrara encima, ni aunque despues se vacie a proposito.
+            guardar(session, CLAVE_SEMILLA_APLICADA, "1")
+            session.commit()
             return 0
 
         ahora = datetime.now()
@@ -1784,6 +1799,7 @@ def asegurar_inventario_semilla() -> int:
                 contador_codigo += 1
                 creados += 1
 
+        guardar(session, CLAVE_SEMILLA_APLICADA, "1")
         session.commit()
         return creados
 

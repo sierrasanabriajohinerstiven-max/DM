@@ -79,6 +79,27 @@ def escenario_s3():
     revisar(semilla.asegurar_inventario_semilla() > 100, "y al reintentar se siembra completo")
 
 
+# ============================================================ S4
+def escenario_s4():
+    """Tras 'Borrar todos los datos' la aplicacion queda vacia: no se vuelve a sembrar."""
+    from controllers.arranque import preparar_datos
+
+    preparar_datos()                                   # primer arranque: siembra
+    n = _productos()
+    revisar(n > 100, f"el primer arranque siembra el catalogo ({n})")
+
+    import os
+    from controllers.backup_controller import BackupController
+
+    destino = os.path.join(os.environ["DM_DATA_DIR"], "antes_de_borrar.db")
+    r = BackupController().borrar_todo(destino)
+    revisar(r.get("ok"), f"se borra todo ({r.get('error', '')})")
+    revisar(_productos() == 0, "la base queda sin productos")
+
+    preparar_datos()                                   # el siguiente arranque
+    revisar(_productos() == 0, f"el siguiente arranque NO vuelve a sembrar el catalogo ({_productos()} productos)")
+
+
 # ============================================================ S5
 def escenario_s5():
     """Calidad de los datos sembrados."""
@@ -119,6 +140,7 @@ ESCENARIOS = {
     "s1": ("S1  Primera siembra y sin duplicados", escenario_s1),
     "s2": ("S2  Una base con productos no se toca", escenario_s2),
     "s3": ("S3  Siembra interrumpida: todo o nada", escenario_s3),
+    "s4": ("S4  Borrar todo no vuelve a sembrar", escenario_s4),
     "s5": ("S5  Calidad de los datos sembrados", escenario_s5),
 }
 
