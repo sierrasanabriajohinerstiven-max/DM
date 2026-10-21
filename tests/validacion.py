@@ -328,6 +328,36 @@ def escenario_v6():
     revisar(cc.eliminar(99999).get("ok") is True, "borrar un cliente inexistente es inocuo")
 
 
+# ============================================================ V7
+def escenario_v7():
+    """Pedidos: datos invalidos y ids que no existen."""
+    arrancar_base()
+    from controllers.pedido_controller import PedidoController
+
+    pe = _Seguro(PedidoController())
+    _fijar()
+    antes = _estado()
+    for nombre, args in (("tipo invalido", ("raro", "Proveedor", "arroz")),
+                         ("sin destinatario", ("negocio", "  ", "arroz")),
+                         ("sin detalle", ("negocio", "Proveedor", " ")),
+                         ("fecha limite ilegible", ("negocio", "Proveedor", "arroz", "mañana")),
+                         ("fecha imposible", ("negocio", "Proveedor", "arroz", "2026-02-30"))):
+        r = pe.crear(*args)
+        revisar(isinstance(r, dict) and r.get("ok") is False and bool(r.get("error")) and not r.get("excepcion"),
+                f"pedido con {nombre}: se rechaza con mensaje ({str(r)[:80]})")
+    revisar(pe.listar() == [], "y no se guardo ninguno")
+    ok = pe.crear("tienda", "Tienda Don Juan", "2 canastillas de gaseosa", "2026-12-01", "urgente")
+    revisar(ok.get("ok") and pe.obtener(ok["id"])["fecha_limite"] == "2026-12-01", "uno valido se guarda con su fecha")
+    revisar(pe.editar(99999, "negocio", "X", "Y").get("ok") is False, "editar uno que no existe avisa")
+    revisar(pe.marcar(99999, True).get("ok") is False, "marcar uno que no existe avisa")
+    revisar(pe.eliminar(99999).get("ok") is False, "eliminar uno que no existe avisa")
+    revisar(pe.editar(ok["id"], "tienda", "Tienda Don Juan", "x", "no-es-fecha").get("ok") is False
+            and pe.obtener(ok["id"])["fecha_limite"] == "2026-12-01", "editar con fecha ilegible falla sin borrar la fecha que tenia")
+    revisar(pe.marcar(ok["id"], True).get("ok") and pe.resumen()["pendientes"] == 0, "marcar como listo lo saca de pendientes")
+    revisar(pe.marcar(ok["id"], False).get("ok") and pe.resumen()["pendientes"] == 1, "y se puede volver a poner pendiente")
+    revisar(antes["caja"] == _estado()["caja"], "los pedidos no tocan la caja ni el inventario")
+
+
 ESCENARIOS = {
     "v1": ("V1  Ventas con datos invalidos", escenario_v1),
     "v2": ("V2  Inventario con datos invalidos", escenario_v2),
@@ -335,6 +365,7 @@ ESCENARIOS = {
     "v4": ("V4  Caja con datos invalidos", escenario_v4),
     "v5": ("V5  Abonos invalidos y repetidos", escenario_v5),
     "v6": ("V6  Clientes: duplicados y borrados", escenario_v6),
+    "v7": ("V7  Pedidos: datos invalidos", escenario_v7),
 }
 
 if __name__ == "__main__":

@@ -57,7 +57,7 @@ def _a_dict(p: Pedido) -> dict:
 class PedidoController:
     def crear(self, tipo: str, para_quien: str, detalle: str,
               fecha_limite_iso: str | None = None, notas: str | None = None) -> dict:
-        error = self._validar(tipo, para_quien, detalle)
+        error = self._validar(tipo, para_quien, detalle, fecha_limite_iso)
         if error:
             return {"ok": False, "error": error}
         with SessionLocal() as session:
@@ -75,7 +75,7 @@ class PedidoController:
 
     def editar(self, pedido_id: int, tipo: str, para_quien: str, detalle: str,
                fecha_limite_iso: str | None = None, notas: str | None = None) -> dict:
-        error = self._validar(tipo, para_quien, detalle)
+        error = self._validar(tipo, para_quien, detalle, fecha_limite_iso)
         if error:
             return {"ok": False, "error": error}
         with SessionLocal() as session:
@@ -145,7 +145,8 @@ class PedidoController:
     # ------------------------------------------------------------------ internos
 
     @staticmethod
-    def _validar(tipo: str, para_quien: str, detalle: str) -> str | None:
+    def _validar(tipo: str, para_quien: str, detalle: str,
+                 fecha_limite_iso: str | None = None) -> str | None:
         try:
             TipoPedido(tipo)
         except ValueError:
@@ -154,6 +155,10 @@ class PedidoController:
             return "Escribe a quién es el pedido (el proveedor o la tienda)."
         if not (detalle or "").strip():
             return "Escribe qué lleva el pedido."
+        # Una fecha que no se entiende NO se descarta en silencio: el pedido se guardaba sin
+        # fecha y, al editar, se borraba la que ya tenia.
+        if fecha_limite_iso and PedidoController._fecha(fecha_limite_iso) is None:
+            return "La fecha límite no es válida."
         return None
 
     @staticmethod
