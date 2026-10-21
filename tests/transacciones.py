@@ -143,9 +143,44 @@ def escenario_t2():
     revisar(ok.get("ok"), "y el abono se puede volver a intentar")
 
 
+# ============================================================ T3
+def escenario_t3():
+    """Si el historial falla DESPUES de confirmar, la operacion sigue siendo buena.
+
+    El historial es una bitacora: si su escritura falla, la venta ya esta
+    guardada. Mostrar un error haria que la persona la repita y la duplique."""
+    c = _preparar()
+    import controllers.historial_controller as hc
+
+    original = hc.SessionLocal
+
+    def _historial_caido(*a, **k):
+        raise OSError("historial no disponible (inyectado)")
+
+    hc.SessionLocal = _historial_caido
+    try:
+        try:
+            r = c["vc"].crear_venta_directa(c["cli"], 0, 0, _items(c))
+        except Exception as e:  # noqa: BLE001
+            r = {"ok": False, "excepcion": type(e).__name__}
+        revisar(r.get("ok") is True,
+                f"la venta se informa como hecha aunque el historial falle ({r})")
+        antes = _foto()
+        grupo = c["dc"].listar_deudas_por_cliente(c["cli"])[0]
+        try:
+            a = c["dc"].registrar_abono(c["cli"], grupo["id"], 1000)
+        except Exception as e:  # noqa: BLE001
+            a = {"ok": False, "excepcion": type(e).__name__}
+        revisar(a.get("ok") is True, f"el abono se informa como hecho aunque el historial falle ({a})")
+        revisar(_foto()["abonos"] == antes["abonos"] + 1, "y el abono quedo guardado una sola vez")
+    finally:
+        hc.SessionLocal = original
+
+
 ESCENARIOS = {
     "t1": ("T1  Excepcion a mitad de una venta", escenario_t1),
     "t2": ("T2  Commit fallido (disco lleno)", escenario_t2),
+    "t3": ("T3  Historial caido tras confirmar", escenario_t3),
 }
 
 if __name__ == "__main__":
