@@ -11,7 +11,11 @@ from datetime import date, datetime
 from sqlalchemy import func
 
 from database.db import SessionLocal
+from models.abono_cliente import AbonoCliente
 from models.apunte_caja import ApunteCaja, TipoApunte
+from models.deuda import Deuda, EstadoDeuda
+from models.devolucion import Devolucion
+from models.venta import Venta, VentaDetalle
 from utils.numeros import dinero
 
 
@@ -126,4 +130,61 @@ class CajaController:
                 "entra_mes": suma(TipoApunte.ENTRA, inicio_mes),
                 "sale_mes": suma(TipoApunte.SALE, inicio_mes),
                 "hay_apuntes": session.query(ApunteCaja.id).first() is not None,
+            }
+
+    def conciliacion(self, desde_iso: str | None = None, hasta_iso: str | None = None) -> dict:
+        """Cada cifra de dinero por separado, para comparar con la libreta SIN mezclarla.
+
+        El rango es [desde, hasta): una venta a las 00:00:00 cuenta en el dia que empieza,
+        no en el que termina. Sin limites, todo el historial. La libreta es manual y no se
+        alimenta sola (ver docs/caja.md): aqui se muestra aparte de lo que sale de las
+        ventas, los abonos y las devoluciones.
+
+        Siempre se cumple: facturado - devuelto = cobrado_al_vender + abonos - reembolsos
+        + pendiente_total (el pendiente es el de hoy, no el del rango)."""
+        desde = datetime.fromisoformat(desde_iso) if desde_iso else None
+        hasta = datetime.fromisoformat(hasta_iso) if hasta_iso else None
+
+        def en_rango(consulta, columna):
+            if desde is not None:
+                consulta = consulta.filter(columna >= desde)
+            if hasta is not None:
+                consulta = consulta.filter(columna < hasta)
+            return consulta
+
+        def n(valor) -> float:
+            return round(float(valor or 0.0), 2)
+
+        with SessionLocal() as session:
+            facturado = en_rango(
+                session.query(func.sum(VentaDetalle.cantidad * VentaDetalle.precio_unitario))
+                .join(Venta, Venta.id == VentaDetalle.venta_id), Venta.fecha).scalar()
+            efectivo, electronico = en_rango(
+                session.query(func.sum(Venta.monto_efectivo), func.sum(Venta.monto_electronico)),
+                Venta.fecha).one()
+            abonos = en_rango(session.query(func.sum(AbonoCliente.monto)), AbonoCliente.fecha).scalar()
+            devuelto, reembolsos = en_rango(
+                session.query(func.sum(Devolucion.valor), func.sum(Devolucion.reembolso)),
+                Devolucion.fecha).one()
+            pendiente = sum(
+                d.monto_pendiente for d in session.query(Deuda).filter(Deuda.estado == EstadoDeuda.PENDIENTE)
+                if d.monto_pendiente > 0.01)
+            libreta = {}
+            for tipo in (TipoApunte.ENTRA, TipoApunte.SALE):
+                libreta[tipo.value] = n(en_rango(
+                    session.query(func.sum(ApunteCaja.monto)).filter(ApunteCaja.tipo == tipo),
+                    ApunteCaja.fecha).scalar())
+
+            cobrado = {"efectivo": n(efectivo), "electronico": n(electronico),
+                       "total": n(n(efectivo) + n(electronico))}
+            return {
+                "desde": desde_iso, "hasta": hasta_iso,
+                "facturado": n(facturado),
+                "devuelto": n(devuelto),
+                "cobrado_al_vender": cobrado,
+                "abonos": n(abonos),
+                "reembolsos": n(reembolsos),
+                "recibido_neto": n(cobrado["total"] + n(abonos) - n(reembolsos)),
+                "pendiente_total": n(pendiente),
+                "libreta": {**libreta, "saldo": n(libreta["entra"] - libreta["sale"])},
             }
