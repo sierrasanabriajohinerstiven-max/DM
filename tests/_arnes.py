@@ -26,6 +26,9 @@ sys.path.insert(0, str(RAIZ))
 
 _FALLOS: list[str] = []
 
+# Ningun escenario legitimo tarda tanto; si pasa, algo se esta esperando para siempre.
+LIMITE_ESCENARIO_SEGUNDOS = 180
+
 
 def revisar(condicion: bool, detalle: str) -> None:
     print(f"  {'  ok  ' if condicion else ' FALLA '} {detalle}")
@@ -68,10 +71,19 @@ def ejecutar(archivo: str, escenarios: dict, titulo_suite: str) -> None:
     for clave, (titulo, _fn) in escenarios.items():
         carpeta = tempfile.mkdtemp(prefix=f"dm_prueba_{clave}_")
         entorno = {**os.environ, "DM_DATA_DIR": carpeta, "PYTHONIOENCODING": "utf-8"}
-        res = subprocess.run(
-            [sys.executable, str(Path(archivo).resolve()), clave],
-            env=entorno, capture_output=True, text=True, encoding="utf-8",
-        )
+        try:
+            res = subprocess.run(
+                [sys.executable, str(Path(archivo).resolve()), clave],
+                env=entorno, capture_output=True, text=True, encoding="utf-8",
+                timeout=LIMITE_ESCENARIO_SEGUNDOS,
+            )
+        except subprocess.TimeoutExpired:
+            # Un escenario colgado (p. ej. una espera infinita) es un fallo, no un
+            # motivo para dejar la suite entera esperando.
+            print(f"\n{titulo}\n   FALLA  el escenario no termino en {LIMITE_ESCENARIO_SEGUNDOS} s (se cuelga)")
+            fallidos.append(titulo)
+            shutil.rmtree(carpeta, ignore_errors=True)
+            continue
         print(res.stdout.rstrip())
         if res.stderr.strip():
             print(res.stderr.rstrip())
