@@ -8,7 +8,11 @@ from config import DATABASE_URL
 
 log = logging.getLogger("dm.db")
 
-engine = create_engine(DATABASE_URL)
+# hide_parameters: cuando una consulta falla, SQLAlchemy pega en el mensaje los valores
+# que llevaba (nombre, telefono y documento de un cliente, por ejemplo) y ese mensaje
+# acaba en registro.log. El tipo de error y la consulta se conservan, que es lo que
+# sirve para diagnosticar.
+engine = create_engine(DATABASE_URL, hide_parameters=True)
 
 
 @event.listens_for(engine, "connect")
