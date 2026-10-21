@@ -79,10 +79,47 @@ def escenario_s3():
     revisar(semilla.asegurar_inventario_semilla() > 100, "y al reintentar se siembra completo")
 
 
+# ============================================================ S5
+def escenario_s5():
+    """Calidad de los datos sembrados."""
+    arrancar_base()
+    from controllers.inventario_semilla import asegurar_inventario_semilla
+    from database.db import SessionLocal
+    from models.presentacion_producto import PresentacionProducto
+    from models.producto import Producto
+
+    asegurar_inventario_semilla()
+    with SessionLocal() as s:
+        productos = s.query(Producto).all()
+        precios_malos = [p.nombre for p in productos if not (p.precio > 0)]
+        stock_malo = [p.nombre for p in productos if p.stock < 0 or p.stock_minimo < 0]
+        codigos = [p.codigo for p in productos]
+        sin_categoria = [p.nombre for p in productos if p.categoria_id is None]
+        nombres = [p.nombre.strip().lower() for p in productos]
+        repetidos = sorted({n for n in nombres if nombres.count(n) > 1})
+        revisar(not precios_malos, f"todo producto tiene precio > 0 ({precios_malos[:3]})")
+        revisar(not stock_malo, f"ningun stock ni minimo negativo ({stock_malo[:3]})")
+        revisar(len(set(codigos)) == len(codigos) and all(len(c) == 5 and c.isdigit() for c in codigos),
+                "los codigos son unicos y de 5 cifras")
+        revisar(not sin_categoria, f"todo producto tiene categoria ({sin_categoria[:3]})")
+        revisar(not repetidos, f"no hay nombres de producto repetidos ({len(repetidos)}: {repetidos[:3]})")
+
+        por_id = {p.id: p for p in productos}
+        malas = []
+        for pr in s.query(PresentacionProducto).all():
+            unitario = por_id[pr.producto_id].precio
+            if not (pr.factor > 0 and pr.precio > 0):
+                malas.append((por_id[pr.producto_id].nombre, pr.nombre, "factor o precio no positivo"))
+            elif pr.precio > pr.factor * unitario + 0.5:
+                malas.append((por_id[pr.producto_id].nombre, pr.nombre, "cuesta mas que comprar las unidades sueltas"))
+        revisar(not malas, f"presentaciones con factor y precio validos y sin recargo ({len(malas)}: {malas[:2]})")
+
+
 ESCENARIOS = {
     "s1": ("S1  Primera siembra y sin duplicados", escenario_s1),
     "s2": ("S2  Una base con productos no se toca", escenario_s2),
     "s3": ("S3  Siembra interrumpida: todo o nada", escenario_s3),
+    "s5": ("S5  Calidad de los datos sembrados", escenario_s5),
 }
 
 if __name__ == "__main__":

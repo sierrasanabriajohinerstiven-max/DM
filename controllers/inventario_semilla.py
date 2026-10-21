@@ -1686,7 +1686,9 @@ def _generar_familias() -> None:
         familias = FAMILIAS_POR_CATEGORIA.get(bloque["nombre"])
         if not familias:
             continue
-        existentes = {nombre for nombre, _ in bloque["productos"]}
+        # Sin distinguir mayusculas: "Leche Alpina entera 1L" escrita a mano y la
+        # misma generada como "Leche Alpina Entera 1L" son el mismo producto.
+        existentes = {nombre.strip().lower() for nombre, _ in bloque["productos"]}
         for marca, variantes, tamanos, precio_base in familias:
             for variante in variantes:
                 for sufijo, factor in tamanos:
@@ -1696,9 +1698,9 @@ def _generar_familias() -> None:
                     if sufijo:
                         partes.append(sufijo)
                     nombre = " ".join(partes)
-                    if nombre in existentes:
+                    if nombre.strip().lower() in existentes:
                         continue
-                    existentes.add(nombre)
+                    existentes.add(nombre.strip().lower())
                     bloque["productos"].append((nombre, _precio_por_mayor(precio_base, factor, 0.0)))
 
 
