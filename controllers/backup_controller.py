@@ -195,11 +195,18 @@ class BackupController:
         return str(BACKUPS_DIR)
 
     def listar(self) -> list[dict]:
-        """Copias existentes, de la mas reciente a la mas antigua."""
-        BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+        """Copias existentes, de la mas reciente a la mas antigua. Si la carpeta de copias no
+        se puede usar (por ejemplo, ahi hay un archivo en vez de una carpeta) la lista sale
+        vacia y el motivo queda en el registro: la pantalla de Configuracion tiene que
+        poder abrirse igual para explicarlo."""
+        try:
+            BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+            archivos = [a for p in PREFIJOS_COPIA for a in BACKUPS_DIR.glob(f"{p}_*.db")]
+        except OSError:
+            log.exception("No se pudo leer la carpeta de copias de seguridad %s", BACKUPS_DIR)
+            return []
 
         copias = []
-        archivos = [a for p in PREFIJOS_COPIA for a in BACKUPS_DIR.glob(f"{p}_*.db")]
         for archivo in archivos:
             partes = archivo.stem.split("_")
             tipo = partes[1] if len(partes) > 1 and partes[1] in TIPOS else "manual"

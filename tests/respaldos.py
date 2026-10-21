@@ -416,6 +416,39 @@ def escenario_b13():
     revisar(_productos() == ["Arroz"], "y la base no se toco")
 
 
+# ============================================================ B14
+def escenario_b14():
+    """La carpeta de copias no se puede usar (es un archivo, no una carpeta): se informa, sin excepciones."""
+    bc, pc = _preparar()
+    import controllers.backup_controller as bcm
+
+    carpeta = _copias()
+    shutil.rmtree(carpeta)
+    carpeta.write_bytes(b"soy un archivo, no una carpeta")       # lo que impide crear copias ahi
+    try:
+        for nombre, llamada in (("crear", lambda: bc.crear("manual")),
+                                ("crear automatica", lambda: bc.crear_automatica_del_dia()),
+                                ("importar", lambda: bc.importar(str(_db())))):
+            try:
+                r = llamada()
+                revisar(isinstance(r, dict) and r.get("ok") is False and bool(r.get("error")),
+                        f"{nombre}: devuelve un error con mensaje, sin excepcion ({str(r)[:80]})")
+            except Exception as e:  # noqa: BLE001
+                revisar(False, f"{nombre}: NO debe lanzar excepcion [{type(e).__name__}: {str(e)[:70]}]")
+        for nombre, llamada in (("listar", lambda: bc.listar()), ("resumen", lambda: bc.resumen()),
+                                ("abrir un controlador nuevo", lambda: bcm.BackupController())):
+            try:
+                llamada()
+                revisar(True, f"{nombre}: sin excepcion")
+            except Exception as e:  # noqa: BLE001
+                revisar(False, f"{nombre}: NO debe lanzar excepcion [{type(e).__name__}: {str(e)[:70]}]")
+        revisar(bc.listar() == [], "sin carpeta de copias la lista sale vacia")
+        revisar(_productos() == ["Arroz"], "y la base en uso no se toco")
+    finally:
+        carpeta.unlink()
+        carpeta.mkdir()
+
+
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
     "b2": ("B2  Restaurar copias corruptas o ajenas", escenario_b2),
@@ -430,6 +463,7 @@ ESCENARIOS = {
     "b11": ("B11 Copia de borrado encima de la base en uso", escenario_b11),
     "b12": ("B12 Borrar todo con un nombre de tabla con comillas", escenario_b12),
     "b13": ("B13 Restos de una copia interrumpida", escenario_b13),
+    "b14": ("B14 Carpeta de copias inutilizable", escenario_b14),
 }
 
 if __name__ == "__main__":
