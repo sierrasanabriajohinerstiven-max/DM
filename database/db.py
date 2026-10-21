@@ -52,10 +52,37 @@ def init_db():
     _migrar_clientes_notas()
     _migrar_quitar_usuarios()
     _migrar_quitar_columnas_reparto()
+    _crear_indices()      # al final: las migraciones que reconstruyen una tabla se llevan sus indices
 
     problemas = verificar_integridad()
     if problemas["integridad"] or problemas["referencias_rotas"]:
         log.error("La base tiene problemas de integridad tras arrancar: %s", problemas)
+
+
+# SQLite no crea indices para las claves foraneas. Sin ellos, mirar las compras o
+# las deudas de UN cliente recorria toda la tabla de ventas/deudas (con 30.000
+# ventas, ~50 ms por cliente) y el libro de movimientos de un producto, todo el libro.
+# (nombre, tabla, columnas). Se crean con IF NOT EXISTS, en cada arranque.
+_INDICES = (
+    ("ix_ventas_cliente_id", "ventas", "cliente_id"),
+    ("ix_ventas_fecha", "ventas", "fecha"),
+    ("ix_venta_detalle_venta_id", "venta_detalle", "venta_id"),
+    ("ix_venta_detalle_producto_id", "venta_detalle", "producto_id"),
+    ("ix_deudas_cliente_estado", "deudas", "cliente_id, estado"),
+    ("ix_deudas_venta_id", "deudas", "venta_id"),
+    ("ix_movimientos_producto_id", "movimientos_inventario", "producto_id"),
+    ("ix_abonos_cliente_cliente_id", "abonos_cliente", "cliente_id"),
+    ("ix_abonos_cliente_fecha", "abonos_cliente", "fecha"),
+    ("ix_recibos_venta_id", "recibos", "venta_id"),
+    ("ix_recibos_abono_cliente_id", "recibos", "abono_cliente_id"),
+)
+
+
+def _crear_indices() -> None:
+    with engine.connect() as conn:
+        for nombre, tabla, columnas in _INDICES:
+            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS {nombre} ON {tabla} ({columnas})")
+        conn.commit()
 
 
 # Tablas temporales que usan las migraciones que reconstruyen una tabla (CREATE
