@@ -134,11 +134,31 @@ def escenario_l3():
     revisar(vc.datos_factura(999999).get("ok") is False, "una venta que no existe da un mensaje, no una excepcion")
 
 
+LOG_MOTOR: list[str] = []
+
+
+def _diag() -> str:
+    """Lo que el motor de facturas dejo en el registro: si algo falla en un equipo ajeno (el
+    CI), este texto dice POR QUE sin tener que adivinar."""
+    return " | ".join(LOG_MOTOR[-4:]) or "sin mensajes del motor"
+
+
 def _motor_y_app():
     """QApplication offscreen + el motor de facturas (QtWebEngine oculto)."""
+    import logging
+
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     import interfaz.app  # noqa: F401  (fija las banderas de QtWebEngine antes de crear la app)
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    class _Anota(logging.Handler):
+        def emit(self, registro):
+            LOG_MOTOR.append(f"{registro.levelname}: {registro.getMessage()[:150]}")
+
+    logging.getLogger("dm.impresion").addHandler(_Anota())
+    logging.getLogger("dm.impresion").setLevel(logging.INFO)
+    # Un QMessageBox modal en una prueba bloquea para siempre (nadie lo cierra): se anota y sigue.
+    QMessageBox.warning = staticmethod(lambda *a, **k: LOG_MOTOR.append("AVISO al usuario: " + " ".join(str(x) for x in a[1:3])))
 
     app = QApplication.instance() or QApplication(sys.argv)
     from facturas.impresora import MotorFacturas
@@ -193,7 +213,9 @@ def escenario_l4():
     app, motor = _motor_y_app()
     carpeta = Path(os.environ["DM_DATA_DIR"])
     estado, ruta = _generar_pdf(app, motor, vc.datos_factura(v["venta_id"]), carpeta / "factura.pdf")
-    revisar(estado == "ok", f"se genera el PDF de la factura ({estado})")
+    revisar(estado == "ok", f"se genera el PDF de la factura ({estado}: {ruta}) [{_diag()}]")
+    if estado != "ok":
+        return                      # sin PDF no hay nada mas que comprobar (y ruta seria el mensaje de error)
     contenido = Path(ruta).read_bytes()
     revisar(contenido.startswith(b"%PDF-") and b"%%EOF" in contenido[-64:] and len(contenido) > 20000,
             f"es un PDF completo ({len(contenido)} bytes)")
@@ -458,6 +480,69 @@ def escenario_l9():
     temporales.limpiar()
 
 
+# ============================================================ L10
+def escenario_l10():
+    """Una carga de la plantilla que falla de forma pasajera se reintenta; una que falla siempre se informa; y si
+    el proceso de render muere, el motor se recupera (antes quedaba inutilizado hasta reiniciar)."""
+    arrancar_base()
+    import time
+
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc = ProductoController()
+    pc.crear("A", "Arroz", 3800, 100, "unidad", 1, None, None, [])
+    cli = ClienteController().crear({"nombre": "Ana", "telefono": "300"})["id"]
+    vc = VentaController()
+    v = vc.crear_venta_directa(cli, 3800, 0, [{"producto_id": pc.listar_dict()[0]["id"], "cantidad": 1, "precio_unitario": 3800, "factor_presentacion": 1}])
+    datos = vc.datos_factura(v["venta_id"])
+    carpeta = Path(os.environ["DM_DATA_DIR"])
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    import interfaz.app  # noqa: F401
+    from PySide6.QtCore import QUrl
+
+    import facturas.impresora as impresora
+
+    real = impresora.MotorFacturas._cargar
+    cuenta = {"n": 0}
+
+    def falla_la_primera(self):
+        cuenta["n"] += 1
+        if cuenta["n"] == 1:
+            self._vista.load(QUrl("http://127.0.0.1:9/"))      # nadie escucha: la carga falla
+        else:
+            real(self)
+
+    impresora.PAUSA_REINTENTO_MS = 100
+    impresora.MotorFacturas._cargar = falla_la_primera
+    app, motor = _motor_y_app()
+    estado, detalle = _generar_pdf(app, motor, datos, carpeta / "reintento.pdf", segundos=60)
+    revisar(estado == "ok" and cuenta["n"] == 2,
+            f"si la primera carga falla, se reintenta y el PDF sale ({estado}, {cuenta['n']} cargas) [{_diag()}]")
+
+    # --- el proceso de render muere con un trabajo en marcha
+    resultado = {}
+    motor.exportar_pdf(datos, str(carpeta / "en_marcha.pdf"), al_terminar=lambda r: resultado.update(ok=r),
+                       al_fallar=lambda m: resultado.update(fallo=m))
+    motor._al_morir_render(None, 9)                           # simula que Chromium se cayo
+    revisar("fallo" in resultado, "el trabajo que estaba en marcha se da por fallido")
+    estado, _ = _generar_pdf(app, motor, datos, carpeta / "tras_la_caida.pdf", segundos=60)
+    revisar(estado == "ok", f"y despues de la caida el motor recarga la plantilla y vuelve a funcionar ({estado}) [{_diag()}]")
+
+    # --- una carga que falla SIEMPRE: se informa tras los reintentos, sin colgarse
+    cuenta["n"] = 0
+    impresora.MotorFacturas._cargar = lambda self: (cuenta.__setitem__("n", cuenta["n"] + 1),
+                                                    self._vista.load(QUrl("http://127.0.0.1:9/")))
+    motor2 = impresora.MotorFacturas()
+    t0 = time.time()
+    estado, _ = _generar_pdf(app, motor2, datos, carpeta / "siempre_falla.pdf", segundos=30)
+    revisar(estado == "fallo" and cuenta["n"] == impresora.MAX_REINTENTOS_CARGA + 1 and time.time() - t0 < 25,
+            f"si siempre falla se informa tras {impresora.MAX_REINTENTOS_CARGA + 1} intentos, sin colgarse ({estado}, {cuenta['n']} cargas)")
+    impresora.MotorFacturas._cargar = real
+
+
 ESCENARIOS = {
     "l1": ("L1  Total en letras", escenario_l1),
     "l2": ("L2  Total en letras en todo el rango permitido", escenario_l2),
@@ -468,6 +553,7 @@ ESCENARIOS = {
     "l7": ("L7  QtWebEngine que no responde", escenario_l7),
     "l8": ("L8  Imprimir en papel (a PDF) por la ruta de una impresora", escenario_l8),
     "l9": ("L9  Listados imprimibles y vista previa", escenario_l9),
+    "l10": ("L10 Plantilla que no carga: reintento, recuperacion y aviso", escenario_l10),
 }
 
 if __name__ == "__main__":
