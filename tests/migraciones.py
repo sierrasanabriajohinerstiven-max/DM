@@ -270,12 +270,56 @@ def escenario_m5():
             f"una venta de un cliente inexistente se detecta ({roto['referencias_rotas']})")
 
 
+# ============================================================ M6
+def escenario_m6():
+    """Al abrir, la copia del dia se toma ANTES de migrar: guarda el estado de antes."""
+    ruta = _base_legacy()
+    from config import BACKUPS_DIR
+    from controllers.arranque import preparar_datos
+
+    r = preparar_datos()
+    revisar(r["copia"] and r["copia"].get("ok"), f"se crea la copia automatica del dia ({r['copia']})")
+    copias = sorted(Path(BACKUPS_DIR).glob("dm_auto_*.db"))
+    revisar(len(copias) == 1, f"hay una copia automatica ({len(copias)})")
+
+    antes = sqlite3.connect(copias[0])
+    tablas_copia = {f[0] for f in antes.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    cols_clientes = {f[1] for f in antes.execute("PRAGMA table_info(clientes)")}
+    n_clientes = antes.execute("SELECT COUNT(*) FROM clientes").fetchone()[0]
+    antes.close()
+    revisar("usuarios" in tablas_copia and "zona_id" in cols_clientes,
+            "la copia conserva el esquema ANTERIOR (todavia con 'usuarios' y 'zona_id')")
+    revisar(n_clientes == 2, "y todos los datos de antes de actualizar")
+
+    tablas_vivas = {f[0] for f in _consultar(ruta, "SELECT name FROM sqlite_master WHERE type='table'")}
+    revisar("usuarios" not in tablas_vivas, "mientras que la base en uso ya esta migrada")
+
+
+# ============================================================ M7
+def escenario_m7():
+    """Si la copia falla, la aplicacion abre igual (y la base se migra)."""
+    ruta = _base_legacy()
+    import controllers.backup_controller as bcm
+    from controllers.arranque import preparar_datos
+
+    def _copia_rota(self):
+        raise OSError("disco de copias no disponible (inyectado)")
+
+    bcm.BackupController.crear_automatica_del_dia = _copia_rota
+    r = preparar_datos()
+    revisar(r["copia"] is None, "se registra que no hubo copia")
+    tablas = {f[0] for f in _consultar(ruta, "SELECT name FROM sqlite_master WHERE type='table'")}
+    revisar("usuarios" not in tablas and "apuntes_caja" in tablas, "pero la base se migra y la aplicacion puede abrir")
+
+
 ESCENARIOS = {
     "m1": ("M1  Migrar una base antigua con datos", escenario_m1),
     "m2": ("M2  La base migrada se usa y es idempotente", escenario_m2),
     "m3": ("M3  Migracion interrumpida antes", escenario_m3),
     "m4": ("M4  Primer inicio y arranque repetido", escenario_m4),
     "m5": ("M5  Chequeo de integridad", escenario_m5),
+    "m6": ("M6  La copia del dia se toma antes de migrar", escenario_m6),
+    "m7": ("M7  Si la copia falla, la aplicacion abre igual", escenario_m7),
 }
 
 if __name__ == "__main__":
