@@ -9,6 +9,7 @@ completa antes y despues.
 """
 from __future__ import annotations
 
+import os
 from contextlib import contextmanager
 
 import _arnes as arnes
@@ -177,10 +178,79 @@ def escenario_t3():
         hc.SessionLocal = original
 
 
+# ============================================================ T4
+def escenario_t4():
+    """Otro programa tiene la base bloqueada: la operacion falla con claridad y sin dejar nada."""
+    c = _preparar()
+    import sqlite3
+    import time
+
+    from config import DB_PATH
+
+    antes = _foto()
+    bloqueo = sqlite3.connect(DB_PATH, timeout=0.1)
+    bloqueo.execute("BEGIN EXCLUSIVE")
+    try:
+        t0 = time.time()
+        try:
+            c["vc"].crear_venta_directa(c["cli"], 0, 0, _items(c))
+            revisar(False, "con la base bloqueada la venta debia fallar")
+        except Exception as e:  # noqa: BLE001
+            revisar("locked" in str(e).lower(), f"el error dice que la base esta bloqueada ({type(e).__name__})")
+        espera = time.time() - t0
+        revisar(espera < 30, f"no se queda esperando para siempre ({espera:.1f} s)")
+    finally:
+        bloqueo.rollback()
+        bloqueo.close()
+    revisar(_foto() == antes, "no queda nada guardado")
+    ok = c["vc"].crear_venta_directa(c["cli"], 0, 0, _items(c))
+    revisar(ok.get("ok") and ok["consecutivo"] == 1, f"al soltarse el bloqueo la venta funciona y sale la numero 1 ({ok.get('consecutivo')})")
+
+
+# ============================================================ T5
+def escenario_t5():
+    """El programa se cierra de golpe a mitad de una venta: la base queda sana y sin la venta."""
+    c = _preparar()
+    import subprocess
+    import sys
+
+    codigo = '''
+import os, sys
+sys.path.insert(0, {raiz!r})
+from database.db import init_db
+init_db()
+import controllers.venta_controller as m
+from controllers.venta_controller import VentaController
+real = m.registrar_movimiento
+n = {{"i": 0}}
+def corte(*a, **k):
+    n["i"] += 1
+    if n["i"] == 2:
+        os._exit(3)          # como un corte de luz o un cierre forzado
+    return real(*a, **k)
+m.registrar_movimiento = corte
+VentaController().crear_venta_directa({cli}, 0, 0, {items!r})
+'''.format(raiz=str(arnes.RAIZ), cli=c["cli"], items=_items(c))
+    r = subprocess.run([sys.executable, "-c", codigo], env=dict(os.environ), capture_output=True, text=True)
+    revisar(r.returncode == 3, f"el proceso se corto a la fuerza a mitad de la venta (codigo {r.returncode})")
+
+    from database.db import verificar_integridad
+
+    revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "la base pasa integrity_check y sin referencias rotas")
+    f = _foto()
+    revisar(f["ventas"] == 0 and f["detalles"] == 0 and f["movs"] == 2 and f["recibos"] == 0 and f["deudas"] == [],
+            f"no quedo ninguna venta a medias (ventas {f['ventas']}, lineas {f['detalles']}, recibos {f['recibos']})")
+    revisar(all(s == 100 for _, s in f["stock"]), f"el stock no se movio ({f['stock']})")
+    ok = c["vc"].crear_venta_directa(c["cli"], 0, 0, _items(c))
+    revisar(ok.get("ok") and ok["consecutivo"] == 1, f"al volver a abrir, la siguiente venta es la numero 1 ({ok.get('consecutivo')})")
+
+
 ESCENARIOS = {
     "t1": ("T1  Excepcion a mitad de una venta", escenario_t1),
     "t2": ("T2  Commit fallido (disco lleno)", escenario_t2),
     "t3": ("T3  Historial caido tras confirmar", escenario_t3),
+    "t4": ("T4  Base bloqueada por otro programa", escenario_t4),
+    "t5": ("T5  Cierre de golpe a mitad de una venta", escenario_t5),
 }
 
 if __name__ == "__main__":
