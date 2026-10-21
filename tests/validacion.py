@@ -1,0 +1,183 @@
+"""Entradas invalidas y limites: lo que un controller debe rechazar con un mensaje
+claro y SIN dejar nada a medias.
+
+    venv\\Scripts\\python tests\\validacion.py
+
+Los valores raros (NaN, infinito, negativos, montos absurdos, ids que no existen)
+no los produce la interfaz normal, pero si un import, un script o un bug futuro:
+un NaN que se cuela en el stock o en un saldo lo envenena todo lo que lo toque.
+"""
+from __future__ import annotations
+
+
+
+import _arnes as arnes
+from _arnes import arrancar_base, casi, revisar
+
+NAN, INF = float("nan"), float("inf")
+
+
+def _con_mensaje(r) -> bool:
+    """Rechazado con un mensaje legible y sin excepcion."""
+    return r.get("ok") is False and bool(r.get("error")) and not r.get("excepcion")
+
+
+class _Seguro:
+    """Envuelve un controller: una excepcion no atrapada se convierte en un
+    resultado {"ok": False, "excepcion": ...} para que la prueba la cuente como
+    fallo y siga con los demas casos, en vez de abortar el escenario."""
+
+    def __init__(self, objeto):
+        self._o = objeto
+
+    def __getattr__(self, nombre):
+        atributo = getattr(self._o, nombre)
+        if not callable(atributo):
+            return atributo
+
+        def llamar(*args, **kwargs):
+            try:
+                return atributo(*args, **kwargs)
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "excepcion": f"{type(e).__name__}: {str(e)[:80]}"}
+
+        return llamar
+
+
+def _preparar_base():
+    """Un producto con stock, un cliente y los controllers. Devuelve todo en un dict."""
+    arrancar_base()
+    from controllers.caja_controller import CajaController
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    from controllers.inventario_controller import InventarioController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc, cc = ProductoController(), ClienteController()
+    pc.crear("ARZ", "Arroz", 3800, 100, "libra", 10, None, None, [])
+    prod = pc.listar_dict()[0]
+    cli = cc.crear({"nombre": "Cliente", "telefono": "3000000000"})["id"]
+    return {
+        "pc": _Seguro(pc), "cc": _Seguro(cc), "vc": _Seguro(VentaController()),
+        "dc": _Seguro(DeudaController()), "ic": _Seguro(InventarioController()),
+        "cj": _Seguro(CajaController()),
+        "prod": prod, "pid": prod["id"], "cli": cli,
+    }
+
+
+def _preparar():
+    c = _preparar_base()
+    _fijar()
+    return c
+
+
+def _estado():
+    """Fotografia de lo que una operacion rechazada no puede haber tocado."""
+    from database.db import SessionLocal
+    from models.abono_cliente import AbonoCliente
+    from models.apunte_caja import ApunteCaja
+    from models.deuda import Deuda
+    from models.movimiento_inventario import MovimientoInventario
+    from models.producto import Producto
+    from models.recibo import Recibo
+    from models.venta import Venta, VentaDetalle
+
+    with SessionLocal() as s:
+        return {
+            "stock": [p.stock for p in s.query(Producto).order_by(Producto.id)],
+            "ventas": s.query(Venta).count(),
+            "detalles": s.query(VentaDetalle).count(),
+            "deudas": s.query(Deuda).count(),
+            "movs": s.query(MovimientoInventario).count(),
+            "recibos": s.query(Recibo).count(),
+            "abonos": s.query(AbonoCliente).count(),
+            "caja": s.query(ApunteCaja).count(),
+        }
+
+
+def _item(pid, cantidad=1, precio=3800, factor=1):
+    return {"producto_id": pid, "cantidad": cantidad, "precio_unitario": precio,
+            "factor_presentacion": factor}
+
+
+_REF: dict = {}
+
+
+def _fijar() -> None:
+    """Toma como referencia el estado actual (tras preparar datos o tras una
+    operacion que SI debia cambiar algo)."""
+    _REF["estado"] = _estado()
+
+
+def _rechaza(resultado, _ignorado, detalle):
+    """La operacion fallo con mensaje y no cambio nada respecto al estado de
+    referencia. La referencia avanza despues de cada caso, para que un fallo no
+    contamine a los siguientes."""
+    antes = _REF["estado"]
+    despues = _estado()
+    _REF["estado"] = despues
+    excepcion = resultado.get("excepcion") if isinstance(resultado, dict) else None
+    revisar(
+        isinstance(resultado, dict) and resultado.get("ok") is False
+        and bool(resultado.get("error")) and not excepcion,
+        f"{detalle}: se rechaza con mensaje" + (f" [EXCEPCION {excepcion}]" if excepcion else ""),
+    )
+    revisar(antes == despues, f"{detalle}: no deja nada a medias")
+
+
+# ============================================================ V1 ventas
+def escenario_v1():
+    """Ventas con numeros invalidos o referencias que no existen."""
+    c = _preparar()
+    vc, pid, cli = c["vc"], c["pid"], c["cli"]
+    antes = _estado()
+
+    casos = {
+        "cantidad NaN": ([_item(pid, cantidad=NAN)], 0, 0),
+        "cantidad infinita": ([_item(pid, cantidad=INF)], 0, 0),
+        "cantidad cero": ([_item(pid, cantidad=0)], 0, 0),
+        "cantidad negativa": ([_item(pid, cantidad=-2)], 0, 0),
+        "precio NaN": ([_item(pid, precio=NAN)], 0, 0),
+        "precio infinito": ([_item(pid, precio=INF)], 0, 0),
+        "precio negativo": ([_item(pid, precio=-3800)], 0, 0),
+        "factor de presentacion cero": ([_item(pid, factor=0)], 0, 0),
+        "factor negativo": ([_item(pid, factor=-24)], 0, 0),
+        "factor NaN": ([_item(pid, factor=NAN)], 0, 0),
+        "monto efectivo NaN": ([_item(pid)], NAN, 0),
+        "monto electronico infinito": ([_item(pid)], 0, INF),
+        "monto absurdo (1e15)": ([_item(pid, precio=1e15)], 0, 0),
+        "producto inexistente": ([_item(99999)], 0, 0),
+        "linea sin producto_id": ([{"cantidad": 1, "precio_unitario": 10}], 0, 0),
+        "linea con cantidad en texto": ([_item(pid, cantidad="abc")], 0, 0),
+    }
+    for nombre, (items, efectivo, electronico) in casos.items():
+        r = vc.crear_venta_directa(cli, efectivo, electronico, items)
+        _rechaza(r, antes, f"venta con {nombre}")
+
+    r = vc.crear_venta_directa(99999, 0, 0, [_item(pid)])
+    _rechaza(r, antes, "venta a un cliente que no existe")
+
+    r = vc.crear_venta_directa(cli, 0, 0, [])
+    _rechaza(r, antes, "venta sin productos")
+
+    r = vc.crear_venta_directa(cli, 0, 0, [_item(pid)], fecha_iso="no es una fecha")
+    _rechaza(r, antes, "venta con fecha ilegible")
+
+    r = vc.crear_venta_directa(cli, 99999999, 0, [_item(pid)])
+    _rechaza(r, antes, "pago mayor al total")
+
+    r = vc.crear_venta_directa(cli, 0, 0, [_item(pid, cantidad=101)])
+    _rechaza(r, antes, "mas cantidad de la que hay en stock")
+
+    # Y una venta valida inmediatamente despues sigue funcionando.
+    ok = vc.crear_venta_directa(cli, 3800, 0, [_item(pid)])
+    revisar(ok.get("ok"), f"tras los rechazos, una venta valida se registra ({ok.get('error', '')})")
+
+
+ESCENARIOS = {
+    "v1": ("V1  Ventas con datos invalidos", escenario_v1),
+}
+
+if __name__ == "__main__":
+    arnes.ejecutar(__file__, ESCENARIOS, "VALIDACION - entradas invalidas y limites")

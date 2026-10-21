@@ -17,6 +17,7 @@ from models.movimiento_inventario import TipoMovimiento
 from controllers.inventario_controller import registrar_movimiento
 from utils.numero_a_letras import pesos_en_letras
 from utils.bloqueo_clientes import deuda_vencida_de
+from utils.numeros import LIMITE_CANTIDAD, LIMITE_DINERO, dinero, en_rango
 from controllers.configuracion_controller import dias_plazo_fiado
 
 ETIQUETAS_PAGO = {TipoPago.CONTADO: "Contado", TipoPago.CREDITO: "Crédito"}
@@ -108,24 +109,48 @@ class VentaController:
             if fecha_venta > datetime.now():
                 return {"ok": False, "error": "La venta no puede tener una fecha futura."}
 
-        monto_efectivo = max(0.0, float(monto_efectivo))
-        monto_electronico = max(0.0, float(monto_electronico))
+        monto_efectivo = dinero(monto_efectivo)
+        monto_electronico = dinero(monto_electronico)
+        if monto_efectivo is None or monto_electronico is None:
+            return {"ok": False, "error": "Los montos recibidos no son válidos."}
 
         # `cantidad` de cada item viene en la presentacion elegida (ej. "2"
         # canastillas), no en unidad base. cantidades_base acumula lo que de
         # verdad hay que descontar del stock, para poder validar por producto
         # aunque el mismo producto aparezca en dos lineas con presentaciones
         # distintas (ej. 3 unidades sueltas + 1 canastilla).
+        #
+        # Cada linea se normaliza antes de tocar nada: un factor negativo
+        # SUMARIA stock al vender, y uno en cero vendería sin descontar.
         cantidades_base: dict[int, float] = {}
+        lineas: list[dict] = []
         for item in items:
-            cantidad = float(item["cantidad"])
-            if cantidad <= 0:
+            try:
+                producto_id = int(item["producto_id"])
+            except (KeyError, TypeError, ValueError):
+                return {"ok": False, "error": "Hay una línea de la venta sin producto válido."}
+            cantidad_linea = en_rango(item.get("cantidad"), 0.0, LIMITE_CANTIDAD)
+            if not cantidad_linea:      # None o 0
                 return {"ok": False, "error": "Hay cantidades inválidas en la venta."}
-            producto_id = int(item["producto_id"])
-            factor = float(item.get("factor_presentacion") or 1)
-            cantidades_base[producto_id] = cantidades_base.get(producto_id, 0.0) + cantidad * factor
+            precio = dinero(item.get("precio_unitario"))
+            if precio is None:
+                return {"ok": False, "error": "Hay precios inválidos en la venta."}
+            # Sin factor (None o ausente) es una venta en unidad base: factor 1. Un 0
+            # explicito no es "sin factor", es un dato malo.
+            factor_bruto = item.get("factor_presentacion")
+            factor = en_rango(1 if factor_bruto is None else factor_bruto, 0.0, LIMITE_CANTIDAD)
+            if not factor:
+                return {"ok": False, "error": "Hay presentaciones con un factor inválido en la venta."}
+            lineas.append({**item, "producto_id": producto_id, "cantidad": cantidad_linea,
+                           "precio_unitario": precio, "factor_presentacion": factor})
+            cantidades_base[producto_id] = (
+                cantidades_base.get(producto_id, 0.0) + cantidad_linea * factor
+            )
+        items = lineas
 
-        total_venta = sum(float(i["precio_unitario"]) * float(i["cantidad"]) for i in items)
+        total_venta = sum(i["precio_unitario"] * i["cantidad"] for i in items)
+        if total_venta > LIMITE_DINERO:
+            return {"ok": False, "error": "El total de la venta es demasiado grande."}
         recibido = monto_efectivo + monto_electronico
         if recibido > total_venta + 0.01:
             return {"ok": False, "error": "El monto recibido no puede ser mayor al total de la venta."}
