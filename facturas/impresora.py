@@ -31,6 +31,7 @@ from typing import Callable
 from PySide6.QtCore import QMarginsF, QObject, QTimer, QUrl, Signal
 from PySide6.QtGui import QPageLayout, QPageSize
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+from PySide6.QtWidgets import QMessageBox
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from utils.recursos import ruta_recurso
@@ -62,7 +63,11 @@ class MotorFacturas(QObject):
         super().__init__(parent)
         self._vista = QWebEngineView()          # nunca se hace show()
         self._lista = False
-        self._pendiente: list[Callable[[], None]] = []
+        # La plantilla no cargo (falta el archivo, instalacion danada): hay que decirlo,
+        # no quedarse esperando para siempre como si no hubiera pasado nada.
+        self._fallo = False
+        # (que hacer cuando cargue, que hacer si no carga)
+        self._pendiente: list[tuple[Callable[[], None], Callable[[], None] | None]] = []
         self._printer: QPrinter | None = None
 
         self._vista.loadFinished.connect(self._al_cargar)
@@ -72,19 +77,27 @@ class MotorFacturas(QObject):
     # ------------------------------------------------------------------ carga
 
     def _al_cargar(self, ok: bool) -> None:
+        pendientes, self._pendiente = self._pendiente, []
         if not ok:
             log.error("No se pudo cargar la plantilla de factura: %s", PLANTILLA)
+            self._fallo = True
+            for _accion, al_fallar in pendientes:
+                if al_fallar:
+                    al_fallar()
             return
         self._lista = True
-        for accion in self._pendiente:
+        for accion, _al_fallar in pendientes:
             accion()
-        self._pendiente.clear()
 
-    def _cuando_lista(self, accion: Callable[[], None]) -> None:
+    def _cuando_lista(self, accion: Callable[[], None],
+                      al_fallar: Callable[[], None] | None = None) -> None:
         if self._lista:
             accion()
+        elif self._fallo:
+            if al_fallar:
+                al_fallar()
         else:
-            self._pendiente.append(accion)
+            self._pendiente.append((accion, al_fallar))
 
     def _dibujar(self, datos: dict, luego: Callable[[], None]) -> None:
         carga = json.dumps(datos, ensure_ascii=False)
@@ -122,7 +135,8 @@ class MotorFacturas(QObject):
             lambda: self._dibujar(
                 datos,
                 lambda: self._vista.page().printToPdf(ruta, hoja_carta()),
-            )
+            ),
+            al_fallar=lambda: self.pdf_listo.emit(ruta, False),
         )
 
     def _al_terminar_pdf(self, ruta: str, ok: bool) -> None:
@@ -135,6 +149,12 @@ class MotorFacturas(QObject):
     # ------------------------------------------------------------------ papel
 
     def imprimir(self, datos: dict, ventana_padre=None) -> None:
+        if self._fallo:
+            QMessageBox.warning(
+                ventana_padre, "Imprimir",
+                "No se pudo cargar la plantilla de la factura (falta un archivo del programa). "
+                "Reinstala DM para repararlo.")
+            return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setPageSize(QPageSize(QPageSize.PageSizeId.Letter))
         dialogo = QPrintDialog(printer, ventana_padre)

@@ -226,11 +226,43 @@ def escenario_l4():
                 f"factura de {n} lineas: {hojas} hoja(s) y no se pierde ninguna linea ({paginas} hojas, faltan {faltan[:3]})")
 
 
+# ============================================================ L5
+def escenario_l5():
+    """Si falta la plantilla de la factura, se avisa del error (antes: silencio total)."""
+    arrancar_base()
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc = ProductoController()
+    pc.crear("A", "Arroz", 3800, 100, "unidad", 1, None, None, [])
+    cli = ClienteController().crear({"nombre": "Ana", "telefono": "300"})["id"]
+    vc = VentaController()
+    v = vc.crear_venta_directa(cli, 3800, 0, [{"producto_id": pc.listar_dict()[0]["id"], "cantidad": 1, "precio_unitario": 3800, "factor_presentacion": 1}])
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    import interfaz.app  # noqa: F401
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    import facturas.impresora as impresora
+
+    impresora.PLANTILLA = Path(os.environ["DM_DATA_DIR"]) / "no_existe.html"      # la plantilla "desaparece"
+    motor = impresora.MotorFacturas()
+    datos = vc.datos_factura(v["venta_id"])
+    for intento in (1, 2):
+        estado, detalle = _generar_pdf(app, motor, datos, Path(os.environ["DM_DATA_DIR"]) / f"x{intento}.pdf", segundos=12)
+        revisar(estado == "fallo" and "PDF" in (detalle or ""),
+                f"intento {intento}: sin plantilla se avisa con un mensaje ({estado}: {detalle})")
+    revisar(not (Path(os.environ["DM_DATA_DIR"]) / "x1.pdf").exists(), "y no se deja un PDF vacio")
+
+
 ESCENARIOS = {
     "l1": ("L1  Total en letras", escenario_l1),
     "l2": ("L2  Total en letras en todo el rango permitido", escenario_l2),
     "l3": ("L3  Datos de factura con caracteres raros", escenario_l3),
     "l4": ("L4  El PDF de la factura y del abono se genera y dice lo correcto", escenario_l4),
+    "l5": ("L5  Plantilla de factura ausente", escenario_l5),
 }
 
 if __name__ == "__main__":
