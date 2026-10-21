@@ -175,8 +175,34 @@ def escenario_v1():
     revisar(ok.get("ok"), f"tras los rechazos, una venta valida se registra ({ok.get('error', '')})")
 
 
+# ============================================================ V2 inventario
+def escenario_v2():
+    """Entradas y ajustes de inventario con numeros invalidos."""
+    c = _preparar()
+    ic, pid = c["ic"], c["pid"]
+    antes = _estado()
+
+    for nombre, valor in (("NaN", NAN), ("infinito", INF), ("cero", 0), ("negativo", -5),
+                          ("enorme (1e15)", 1e15), ("texto", "abc")):
+        _rechaza(ic.registrar_produccion(pid, valor, "x"), antes, f"entrada con cantidad {nombre}")
+
+    for nombre, valor in (("NaN", NAN), ("infinito", INF), ("negativo", -1),
+                          ("enorme (1e15)", 1e15), ("texto", "abc")):
+        _rechaza(ic.registrar_ajuste(pid, valor, "conteo"), antes, f"ajuste a stock {nombre}")
+
+    _rechaza(ic.registrar_ajuste(pid, 50, "   "), antes, "ajuste sin motivo")
+    _rechaza(ic.registrar_ajuste(pid, 100, "igual"), antes, "ajuste al mismo stock")
+    _rechaza(ic.registrar_produccion(99999, 5, "x"), antes, "entrada a un producto inexistente")
+    _rechaza(ic.registrar_ajuste(99999, 5, "x"), antes, "ajuste a un producto inexistente")
+
+    ok = ic.registrar_produccion(pid, 5, "compra")
+    revisar(ok.get("ok") and casi(ok["stock"], 105, 0.001), "una entrada valida suma al stock")
+    revisar(ic.verificar_cuadre() == [], "el cuadre sigue limpio")
+
+
 ESCENARIOS = {
     "v1": ("V1  Ventas con datos invalidos", escenario_v1),
+    "v2": ("V2  Inventario con datos invalidos", escenario_v2),
 }
 
 if __name__ == "__main__":
