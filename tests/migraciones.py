@@ -210,9 +210,51 @@ def escenario_m2():
     revisar(InventarioController().verificar_cuadre() == [], "y el cuadre sigue limpio tras operar")
 
 
+# ============================================================ M3
+def escenario_m3():
+    """Una migracion que se interrumpio antes (quedo una tabla '*_nueva') no impide arrancar."""
+    ruta = _base_legacy()
+    con = sqlite3.connect(ruta)
+    # Lo que queda si el programa se cerro justo entre CREATE TABLE y el commit.
+    for t in ("clientes_nueva", "ventas_nueva", "deudas_nueva", "recibos_nueva",
+              "abonos_cliente_nueva", "movimientos_inventario_nueva"):
+        con.execute(f"CREATE TABLE {t} (id INTEGER)")
+    con.commit()
+    con.close()
+
+    from database.db import init_db
+
+    try:
+        init_db()
+        revisar(True, "init_db() arranca aunque haya tablas '*_nueva' de una migracion interrumpida")
+    except Exception as e:  # noqa: BLE001
+        revisar(False, f"init_db() arranca aunque haya tablas '*_nueva' sobrantes [{type(e).__name__}: {str(e)[:70]}]")
+        return
+    tablas = {f[0] for f in _consultar(ruta, "SELECT name FROM sqlite_master WHERE type='table'")}
+    revisar(not any(t.endswith("_nueva") for t in tablas), "no queda ninguna tabla '*_nueva'")
+    revisar(_consultar(ruta, "SELECT COUNT(*) FROM clientes")[0][0] == 2, "y los clientes siguen ahi")
+
+
+# ============================================================ M4
+def escenario_m4():
+    """Una base vacia (primer inicio) y una base que ya esta al dia no se alteran."""
+    from database.db import init_db
+
+    ruta = Path(os.environ["DM_DATA_DIR"]) / "dm.db"
+    init_db()
+    revisar(ruta.exists(), "el primer inicio crea la base")
+    fresca = _volcado(ruta)
+    init_db()
+    revisar(_volcado(ruta) == fresca, "un segundo arranque no cambia nada")
+    revisar(_consultar(ruta, "PRAGMA integrity_check") == [("ok",)], "la base nueva esta sana")
+    revisar(_consultar(ruta, "PRAGMA foreign_key_check") == [], "la base nueva no tiene referencias rotas")
+
+
 ESCENARIOS = {
     "m1": ("M1  Migrar una base antigua con datos", escenario_m1),
     "m2": ("M2  La base migrada se usa y es idempotente", escenario_m2),
+    "m3": ("M3  Migracion interrumpida antes", escenario_m3),
+    "m4": ("M4  Primer inicio y arranque repetido", escenario_m4),
 }
 
 if __name__ == "__main__":

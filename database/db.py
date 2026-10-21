@@ -1,9 +1,12 @@
+import logging
 from datetime import datetime
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from config import DATABASE_URL
+
+log = logging.getLogger("dm.db")
 
 engine = create_engine(DATABASE_URL)
 
@@ -38,6 +41,7 @@ def init_db():
     import models.pedido  # noqa: F401
 
     Base.metadata.create_all(engine)
+    _descartar_migraciones_interrumpidas()
     _migrar_columnas_nuevas()
     _migrar_asignaciones_sin_unique()
     _migrar_ventas_sin_vendedor()
@@ -48,6 +52,34 @@ def init_db():
     _migrar_clientes_notas()
     _migrar_quitar_usuarios()
     _migrar_quitar_columnas_reparto()
+
+
+# Tablas temporales que usan las migraciones que reconstruyen una tabla (CREATE
+# TABLE x_nueva, copiar, DROP x, RENAME). Es una lista cerrada a proposito: borrar
+# "todo lo que termine en _nueva" podria llevarse una tabla de verdad.
+_TABLAS_TEMPORALES_DE_MIGRACION = (
+    "clientes_nueva", "ventas_nueva", "deudas_nueva", "recibos_nueva",
+    "abonos_cliente_nueva", "movimientos_inventario_nueva", "usuarios_nueva",
+    "asignaciones_nueva",
+)
+
+
+def _descartar_migraciones_interrumpidas() -> None:
+    """Si el programa se cerro (corte de luz, cierre forzado) en medio de una
+    migracion que reconstruye una tabla, queda la tabla temporal. La copia a medias
+    se deshizo sola (iba dentro de una transaccion), pero sin esto el siguiente
+    arranque falla con 'table ventas_nueva already exists' y la aplicacion no
+    vuelve a abrir. Se descartan y la migracion se rehace desde cero."""
+    with engine.connect() as conn:
+        existentes = {
+            f[0] for f in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        sobrantes = [t for t in _TABLAS_TEMPORALES_DE_MIGRACION if t in existentes]
+        for tabla in sobrantes:
+            conn.exec_driver_sql(f"DROP TABLE IF EXISTS {tabla}")
+        if sobrantes:
+            conn.commit()
+            log.warning("Se descartaron tablas de una migracion interrumpida: %s", sobrantes)
 
 
 def _migrar_quitar_usuarios():
