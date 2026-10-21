@@ -109,6 +109,30 @@ def escenario_b7():
     revisar(sum("importada" in c["tipo"] for c in bc.listar()) == 2, "las dos aparecen en la lista")
 
 
+# ============================================================ B8
+def escenario_b8():
+    """Los nombres de copia no pueden apuntar fuera de la carpeta de copias."""
+    bc, pc = _preparar()
+    fuera = _carpeta() / "fuera.db"
+    fuera.write_bytes(b"importante, no se debe borrar")
+    antes = _volcado(_db())
+    nombres = ["..\\fuera.db", "../fuera.db", str(fuera), "subcarpeta\\x.db", ""]
+
+    for nombre in nombres:
+        for operacion, llamada in (("eliminar", lambda n: bc.eliminar(n)),
+                                   ("restaurar", lambda n: bc.restaurar(n)),
+                                   ("exportar", lambda n: bc.exportar(n, str(_carpeta() / "copia_robada.db")))):
+            try:
+                r = llamada(nombre)
+            except Exception as e:  # noqa: BLE001
+                r = {"ok": False, "excepcion": str(e)}
+            revisar(r.get("ok") is False, f"{operacion}({nombre!r}) se rechaza")
+    revisar(fuera.exists() and fuera.read_bytes() == b"importante, no se debe borrar",
+            "el archivo de fuera de la carpeta de copias sigue intacto")
+    revisar(not (_carpeta() / "copia_robada.db").exists(), "y no se copio nada de fuera")
+    revisar(_volcado(_db()) == antes, "la base activa no cambio")
+
+
 # ============================================================ B9
 def escenario_b9():
     """Rotacion: solo las automaticas viejas se borran; las manuales y previas, nunca."""
@@ -173,6 +197,7 @@ def escenario_b10():
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
     "b7": ("B7  Importar copias invalidas y repetidas", escenario_b7),
+    "b8": ("B8  Nombres de copia con rutas peligrosas", escenario_b8),
     "b9": ("B9  Rotacion de copias automaticas", escenario_b9),
     "b10": ("B10 Borrado de datos con destino invalido", escenario_b10),
 }

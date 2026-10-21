@@ -79,6 +79,17 @@ def _copiar_base(origen: Path, destino: Path) -> None:
         con_origen.close()
 
 
+def _ruta_de_copia(nombre) -> Path | None:
+    """La ruta de una copia por su nombre, o None si el nombre no es el de un
+    archivo de la carpeta de copias. Un nombre como '..\\otra.db' o una ruta
+    absoluta apuntaria fuera de ella (y eliminar() lo borraria)."""
+    if not isinstance(nombre, str) or not nombre or nombre != Path(nombre).name:
+        return None
+    if "/" in nombre or "\\" in nombre or not nombre.lower().endswith(".db"):
+        return None
+    return BACKUPS_DIR / nombre
+
+
 def _fecha_de_nombre(archivo: Path) -> datetime | None:
     """Fecha a partir del nombre (dm_tipo_AAAA-MM-DD_HHMMSS).
 
@@ -193,7 +204,9 @@ class BackupController:
     def restaurar(self, nombre: str) -> dict:
         """Reemplaza la base actual por una copia. Antes guarda el estado actual,
         por si se restauro la copia equivocada."""
-        origen = BACKUPS_DIR / nombre
+        origen = _ruta_de_copia(nombre)
+        if origen is None:
+            return {"ok": False, "error": "Ese nombre de copia no es válido."}
         if not origen.exists():
             return {"ok": False, "error": "Esa copia ya no existe."}
         if not _es_base_valida(origen):
@@ -217,17 +230,24 @@ class BackupController:
         return {"ok": True, "copia_previa": previa["nombre"]}
 
     def eliminar(self, nombre: str) -> dict:
-        archivo = BACKUPS_DIR / nombre
+        archivo = _ruta_de_copia(nombre)
+        if archivo is None:
+            return {"ok": False, "error": "Ese nombre de copia no es válido."}
         if not archivo.exists():
             return {"ok": False, "error": "Esa copia ya no existe."}
-        archivo.unlink()
+        try:
+            archivo.unlink()
+        except OSError as e:
+            return {"ok": False, "error": f"No se pudo borrar la copia: {e}"}
         return {"ok": True}
 
     # ------------------------------------------------------------------ mover
 
     def exportar(self, nombre: str, ruta_destino: str) -> dict:
         """Saca una copia del equipo: a una USB, a una carpeta de nube, a donde sea."""
-        origen = BACKUPS_DIR / nombre
+        origen = _ruta_de_copia(nombre)
+        if origen is None:
+            return {"ok": False, "error": "Ese nombre de copia no es válido."}
         if not origen.exists():
             return {"ok": False, "error": "Esa copia ya no existe."}
         try:
