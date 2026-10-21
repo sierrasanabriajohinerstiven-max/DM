@@ -7,6 +7,8 @@ tomada mientras hay una escritura en curso puede quedar a medias. Con
 consistente, aunque se este usando el programa.
 """
 
+import logging
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -15,6 +17,12 @@ from datetime import datetime, date
 from pathlib import Path
 
 from config import BACKUPS_DIR, BACKUPS_AUTOMATICAS_A_CONSERVAR, DB_PATH
+
+log = logging.getLogger("dm.respaldos")
+
+# Sufijo de los archivos a medio escribir. No terminan en .db, asi que nunca
+# aparecen en la lista de copias ni se pueden confundir con una copia buena.
+SUFIJO_PARCIAL = ".parcial"
 
 # Prefijo -> etiqueta para la pantalla. Solo las automaticas entran en la
 # rotacion; el resto se conservan hasta que el usuario las borre a mano.
@@ -90,6 +98,12 @@ def _ruta_de_copia(nombre) -> Path | None:
     return BACKUPS_DIR / nombre
 
 
+def _temporal_junto_a_la_base() -> Path:
+    """Archivo de trabajo en la misma carpeta (y volumen) que la base, para que el
+    reemplazo final sea atomico."""
+    return DB_PATH.with_name(DB_PATH.name + SUFIJO_PARCIAL)
+
+
 def _fecha_de_nombre(archivo: Path) -> datetime | None:
     """Fecha a partir del nombre (dm_tipo_AAAA-MM-DD_HHMMSS).
 
@@ -124,7 +138,14 @@ def _es_base_valida(ruta: Path) -> bool:
 
 class BackupController:
     def __init__(self):
-        BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+            # Restos de una copia que se interrumpio (corte de luz, cierre forzado).
+            for resto in BACKUPS_DIR.glob(f"*{SUFIJO_PARCIAL}"):
+                resto.unlink(missing_ok=True)
+            _temporal_junto_a_la_base().unlink(missing_ok=True)
+        except OSError:
+            log.exception("No se pudo preparar la carpeta de copias")
 
     # ------------------------------------------------------------------ lectura
 
@@ -170,12 +191,18 @@ class BackupController:
         if not DB_PATH.exists():
             return {"ok": False, "error": "Todavía no hay una base de datos que respaldar."}
 
-        BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
-        destino = _ruta_libre(BACKUPS_DIR, tipo)
-
+        # Se escribe con otro nombre y se renombra al terminar: si falla a mitad
+        # (disco lleno, cierre), no queda en la lista una "copia" a medias.
+        temporal = None
         try:
-            _copiar_base(DB_PATH, destino)
+            BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+            destino = _ruta_libre(BACKUPS_DIR, tipo)
+            temporal = destino.with_name(destino.name + SUFIJO_PARCIAL)
+            _copiar_base(DB_PATH, temporal)
+            os.replace(temporal, destino)
         except (sqlite3.Error, OSError) as e:
+            if temporal is not None:
+                temporal.unlink(missing_ok=True)
             return {"ok": False, "error": f"No se pudo crear la copia: {e}"}
 
         if tipo == "auto":
@@ -250,9 +277,13 @@ class BackupController:
             return {"ok": False, "error": "Ese nombre de copia no es válido."}
         if not origen.exists():
             return {"ok": False, "error": "Esa copia ya no existe."}
+        destino = Path(ruta_destino)
+        temporal = destino.with_name(destino.name + SUFIJO_PARCIAL)
         try:
-            shutil.copy2(origen, ruta_destino)
+            shutil.copy2(origen, temporal)
+            os.replace(temporal, destino)
         except OSError as e:
+            temporal.unlink(missing_ok=True)
             return {"ok": False, "error": f"No se pudo exportar: {e}"}
         return {"ok": True, "ruta": ruta_destino}
 
@@ -265,14 +296,19 @@ class BackupController:
         if not _es_base_valida(origen):
             return {
                 "ok": False,
-                "error": "Ese archivo no es una base de datos de DM, así que no se importó.",
+                "error": "Ese archivo no es una base de datos de DM (o está dañado), así que no se importó.",
             }
 
-        BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
-        destino = _ruta_libre(BACKUPS_DIR, "importada")
+        temporal = None
         try:
-            shutil.copy2(origen, destino)
+            BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+            destino = _ruta_libre(BACKUPS_DIR, "importada")
+            temporal = destino.with_name(destino.name + SUFIJO_PARCIAL)
+            shutil.copy2(origen, temporal)
+            os.replace(temporal, destino)
         except OSError as e:
+            if temporal is not None:
+                temporal.unlink(missing_ok=True)
             return {"ok": False, "error": f"No se pudo importar: {e}"}
 
         return {"ok": True, "nombre": destino.name}

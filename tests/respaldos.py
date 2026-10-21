@@ -79,6 +79,52 @@ def escenario_b1():
     revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "la base restaurada esta sana")
 
 
+# ============================================================ B6
+def escenario_b6():
+    """Crear, importar y exportar copias cuando el disco falla."""
+    bc, pc = _preparar()
+    import controllers.backup_controller as bcm
+
+    # --- crear: un fallo no deja un archivo a medias que parezca una copia
+    antes = {f.name for f in _copias().iterdir()}
+    real = bcm._copiar_base
+
+    def _disco_lleno(origen, destino):
+        Path(destino).write_bytes(b"")              # lo que deja sqlite al abrir el destino
+        raise OSError(28, "No space left on device")
+
+    bcm._copiar_base = _disco_lleno
+    try:
+        r = bc.crear("manual")
+    finally:
+        bcm._copiar_base = real
+    revisar(r.get("ok") is False and bool(r.get("error")), "crear con disco lleno se informa")
+    nuevos = {f.name for f in _copias().iterdir()} - antes
+    revisar(not nuevos, f"y no deja un archivo fantasma en la lista de copias ({nuevos})")
+
+    # --- exportar / importar: disco lleno
+    n1 = bc.crear("manual")["nombre"]
+    real_copy = shutil.copy2
+
+    def _copy_falla(*a, **k):
+        raise OSError(28, "No space left on device")
+
+    shutil.copy2 = _copy_falla
+    try:
+        revisar(bc.exportar(n1, str(_carpeta() / "salida.db")).get("ok") is False, "exportar con disco lleno se informa")
+        externo = _carpeta() / "externo.db"
+        shutil.copyfile(_copias() / n1, externo)
+        revisar(bc.importar(str(externo)).get("ok") is False, "importar con disco lleno se informa")
+    finally:
+        shutil.copy2 = real_copy
+    revisar(not (_carpeta() / "salida.db").exists(), "exportar fallido no deja un archivo de salida a medias")
+    revisar(not any("importada" in f.name for f in _copias().iterdir()), "importar fallido no deja una copia importada a medias")
+
+    # --- carpeta de copias que no se puede usar
+    revisar(bc.exportar(n1, str(_carpeta() / "no_existe" / "x.db")).get("ok") is False,
+            "exportar a una carpeta que no existe se informa")
+
+
 # ============================================================ B7
 def escenario_b7():
     """Importar solo acepta bases de DM, sin pisar nada y con nombres unicos."""
@@ -196,6 +242,7 @@ def escenario_b10():
 
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
+    "b6": ("B6  Disco lleno al crear, exportar e importar", escenario_b6),
     "b7": ("B7  Importar copias invalidas y repetidas", escenario_b7),
     "b8": ("B8  Nombres de copia con rutas peligrosas", escenario_b8),
     "b9": ("B9  Rotacion de copias automaticas", escenario_b9),
