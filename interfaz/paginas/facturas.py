@@ -198,9 +198,8 @@ class PaginaFacturas(PaginaBase):
             return
 
         # vista previa: se genera a un PDF temporal y se muestra en pantalla
-        import tempfile
-        temporal = os.path.join(tempfile.gettempdir(),
-                                f"DM_{fila['tipo_etiqueta']}_{fila['numero']}.pdf")
+        from utils import temporales
+        temporal = temporales.ruta_pdf(f"DM_{fila['tipo_etiqueta']}_{fila['numero']}")
         motor.exportar_pdf(
             datos, temporal,
             al_terminar=lambda r: self._previa(r, datos),

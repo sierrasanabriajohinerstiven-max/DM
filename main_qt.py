@@ -7,7 +7,7 @@ import logging
 import sys
 
 from controllers.arranque import preparar_datos
-from utils import registro
+from utils import registro, temporales
 
 log = logging.getLogger("dm")
 
@@ -24,6 +24,15 @@ def main() -> None:
     # Copia del día (antes de migrar), esquema e inventario inicial: ver el orden
     # y el porqué en controllers/arranque.py.
     preparar_datos()
+
+    # Los PDF de vista previa de versiones anteriores quedaban en la carpeta temporal
+    # del sistema con datos de clientes; se limpian (ver utils/temporales.py).
+    try:
+        borrados = temporales.barrer_restos_antiguos()
+        if borrados:
+            log.info("Se borraron %d PDF temporales de versiones anteriores.", borrados)
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudo limpiar la carpeta temporal")
 
     from interfaz.app import arrancar
 

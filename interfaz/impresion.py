@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import tempfile
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -49,6 +48,7 @@ from PySide6.QtWidgets import (
 
 from config import EMPRESA
 from interfaz import iconos
+from utils import temporales
 from utils.recursos import ruta_recurso
 
 _AZUL = "#2E7DFF"
@@ -362,7 +362,7 @@ class Reporte:
     # ------------------------------------------------------------------ salida
 
     def a_pdf_temporal(self) -> str:
-        ruta = os.path.join(tempfile.gettempdir(), f"DM_{_slug(self._titulo)}.pdf")
+        ruta = temporales.ruta_pdf(f"DM_{_slug(self._titulo)}")
         pr = _printer_carta()
         pr.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
         pr.setOutputFileName(ruta)
