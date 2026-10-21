@@ -81,6 +81,11 @@ class DevolucionController:
                 return _error("No se encontró la venta.")
 
             devuelto = _devuelto_por_linea(session, venta.id)
+            deuda_pendiente = round(sum(
+                max(0.0, d.monto_pendiente)
+                for d in session.query(Deuda).filter(
+                    Deuda.venta_id == venta.id, Deuda.estado == EstadoDeuda.PENDIENTE)
+            ), 2)
             lineas = []
             for d in sorted(venta.detalles, key=lambda x: x.id):
                 ya = devuelto.get(d.id, 0.0)
@@ -113,6 +118,9 @@ class DevolucionController:
                     "cliente": venta.cliente.nombre,
                 },
                 "estado": estado,
+                # Lo que el cliente todavia debe de esta factura: lo que una devolucion
+                # bajaria antes de convertirse en reembolso.
+                "deuda_pendiente": deuda_pendiente,
                 "total": round(sum(d.cantidad * d.precio_unitario for d in venta.detalles), 2),
                 "devuelto_valor": round(sum(ln["devuelto"] * ln["precio_unitario"] for ln in lineas), 2),
                 "lineas": lineas,

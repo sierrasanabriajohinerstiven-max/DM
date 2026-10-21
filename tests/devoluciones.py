@@ -143,6 +143,8 @@ def escenario_d3():
     c = _preparar()
     v = c["vc"].crear_venta_directa(c["cli"], 4000, 0, [_item(c["A"], 10, 1000)])      # debe 6.000
     revisar(casi(c["dc"].listar_deudores()[0]["monto"], 6000), "debe 6.000")
+    revisar(casi(c["dv"].disponible(v["venta_id"])["deuda_pendiente"], 6000),
+            "disponible() informa lo que todavia debe de esa factura (para la vista previa)")
     ln = _lineas(c, v["venta_id"])[0]["venta_detalle_id"]
 
     r1 = c["dv"].devolver(v["venta_id"], [{"venta_detalle_id": ln, "cantidad": 5}], "devuelve la mitad")
@@ -150,6 +152,7 @@ def escenario_d3():
             f"5.000 de valor: todo a la deuda, sin reembolso ({r1.get('aplicado_a_deuda')}/{r1.get('reembolso')})")
     cartera = c["dc"].listar_deudores()[0]["monto"]
     revisar(casi(cartera, 1000), f"queda debiendo 1.000 ({cartera})")
+    revisar(casi(c["dv"].disponible(v["venta_id"])["deuda_pendiente"], 1000), "y disponible() tambien dice 1.000")
     revisar(casi(c["dash"].resumen()["deudas_pendientes"]["monto"], 1000), "el dashboard dice lo mismo")
     revisar(casi(c["rc"].listar({"tipo": "venta"})[0]["pendiente"], 1000), "y el listado de facturas tambien")
     revisar(casi(sum(g["monto"] for g in c["dc"].listar_deudas_por_cliente(c["cli"])), 1000), "y el detalle por factura")
