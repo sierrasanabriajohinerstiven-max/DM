@@ -15,6 +15,7 @@ from models.consecutivo import siguiente_numero_listado
 from controllers.inventario_controller import registrar_movimiento
 from utils.similitud import posibles_duplicados
 from utils.codigo_barras_externo import buscar_producto_externo
+from utils.numeros import LIMITE_CANTIDAD, a_numero, cantidad as _cantidad_valida, dinero
 
 # Valor con el que arranca stock_minimo en los productos que no lo tengan fijado.
 STOCK_MINIMO_POR_DEFECTO = 15
@@ -54,6 +55,27 @@ def _productos_a_dict(productos: list[Producto]) -> list[dict]:
         }
         for p in productos
     ]
+
+
+def _normalizar_presentaciones(presentaciones) -> tuple[list[dict], str | None]:
+    """(presentaciones limpias, error). Mismo criterio al crear y al editar: el
+    factor es cuantas unidades base trae (un factor negativo sumaria stock al
+    vender) y el precio no puede ser negativo."""
+    limpias = []
+    for p in presentaciones or []:
+        factor = a_numero(p.get("factor") or 1)
+        if factor is None or factor <= 0 or factor > LIMITE_CANTIDAD:
+            return [], "Cada presentación necesita un factor mayor a cero (cuántas unidades trae)."
+        precio = dinero(p.get("precio") or 0)
+        if precio is None:
+            return [], "El precio de una presentación no es válido."
+        limpias.append({
+            "nombre": (p.get("nombre") or "").strip(),
+            "factor": max(0.0001, factor),
+            "precio": precio,
+            "es_predeterminada": bool(p.get("es_predeterminada")),
+        })
+    return limpias, None
 
 
 class ProductoController:
@@ -214,6 +236,18 @@ class ProductoController:
         codigo_barras = (codigo_barras or "").strip() or None
         if not nombre:
             return {"ok": False, "error": "El nombre del producto es obligatorio."}
+        precio = dinero(precio)
+        if precio is None:
+            return {"ok": False, "error": "El precio tiene que ser un número válido (no negativo)."}
+        stock = _cantidad_valida(stock)
+        if stock is None:
+            return {"ok": False, "error": "El stock inicial tiene que ser un número válido (no negativo)."}
+        stock_minimo = _cantidad_valida(stock_minimo)
+        if stock_minimo is None:
+            return {"ok": False, "error": "El stock mínimo tiene que ser un número válido (no negativo)."}
+        presentaciones, error = _normalizar_presentaciones(presentaciones)
+        if error:
+            return {"ok": False, "error": error}
         if not codigo:
             # sin código: se asigna el siguiente de la serie (00001, 00002…)
             codigo = self.siguiente_codigo()
@@ -231,32 +265,25 @@ class ProductoController:
                 codigo=codigo,
                 codigo_barras=codigo_barras,
                 nombre=nombre,
-                precio=float(precio),
+                precio=precio,
                 stock=0.0,  # entra por el libro de movimientos, no de una asignacion directa
-                stock_minimo=max(0.0, float(stock_minimo)),
+                stock_minimo=stock_minimo,
                 unidad_base=(unidad_base or "").strip() or UNIDAD_BASE_POR_DEFECTO,
                 categoria_id=categoria_id,
             )
-            for p in presentaciones or []:
-                producto.presentaciones.append(
-                    PresentacionProducto(
-                        nombre=(p.get("nombre") or "").strip(),
-                        factor=max(0.0001, float(p.get("factor") or 1)),
-                        precio=float(p.get("precio") or 0),
-                        es_predeterminada=bool(p.get("es_predeterminada")),
-                    )
-                )
+            for p in presentaciones:
+                producto.presentaciones.append(PresentacionProducto(**p))
             session.add(producto)
             session.flush()
 
             # El stock inicial tambien deja rastro: si entrara directo, la suma de
             # los movimientos ya no explicaria el stock desde el primer dia.
-            if float(stock) > 0:
+            if stock > 0:
                 registrar_movimiento(
                     session,
                     producto,
                     TipoMovimiento.PRODUCCION,
-                    float(stock),
+                    stock,
                     "Stock inicial al crear el producto",
                 )
 
@@ -284,6 +311,16 @@ class ProductoController:
             return {"ok": False, "error": "El código del producto es obligatorio."}
         if not nombre:
             return {"ok": False, "error": "El nombre del producto es obligatorio."}
+        precio = dinero(precio)
+        if precio is None:
+            return {"ok": False, "error": "El precio tiene que ser un número válido (no negativo)."}
+        stock_minimo = _cantidad_valida(stock_minimo)
+        if stock_minimo is None:
+            return {"ok": False, "error": "El stock mínimo tiene que ser un número válido (no negativo)."}
+        if presentaciones is not None:
+            presentaciones, error = _normalizar_presentaciones(presentaciones)
+            if error:
+                return {"ok": False, "error": error}
 
         with SessionLocal() as session:
             producto = session.get(Producto, producto_id)
@@ -300,22 +337,15 @@ class ProductoController:
             producto.codigo = codigo
             producto.codigo_barras = codigo_barras
             producto.nombre = nombre
-            producto.precio = float(precio)
-            producto.stock_minimo = max(0.0, float(stock_minimo))
+            producto.precio = precio
+            producto.stock_minimo = stock_minimo
             producto.unidad_base = (unidad_base or "").strip() or UNIDAD_BASE_POR_DEFECTO
             producto.categoria_id = categoria_id
 
             if presentaciones is not None:
                 producto.presentaciones.clear()
                 for p in presentaciones:
-                    producto.presentaciones.append(
-                        PresentacionProducto(
-                            nombre=(p.get("nombre") or "").strip(),
-                            factor=max(0.0001, float(p.get("factor") or 1)),
-                            precio=float(p.get("precio") or 0),
-                            es_predeterminada=bool(p.get("es_predeterminada")),
-                        )
-                    )
+                    producto.presentaciones.append(PresentacionProducto(**p))
 
             session.commit()
             return {"ok": True, "id": producto.id}

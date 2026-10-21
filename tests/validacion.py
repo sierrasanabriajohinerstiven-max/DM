@@ -200,9 +200,55 @@ def escenario_v2():
     revisar(ic.verificar_cuadre() == [], "el cuadre sigue limpio")
 
 
+# ============================================================ V3 productos
+def escenario_v3():
+    """Alta y edicion de productos con datos invalidos."""
+    c = _preparar()
+    pc, pid = c["pc"], c["pid"]
+    antes = _estado()
+
+    _rechaza(pc.crear("X1", "", 100, 0, "unidad"), antes, "producto sin nombre")
+    _rechaza(pc.crear("X1", "Con precio NaN", NAN, 0, "unidad"), antes, "producto con precio NaN")
+    _rechaza(pc.crear("X1", "Con precio inf", INF, 0, "unidad"), antes, "producto con precio infinito")
+    _rechaza(pc.crear("X1", "Con precio neg", -1, 0, "unidad"), antes, "producto con precio negativo")
+    _rechaza(pc.crear("X1", "Stock NaN", 100, NAN, "unidad"), antes, "producto con stock inicial NaN")
+    _rechaza(pc.crear("X1", "Stock inf", 100, INF, "unidad"), antes, "producto con stock inicial infinito")
+    _rechaza(pc.crear("X1", "Minimo NaN", 100, 0, "unidad", NAN), antes, "producto con stock minimo NaN")
+    _rechaza(pc.crear("X1", "Pres mala", 100, 0, "unidad", 10, None, None,
+                      [{"nombre": "Caja", "factor": NAN, "precio": 10}]),
+             antes, "presentacion con factor NaN")
+    _rechaza(pc.crear("X1", "Pres neg", 100, 0, "unidad", 10, None, None,
+                      [{"nombre": "Caja", "factor": 24, "precio": -10}]),
+             antes, "presentacion con precio negativo")
+    _rechaza(pc.crear("ARZ", "Codigo repetido", 100, 0, "unidad"), antes, "codigo interno repetido")
+    _rechaza(pc.crear("ARZ", "Codigo repetido (otra caja)", 100, 0, "unidad"), antes,
+             "codigo interno repetido con otra capitalizacion no pasa")
+
+    pc.crear("B1", "Con barras", 100, 0, "unidad", 10, None, "7701234567890", [])
+    _fijar()
+    antes2 = _estado()
+    _rechaza(pc.crear("B2", "Barras repetido", 100, 0, "unidad", 10, None, "7701234567890", []),
+             antes2, "codigo de barras repetido")
+
+    _rechaza(pc.editar(99999, "Z", "No existe", 100, "unidad"), antes2, "editar producto inexistente")
+    _rechaza(pc.editar(pid, "ARZ", "Arroz", NAN, "unidad"), antes2, "editar con precio NaN")
+    _rechaza(pc.editar(pid, "ARZ", "Arroz", -5, "unidad"), antes2, "editar con precio negativo")
+    _rechaza(pc.editar(pid, "ARZ", "Arroz", 100, "unidad", INF), antes2, "editar con stock minimo infinito")
+
+    # Producto vendido no se puede borrar y el rechazo no toca nada.
+    c["vc"].crear_venta_directa(c["cli"], 3800, 0, [_item(pid)])
+    _fijar()
+    antes3 = _estado()
+    r = pc.eliminar(pid)
+    revisar(r.get("ok") is False and r.get("error"), "no se puede borrar un producto ya vendido")
+    revisar(antes3 == _estado(), "el rechazo del borrado no cambia nada")
+    revisar(pc.eliminar(99999).get("ok") is True, "borrar un producto inexistente es inocuo")
+
+
 ESCENARIOS = {
     "v1": ("V1  Ventas con datos invalidos", escenario_v1),
     "v2": ("V2  Inventario con datos invalidos", escenario_v2),
+    "v3": ("V3  Productos con datos invalidos", escenario_v3),
 }
 
 if __name__ == "__main__":
