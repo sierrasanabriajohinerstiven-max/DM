@@ -15,6 +15,9 @@ from models.producto import Producto
 from models.historial import TipoAccionHistorial
 from controllers.historial_controller import HistorialController
 
+# Diferencia de stock que se considera ruido de punto flotante, no un descuadre.
+TOLERANCIA_STOCK = 0.0001
+
 ETIQUETAS_MOVIMIENTO = {
     TipoMovimiento.PRODUCCION: "Producción",
     TipoMovimiento.SALIDA_VENTA: "Venta directa",
@@ -153,7 +156,9 @@ class InventarioController:
                         MovimientoInventario.producto_id == producto.id
                     )
                 )
-                if suma != producto.stock:
+                # Con fracciones (0.1 + 0.2 ...) la suma en float nunca es exacta:
+                # se tolera la misma holgura que usa la venta al validar el stock.
+                if abs(suma - producto.stock) > TOLERANCIA_STOCK:
                     descuadrados.append(
                         {
                             "producto": producto.nombre,

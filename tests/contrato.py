@@ -382,6 +382,33 @@ def escenario_3_8():
             "una edicion invalida no cambia el apunte")
 
 
+# ========================================================================= 3.9
+def escenario_3_9():
+    """El cuadre de inventario no se asusta por el ruido de los decimales."""
+    _arrancar_base()
+    from controllers.inventario_controller import InventarioController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc, vc, ic = ProductoController(), VentaController(), InventarioController()
+    pc.crear("QSO", "Queso", 1000, 0, "kilogramo", 1, None, None, [])
+    pid = pc.listar_dict()[0]["id"]
+    for q in (0.1, 0.2, 0.3):
+        ic.registrar_produccion(pid, q, "entrada de prueba")
+    v = vc.crear_venta_directa(0, 600, 0, [
+        {"producto_id": pid, "cantidad": 0.6, "precio_unitario": 1000, "factor_presentacion": 1}])
+    revisar(v.get("ok"), f"se vende todo el queso ({v.get('error', '')})")
+    revisar(ic.verificar_cuadre() == [], f"cuadre limpio con fracciones ({ic.verificar_cuadre()})")
+
+    # Pero un descuadre de verdad sigue apareciendo.
+    from database.db import SessionLocal
+    from models.producto import Producto
+    with SessionLocal() as s:
+        s.get(Producto, pid).stock = 5   # tocado por fuera del libro
+        s.commit()
+    revisar(len(ic.verificar_cuadre()) == 1, "un stock tocado a mano si se detecta")
+
+
 ESCENARIOS = {
     "3.1": ("3.1  Presentaciones", escenario_3_1),
     "3.2": ("3.2  Fiado proporcional", escenario_3_2),
@@ -391,6 +418,7 @@ ESCENARIOS = {
     "3.6": ("3.6  Recaudado vs facturado", escenario_3_6),
     "3.7": ("3.7  Recibo de abono sobre varias facturas", escenario_3_7),
     "3.8": ("3.8  Editar apuntes de caja", escenario_3_8),
+    "3.9": ("3.9  Cuadre con decimales", escenario_3_9),
 }
 
 
