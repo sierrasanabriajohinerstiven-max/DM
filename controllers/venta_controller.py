@@ -205,7 +205,7 @@ class VentaController:
             pendientes_linea = repartir_proporcional(
                 round(pendiente, 2), [i["precio_unitario"] * i["cantidad"] for i in items])
 
-            for item, pendiente_linea in zip(items, pendientes_linea):
+            for item, pendiente_linea in zip(items, pendientes_linea, strict=True):
                 producto_id = int(item["producto_id"])
                 cantidad = float(item["cantidad"])
                 precio_unitario = float(item["precio_unitario"])

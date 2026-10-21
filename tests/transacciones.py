@@ -12,7 +12,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 
 import _arnes as arnes
-from _arnes import arrancar_base, casi, revisar
+from _arnes import arrancar_base, revisar
 
 
 def _preparar():

@@ -92,7 +92,6 @@ def escenario_u2():
     antes_viejo, antes_datos = _arbol(viejo), _arbol(datos)
 
     real_copytree, real_copy2 = shutil.copytree, shutil.copy2
-    llamadas = {"n": 0}
 
     def _copytree_que_se_corta(origen, destino, *a, **k):
         # copia la mitad de la carpeta y se cae, como un disco lleno
@@ -180,7 +179,7 @@ def escenario_u4():
             f"cierra DM, actualiza y vuelve a abrir el DM actualizado ({lanzado})")
 
     # fallo: el mensaje dice que la instalacion sigue como estaba
-    nuevo2, viejo2, _ = nuevo, viejo, None
+    viejo2 = viejo
     _escribir(viejo2, {"DM.exe": "exe version 1.2.0", "_internal/x.dll": "viejo"})
     antes = _arbol(viejo2)
     real = shutil.copytree

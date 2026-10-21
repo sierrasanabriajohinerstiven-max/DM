@@ -7,7 +7,7 @@ Uso:  self.window().avisar("Producto guardado")            # éxito
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer
 from PySide6.QtWidgets import QLabel, QGraphicsOpacityEffect, QWidget
 
 from interfaz import tema

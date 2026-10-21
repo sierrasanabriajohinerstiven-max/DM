@@ -146,18 +146,18 @@ class DialogoDevolucion(QDialog):
         self._refrescar()
 
     def _poner_todo(self) -> None:
-        for spin, ln in zip(self._spins, self._lineas):
+        for spin, ln in zip(self._spins, self._lineas, strict=True):
             spin.setValue(ln["disponible"])
 
     def pedido(self) -> list[dict]:
         """Lo elegido, en el formato que espera el controller."""
         return [
             {"venta_detalle_id": ln["venta_detalle_id"], "cantidad": spin.value()}
-            for spin, ln in zip(self._spins, self._lineas) if spin.value() > 0
+            for spin, ln in zip(self._spins, self._lineas, strict=True) if spin.value() > 0
         ]
 
     def valor(self) -> float:
-        return round(sum(spin.value() * ln["precio_unitario"] for spin, ln in zip(self._spins, self._lineas)), 2)
+        return round(sum(spin.value() * ln["precio_unitario"] for spin, ln in zip(self._spins, self._lineas, strict=True)), 2)
 
     def _refrescar(self) -> None:
         valor = self.valor()

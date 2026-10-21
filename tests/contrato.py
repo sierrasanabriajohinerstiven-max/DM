@@ -199,7 +199,7 @@ def escenario_3_4():
     from controllers.producto_controller import ProductoController
     from controllers.venta_controller import VentaController
     from database.db import SessionLocal
-    from models.deuda import Deuda, EstadoDeuda
+    from models.deuda import Deuda
 
     revisar(DIAS_PLAZO_FIADO == 15, f"el plazo del negocio es 15 dias (es {DIAS_PLAZO_FIADO})")
     pc, vc, cc, dc = ProductoController(), VentaController(), ClienteController(), DeudaController()

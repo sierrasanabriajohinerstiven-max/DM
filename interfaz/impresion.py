@@ -16,7 +16,6 @@ Las FACTURAS de venta y los RECIBOS de abono van por su motor propio
 
 from __future__ import annotations
 
-import os
 import shutil
 from datetime import datetime
 from html import escape

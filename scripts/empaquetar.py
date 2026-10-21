@@ -124,11 +124,11 @@ def comprimir_cifrado(objetivo: Path) -> None:
     paso("Comprimiendo en un ZIP cifrado")
     try:
         import pyzipper
-    except ImportError:
+    except ImportError as e:
         raise SystemExit(
             "Falta la libreria pyzipper. Instalala con:\n"
             "  venv\\Scripts\\python -m pip install pyzipper"
-        )
+        ) from e
 
     clave = os.environ.get("DM_ZIP_PASSWORD") or getpass(
         "Contrasena para el ZIP (no se muestra): "

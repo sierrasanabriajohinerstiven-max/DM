@@ -23,7 +23,7 @@ from interfaz.dialogos.devolucion import DialogoDevolucion
 from interfaz.widgets.campos import FechaEdit
 
 from controllers.recibo_controller import ReciboController
-from interfaz import iconos, tema
+from interfaz import iconos
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones

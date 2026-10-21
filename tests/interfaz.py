@@ -21,7 +21,7 @@ import time
 os.environ["QT_QPA_PLATFORM"] = "offscreen"          # antes de importar Qt
 
 import _arnes as arnes
-from _arnes import arrancar_base, casi, revisar
+from _arnes import arrancar_base, revisar
 
 AVISOS: list[tuple[str, str, str]] = []     # (tipo, titulo, texto) de cada QMessageBox
 ERRORES: list[str] = []                     # excepciones no atrapadas y tareas de fondo que fallaron

@@ -6,7 +6,6 @@ tienda. Para no llevar el cuaderno: la app te guarda el saldo y te lo recuerda.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
 from controllers.caja_controller import CajaController

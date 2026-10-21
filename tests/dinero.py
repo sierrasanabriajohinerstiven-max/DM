@@ -11,7 +11,7 @@ from __future__ import annotations
 import random
 
 import _arnes as arnes
-from _arnes import arrancar_base, casi, revisar
+from _arnes import arrancar_base, revisar
 
 
 def _estado_global(c):
@@ -131,7 +131,7 @@ def escenario_p2():
         partes = repartir_proporcional(total, pesos)
         ideal = [total * p / sum(pesos) for p in pesos]
         if (abs(sum(partes) - total) > 1e-6 or any(p < 0 for p in partes)
-                or any(abs(a - b) >= 1.0 for a, b in zip(partes, ideal))
+                or any(abs(a - b) >= 1.0 for a, b in zip(partes, ideal, strict=True))
                 or any(pesos[i] == 0 and partes[i] != 0 for i in range(len(pesos)))):
             malos.append((total, pesos, partes))
     revisar(not malos, f"20.000 casos aleatorios: suma exacta, sin negativos, a menos de 1 peso de lo ideal ({malos[:1]})")

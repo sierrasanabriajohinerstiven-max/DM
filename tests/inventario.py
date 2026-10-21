@@ -7,7 +7,6 @@ from __future__ import annotations
 import io
 import json
 import socket
-import urllib.error
 
 import _arnes as arnes
 from _arnes import arrancar_base, casi, revisar
@@ -96,6 +95,7 @@ def escenario_i1():
 # ============================================================ I2
 def escenario_i2():
     """Autocompletado desde Open Food Facts: ningun fallo externo afecta a lo local."""
+    import urllib.error
     import urllib.request
 
     from utils.codigo_barras_externo import buscar_producto_externo

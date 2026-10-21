@@ -58,7 +58,9 @@ def buscar_producto_externo(codigo_barras: str) -> dict | None:
     peticion = urllib.request.Request(url, headers={"User-Agent": "DM-Inventario/1.0"})
 
     try:
-        with urllib.request.urlopen(peticion, timeout=TIMEOUT_SEGUNDOS) as respuesta:
+        # URL https de host fijo con un codigo de solo cifras ASCII (validado arriba): no
+        # hay esquemas file:// ni nada que venga de fuera. nosec B310
+        with urllib.request.urlopen(peticion, timeout=TIMEOUT_SEGUNDOS) as respuesta:  # nosec B310
             cuerpo = respuesta.read(MAX_BYTES_RESPUESTA + 1)
         if len(cuerpo) > MAX_BYTES_RESPUESTA:
             return None

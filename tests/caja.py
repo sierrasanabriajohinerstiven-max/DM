@@ -1,6 +1,6 @@
 """Libreta de caja y conciliacion con lo vendido y cobrado.
 
-    venv\Scripts\python tests\caja.py
+    venv\\Scripts\\python tests\\caja.py
 """
 from __future__ import annotations
 

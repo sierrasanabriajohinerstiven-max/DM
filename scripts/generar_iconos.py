@@ -29,11 +29,11 @@ from pathlib import Path
 
 try:
     from PIL import Image, ImageDraw, ImageFilter
-except ImportError:
+except ImportError as e:
     raise SystemExit(
         "Falta Pillow. Instálalo en el entorno de desarrollo:\n"
         "  venv\\Scripts\\python -m pip install pillow"
-    )
+    ) from e
 
 RAIZ = Path(__file__).resolve().parent.parent
 ASSETS = RAIZ / "assets"
