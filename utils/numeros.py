@@ -45,3 +45,26 @@ def dinero(valor) -> float | None:
 def cantidad(valor) -> float | None:
     """Una cantidad de producto (>= 0) por debajo del techo."""
     return en_rango(valor, 0.0, LIMITE_CANTIDAD)
+
+
+def repartir_proporcional(total: float, pesos: list[float]) -> list[float]:
+    """Reparte `total` entre varias partes en proporcion a `pesos`, de modo que las partes
+    SUMEN EXACTAMENTE `total` (metodo del mayor resto).
+
+    Se reparte en pesos enteros cuando `total` es un numero entero de pesos (siempre, desde
+    la pantalla) y en centavos si no. Redondear cada parte por separado (lo que se hacia)
+    dejaba la suma 1, 2 o 3 pesos arriba o abajo del total: una venta de 24.493 pagando
+    3.499 dejaba una deuda de 20.995 en vez de 20.994."""
+    if not pesos:
+        return []
+    base = sum(pesos)
+    if total <= 0 or base <= 0:
+        return [0.0] * len(pesos)
+    unidad = 1.0 if abs(total - round(total)) < 1e-9 else 0.01
+    n_total = round(total / unidad)
+    cuotas = [n_total * p / base for p in pesos]
+    partes = [math.floor(c) for c in cuotas]
+    faltan = n_total - sum(partes)
+    for i in sorted(range(len(cuotas)), key=lambda k: cuotas[k] - partes[k], reverse=True)[:faltan]:
+        partes[i] += 1
+    return [p * unidad for p in partes]
