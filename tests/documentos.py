@@ -5,6 +5,9 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
+from pathlib import Path
 
 import _arnes as arnes
 from _arnes import arrancar_base, casi, revisar
@@ -131,10 +134,103 @@ def escenario_l3():
     revisar(vc.datos_factura(999999).get("ok") is False, "una venta que no existe da un mensaje, no una excepcion")
 
 
+def _motor_y_app():
+    """QApplication offscreen + el motor de facturas (QtWebEngine oculto)."""
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    import interfaz.app  # noqa: F401  (fija las banderas de QtWebEngine antes de crear la app)
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    from facturas.impresora import MotorFacturas
+
+    return app, MotorFacturas()
+
+
+def _generar_pdf(app, motor, datos, ruta, segundos=60):
+    """Pide el PDF y espera. Devuelve ('ok', ruta) o ('fallo', mensaje) o ('nada', None)."""
+    import time
+
+    res = {}
+    motor.exportar_pdf(datos, ruta, al_terminar=lambda r: res.update(ok=r), al_fallar=lambda m: res.update(fallo=m))
+    limite = time.time() + segundos
+    while time.time() < limite and not res:
+        app.processEvents()
+        time.sleep(0.02)
+    if "ok" in res:
+        return "ok", res["ok"]
+    if "fallo" in res:
+        return "fallo", res["fallo"]
+    return "nada", None
+
+
+def _texto_pdf(ruta) -> tuple[int, str]:
+    """(paginas, texto de todas) del PDF, leido con QtPdf."""
+    from PySide6.QtPdf import QPdfDocument
+
+    doc = QPdfDocument()
+    doc.load(str(ruta))
+    paginas = doc.pageCount()
+    return paginas, "\n".join(doc.getAllText(i).text() for i in range(paginas))
+
+
+# ============================================================ L4
+def escenario_l4():
+    """El PDF de la factura y del recibo de abono se genera de verdad y dice lo que debe."""
+    arrancar_base()
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    from controllers.producto_controller import ProductoController
+    from controllers.recibo_controller import ReciboController
+    from controllers.venta_controller import VentaController
+
+    pc = ProductoController()
+    pc.crear("A", "Arroz <b>Diana</b> 500g", 3800, 1000, "unidad", 1, None, None, [])
+    pid = pc.listar_dict()[0]["id"]
+    cli = ClienteController().crear({"nombre": 'Doña "Ñ" Pérez & Hijos', "telefono": "3001234567"})["id"]
+    vc = VentaController()
+    v = vc.crear_venta_directa(cli, 3000, 0, [{"producto_id": pid, "cantidad": 2, "precio_unitario": 3800, "factor_presentacion": 1}])
+
+    app, motor = _motor_y_app()
+    carpeta = Path(os.environ["DM_DATA_DIR"])
+    estado, ruta = _generar_pdf(app, motor, vc.datos_factura(v["venta_id"]), carpeta / "factura.pdf")
+    revisar(estado == "ok", f"se genera el PDF de la factura ({estado})")
+    contenido = Path(ruta).read_bytes()
+    revisar(contenido.startswith(b"%PDF-") and b"%%EOF" in contenido[-64:] and len(contenido) > 20000,
+            f"es un PDF completo ({len(contenido)} bytes)")
+    paginas, texto = _texto_pdf(ruta)
+    revisar(paginas == 1, f"una hoja ({paginas})")
+    for esperado in ("FACTURA DE VENTA", "0001", 'Doña "Ñ" Pérez & Hijos', "3001234567", "3.800", "7.600",
+                     "Cuatro mil seiscientos pesos m/cte." if False else "Siete mil seiscientos pesos m/cte.", "Crédito"):
+        revisar(esperado in texto, f"el papel dice «{esperado}»")
+    revisar("<b>Diana</b>" in texto, "el nombre con etiquetas HTML sale como texto literal (no se interpreta)")
+
+    # recibo de abono
+    DeudaController().registrar_abono_general(cli, 1000)
+    abono = ReciboController().datos_abono_cliente(1)
+    estado, ruta = _generar_pdf(app, motor, abono, carpeta / "abono.pdf")
+    paginas, texto = _texto_pdf(ruta)
+    revisar(estado == "ok" and paginas == 1 and "RECIBO DE ABONO" in texto and "1.000" in texto and "Mil pesos m/cte." in texto,
+            f"el recibo de abono dice RECIBO DE ABONO, 1.000 y «Mil pesos m/cte.» ({estado}, {paginas} hoja)")
+
+    # paginacion: hasta 24 lineas caben en una hoja; despues, 20 por hoja
+    for n, hojas in ((24, 1), (25, 2), (60, 3)):
+        items = []
+        for i in range(n):
+            r = pc.crear(f"Z{n}_{i:02d}", f"Producto relleno {n}-{i:02d}", 100, 100, "unidad", 1, None, None, [])
+            items.append({"producto_id": r["id"], "cantidad": 1, "precio_unitario": 100, "factor_presentacion": 1})
+        venta = vc.crear_venta_directa(cli, n * 100, 0, items)
+        estado, ruta = _generar_pdf(app, motor, vc.datos_factura(venta["venta_id"]), carpeta / f"f{n}.pdf")
+        paginas, texto = _texto_pdf(ruta)
+        faltan = [i for i in range(n) if f"Producto relleno {n}-{i:02d}" not in texto]
+        revisar(estado == "ok" and paginas == hojas and not faltan,
+                f"factura de {n} lineas: {hojas} hoja(s) y no se pierde ninguna linea ({paginas} hojas, faltan {faltan[:3]})")
+
+
 ESCENARIOS = {
     "l1": ("L1  Total en letras", escenario_l1),
     "l2": ("L2  Total en letras en todo el rango permitido", escenario_l2),
     "l3": ("L3  Datos de factura con caracteres raros", escenario_l3),
+    "l4": ("L4  El PDF de la factura y del abono se genera y dice lo correcto", escenario_l4),
 }
 
 if __name__ == "__main__":
