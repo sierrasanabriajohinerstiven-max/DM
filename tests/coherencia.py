@@ -130,10 +130,111 @@ def escenario_k3():
     revisar(r1["consecutivo"] == r1b["consecutivo"], "y con el mismo numero")
 
 
+# ============================================================ K4
+def escenario_k4():
+    """El plazo de 15 dias: desde cuando esta vencida una deuda, bloqueo y semaforo, dia por dia."""
+    from datetime import date, timedelta
+
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import _estado_plazo
+    from database.db import SessionLocal
+    from models.deuda import Deuda
+
+    c = _preparar()
+    # cinco clientes, cada uno con una deuda de una edad distinta
+    edades = {"Ana": 14, "Beto": 15, "Cami": 16, "Dora": 0, "Eli": 30}
+    for nombre in edades:
+        if nombre not in c["cli"]:
+            c["cli"][nombre] = ClienteController().crear({"nombre": nombre, "telefono": "1"})["id"]
+        _vender(c, nombre, 1, 0)
+    with SessionLocal() as s:
+        for nombre, dias in edades.items():
+            for d in s.query(Deuda).filter(Deuda.cliente_id == c["cli"][nombre]):
+                d.fecha = date.today() - timedelta(days=dias)
+        s.commit()
+
+    def bloqueado(nombre) -> bool:
+        r = c["vc"].crear_venta_directa(c["cli"][nombre], 1000, 0,
+                                        [{"producto_id": c["pid"], "cantidad": 1, "precio_unitario": 1000, "factor_presentacion": 1}])
+        return r.get("ok") is False and "mora" in r.get("error", "")
+
+    revisar(not bloqueado("Dora"), "debe desde hoy: no esta bloqueada")
+    revisar(not bloqueado("Ana"), "debe hace 14 dias: no esta bloqueada")
+    revisar(not bloqueado("Beto"), "debe hace 15 dias (justo el plazo): todavia NO esta bloqueado")
+    revisar(bloqueado("Cami"), "debe hace 16 dias: bloqueada")
+    revisar(bloqueado("Eli"), "debe hace 30 dias: bloqueada")
+
+    filas = {f["cliente"]: f for f in c["dc"].datos_listado_deudores()["filas"]}
+    esperado = {"Dora": (15, "verde"), "Ana": (1, "rojo"), "Beto": (0, "rojo"), "Cami": (-1, "vencida"), "Eli": (-15, "vencida")}
+    for nombre, (dias, color) in esperado.items():
+        f = filas[nombre]
+        revisar(f["dias"] == dias and f["estado"] == color,
+                f"{nombre}: quedan {dias} dias y el semaforo dice «{color}» ({f['dias']}, {f['estado']})")
+    revisar(filas["Cami"]["bloqueado"] and filas["Eli"]["bloqueado"] and not filas["Beto"]["bloqueado"],
+            "y el listado impreso marca como bloqueados a los mismos que el controller")
+    cortes = {-1: "vencida", 0: "rojo", 5: "rojo", 6: "naranja", 10: "naranja", 11: "verde", 99: "verde"}
+    revisar(all(_estado_plazo(d) == e for d, e in cortes.items()), f"los cortes del semaforo: {cortes}")
+
+    # pagar la deuda vencida desbloquea
+    c["dc"].registrar_abono_general(c["cli"]["Cami"], 1000)
+    revisar(not bloqueado("Cami"), "al pagar lo vencido, vuelve a poder comprar")
+
+
+# ============================================================ K5
+def escenario_k5():
+    """El dashboard en los bordes: medianoche, cambio de mes, dias sin ventas, horas fuera de jornada."""
+    from datetime import date, datetime, timedelta
+
+    c = _preparar()
+    hoy = date.today()
+    inicio_mes = hoy.replace(day=1)
+    ultimo_segundo_mes_pasado = datetime.combine(inicio_mes, datetime.min.time()) - timedelta(seconds=1)
+    dash = c["dash"]
+
+    def vender_en(momento: datetime, cantidad: int):
+        return c["vc"].crear_venta_directa(0, cantidad * 1000, 0, [
+            {"producto_id": c["pid"], "cantidad": cantidad, "precio_unitario": 1000, "factor_presentacion": 1}],
+            fecha_iso=momento.isoformat())
+
+    vacio = dash.resumen()
+    revisar(vacio["ventas_hoy"] == {"cantidad": 0, "monto": 0.0, "unidades": 0} and vacio["ventas_mes"]["monto"] == 0
+            and vacio["dinero_recaudado_mes"] == 0, "sin ventas: todo en cero, sin errores")
+    revisar(len(vacio["chispa_hoy"]) == 15 and all(p["monto"] == 0 for p in vacio["chispa_hoy"]), "y la linea de hoy son 15 horas en cero")
+    revisar(len(dash.ventas_ultimos_dias(7)) == 7 and all(d["monto"] == 0 for d in dash.ventas_ultimos_dias(7)),
+            "los ultimos 7 dias salen completos aunque no haya ventas")
+
+    vender_en(ultimo_segundo_mes_pasado, 5)                                              # mes pasado, ultimo segundo
+    vender_en(datetime.combine(inicio_mes, datetime.min.time()), 7)                      # este mes, primer segundo
+    vender_en(datetime.combine(hoy, datetime.min.time()).replace(hour=5, minute=30), 2)  # antes de abrir
+    # (una venta "hoy a las 22:15" solo se puede registrar despues de esa hora: una fecha futura se rechaza)
+    r = dash.resumen()
+    primer_dia = inicio_mes == hoy                      # si hoy es el dia 1, lo del primer segundo del mes tambien es de hoy
+    en_mes = 7 + 2
+    en_hoy = 2 + (7 if primer_dia else 0)
+    revisar(casi(r["ventas_mes"]["monto"], en_mes * 1000, 0.01),
+            f"el mes cuenta desde 00:00:00 del dia 1 y deja fuera el ultimo segundo del mes pasado ({r['ventas_mes']['monto']})")
+    revisar(casi(dash.ventas_de_mes(ultimo_segundo_mes_pasado.year, ultimo_segundo_mes_pasado.month)["monto"], 5000, 0.01),
+            "y ese segundo cuenta en el mes pasado")
+    revisar(casi(r["ventas_hoy"]["monto"], en_hoy * 1000, 0.01), f"hoy suma lo de hoy ({r['ventas_hoy']['monto']})")
+    horas = {p["etiqueta"]: p["monto"] for p in r["chispa_hoy"]}
+    revisar(casi(horas["6:00"], en_hoy * 1000, 0.01),
+            f"lo vendido antes de abrir (5:30) se anota en las 6:00 de la linea de hoy ({horas['6:00']})")
+    revisar(casi(sum(horas.values()), en_hoy * 1000, 0.01), "y la linea de horas no pierde ni duplica nada")
+    d = dash.ventas_de_dia(hoy.year, hoy.month, hoy.day)
+    revisar(casi(d["monto"], r["ventas_hoy"]["monto"], 0.01), "ventas_de_dia(hoy) coincide con el resumen")
+    manana = (datetime.now() + timedelta(days=1)).isoformat()
+    revisar(c["vc"].crear_venta_directa(0, 1000, 0, [{"producto_id": c["pid"], "cantidad": 1, "precio_unitario": 1000, "factor_presentacion": 1}],
+                                         fecha_iso=manana).get("ok") is False, "una venta con fecha de manana se rechaza")
+    top = dash.productos_mas_vendidos()
+    revisar(len(top) == 1 and top[0]["unidades"] == en_mes, f"el producto mas vendido del mes suma {en_mes} unidades ({top})")
+
+
 ESCENARIOS = {
     "k1": ("K1  Pendiente de la factura vs cartera", escenario_k1),
     "k2": ("K2  Deuda, facturado y recaudado por todos los caminos", escenario_k2),
     "k3": ("K3  Saldo del recibo de abono vs cartera", escenario_k3),
+    "k4": ("K4  Plazo de 15 dias: bloqueo y semaforo", escenario_k4),
+    "k5": ("K5  Dashboard en los bordes de fechas", escenario_k5),
 }
 
 if __name__ == "__main__":

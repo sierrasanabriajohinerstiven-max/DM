@@ -301,12 +301,72 @@ def escenario_g5():
     asentar()
 
 
+# ============================================================ G6
+def escenario_g6():
+    """Las tareas de fondo trabajan fuera del hilo de la interfaz y entregan el resultado DENTRO de el."""
+    arrancar_base()
+    import threading
+
+    _preparar_qt()
+    from PySide6.QtCore import QObject, QThread
+    from PySide6.QtWidgets import QApplication
+
+    from interfaz.servicio_datos import ServicioDatos
+
+    servicio = ServicioDatos(QObject())
+    principal = QThread.currentThread()
+    hilo_principal = threading.get_ident()
+    visto = {}
+
+    def trabajo(x):
+        visto["trabajo"] = threading.get_ident()
+        return x * 2
+
+    servicio.ejecutar(trabajo, 21, al_terminar=lambda r: visto.update(resultado=r, callback=threading.get_ident(),
+                                                                    qt_es_principal=QThread.currentThread() == principal))
+    revisar(esperar(lambda: "callback" in visto), "la tarea termina y entrega el resultado")
+    revisar(visto.get("resultado") == 42, "con el valor correcto")
+    revisar(visto.get("trabajo") != hilo_principal, "el trabajo corrio en otro hilo (no congela la ventana)")
+    revisar(visto.get("callback") == hilo_principal and visto.get("qt_es_principal"),
+            "y el resultado se entrega en el hilo de la interfaz (seguro para tocar widgets)")
+
+    # una tarea que falla: mensaje amable en el hilo de la interfaz, detalle al registro, y el servicio sigue
+    fallos = {}
+    servicio.ejecutar(lambda: 1 / 0, al_terminar=lambda r: fallos.update(extra=True),
+                      al_fallar=lambda m: fallos.update(mensaje=m, hilo=threading.get_ident()))
+    revisar(esperar(lambda: "mensaje" in fallos), "una tarea que falla avisa")
+    revisar("registro" in fallos.get("mensaje", "") and "division" not in fallos.get("mensaje", "").lower()
+            and fallos.get("hilo") == hilo_principal,
+            f"con un mensaje que no asusta, en el hilo de la interfaz ({fallos.get('mensaje', '')[:60]})")
+    revisar("extra" not in fallos, "y no llama al callback de exito")
+    ERRORES.clear()                                    # el registro de ese fallo esperado no cuenta
+    otra = {}
+    servicio.ejecutar(lambda: "sigue funcionando", al_terminar=lambda r: otra.update(r=r))
+    revisar(esperar(lambda: "r" in otra) and otra["r"] == "sigue funcionando", "despues de un fallo el servicio sigue atendiendo")
+
+    # cache: la 2.a vez no vuelve a la base hasta que se invalida
+    llamadas = []
+    servicio.ejecutar_cacheado("clave", lambda: llamadas.append(1) or [1, 2], al_terminar=lambda r: None)
+    esperar(lambda: len(llamadas) == 1)
+    asentar()
+    entregado = {}
+    servicio.ejecutar_cacheado("clave", lambda: llamadas.append(1) or [9], al_terminar=lambda r: entregado.update(r=r))
+    revisar(esperar(lambda: "r" in entregado) and entregado["r"] == [1, 2] and len(llamadas) == 1,
+            "lo cacheado se entrega sin volver a consultar")
+    servicio.cache.invalidar("clave")
+    servicio.ejecutar_cacheado("clave", lambda: llamadas.append(1) or [9], al_terminar=lambda r: entregado.update(r2=r))
+    revisar(esperar(lambda: "r2" in entregado) and entregado["r2"] == [9] and len(llamadas) == 2, "y al invalidar vuelve a consultar")
+    revisar(servicio.esperar_a_que_termine_todo(5000), "al cerrar no quedan hilos vivos")
+    QApplication.processEvents()
+
+
 ESCENARIOS = {
     "g1": ("G1  Todos los apartados abren sin errores ni congelarse", escenario_g1),
     "g2": ("G2  Venta completa desde la pantalla (con doble clic)", escenario_g2),
     "g3": ("G3  Dialogo de devolucion", escenario_g3),
     "g4": ("G4  Facturas: pendiente, pie y acciones", escenario_g4),
     "g5": ("G5  Editar un producto ya vendido desde la pantalla", escenario_g5),
+    "g6": ("G6  Hilos de fondo: trabajo fuera, resultado dentro del hilo de la interfaz", escenario_g6),
 }
 
 if __name__ == "__main__":
