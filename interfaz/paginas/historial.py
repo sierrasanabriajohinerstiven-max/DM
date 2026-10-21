@@ -16,6 +16,7 @@ TIPOS = [
     ("todos", "Todo"),
     ("venta", "Ventas"),
     ("abono_cliente", "Abonos"),
+    ("devolucion", "Devoluciones"),
     ("produccion", "Ingresos de mercancía"),
     ("ajuste_inventario", "Ajustes"),
 ]

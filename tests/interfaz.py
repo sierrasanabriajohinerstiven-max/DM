@@ -169,6 +169,103 @@ def escenario_g2():
     asentar()
 
 
+# ============================================================ G3
+def escenario_g3():
+    """El dialogo de devolucion: vista previa del dinero, motivo obligatorio y confirmacion."""
+    arrancar_base()
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    ProductoController().crear("A", "Arroz", 1000, 100, "unidad", 1, None, None, [])
+    prod = ProductoController().listar_dict()[0]
+    cli = ClienteController().crear({"nombre": "Ana", "telefono": "300"})["id"]
+    v = VentaController().crear_venta_directa(cli, 4000, 0, [
+        {"producto_id": prod["id"], "cantidad": 10, "precio_unitario": 1000, "factor_presentacion": 1}])     # debe 6.000
+    _preparar_qt()
+    from interfaz.dialogos.devolucion import DialogoDevolucion
+
+    d = DialogoDevolucion(v["venta_id"])
+    revisar("0001" in d._titulo.text() and "Ana" in d._titulo.text(), f"el titulo identifica la factura ({d._titulo.text()})")
+    revisar(d._tabla.rowCount() == 1 and len(d._spins) == 1, "una fila por producto vendido")
+    revisar(not d._ok.isEnabled(), "sin elegir nada, el boton esta desactivado")
+    d._spins[0].setValue(8)
+    revisar(not d._ok.isEnabled(), "sin motivo, sigue desactivado")
+    d._motivo.setText("no le gusto")
+    revisar(d._ok.isEnabled(), "con cantidad y motivo se activa")
+    revisar("8.000" in d._resumen.text() and "6.000" in d._resumen.text() and "2.000" in d._resumen.text(),
+            f"la vista previa dice: devuelve 8.000, 6.000 bajan la deuda y 2.000 hay que devolver ({d._resumen.text()[:140]})")
+    d._poner_todo()
+    revisar(d._spins[0].value() == 10, "«Devolver todo lo que falta» pone 10")
+    d._spins[0].setValue(4)
+    d._danado.setChecked(False)
+    d._confirmar()
+    revisar(d.resultado and d.resultado["ok"] and abs(d.resultado["valor"] - 4000) < 0.01, f"se registra la devolucion ({d.resultado})")
+    revisar(d.result() == 1, "el dialogo se cierra aceptado")
+    revisar(any(a[0] == "pregunta" for a in AVISOS) and any("0002" in a[2] for a in AVISOS if a[0] == "info"),
+            "pidio confirmacion y aviso el numero de la devolucion")
+    from controllers.dashboard_controller import DashboardController
+
+    revisar(abs(DeudaController().listar_deudores()[0]["monto"] - 2000) < 0.01, "la deuda bajo de 6.000 a 2.000")
+    revisar(DashboardController().resumen()["devuelto_mes"]["monto"] == 4000, "el dashboard muestra 4.000 devueltos")
+
+    # una venta ya anulada: el dialogo no deja devolver nada mas
+    d2 = DialogoDevolucion(v["venta_id"])
+    d2._poner_todo()
+    d2._motivo.setText("el resto")
+    d2._confirmar()
+    d3 = DialogoDevolucion(v["venta_id"])
+    revisar("ANULADA" in d3._titulo.text() and not d3._todo.isEnabled(), "una venta ya anulada se ve como anulada y no ofrece devolver")
+    revisar(not ERRORES, f"sin errores ({ERRORES[:2]})")
+
+
+# ============================================================ G4
+def escenario_g4():
+    """Facturas: el pendiente, el pie y la accion de devolver se ven bien en la pantalla."""
+    arrancar_base()
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    from controllers.devolucion_controller import DevolucionController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    ProductoController().crear("A", "Arroz", 1000, 100, "unidad", 1, None, None, [])
+    prod = ProductoController().listar_dict()[0]
+    cli = ClienteController().crear({"nombre": "Ana", "telefono": "300"})["id"]
+    v = VentaController().crear_venta_directa(cli, 4000, 0, [
+        {"producto_id": prod["id"], "cantidad": 10, "precio_unitario": 1000, "factor_presentacion": 1}])
+    DeudaController().registrar_abono_general(cli, 2000)
+    DevolucionController().devolver(v["venta_id"], [
+        {"venta_detalle_id": DevolucionController().disponible(v["venta_id"])["lineas"][0]["venta_detalle_id"], "cantidad": 1}], "x")
+
+    app, ventana = _ventana()
+    ventana.mostrar("facturas")
+    pagina = ventana.paginas.currentWidget()
+    revisar(esperar(lambda: len(pagina.tabla._todo) == 2), f"la tabla muestra la venta y la devolucion ({len(pagina.tabla._todo)})")
+    venta = next(f for f in pagina.tabla._todo if f["tipo"] == "venta")
+    revisar(abs(venta["pendiente"] - 3000) < 0.01, f"la factura dice que quedan 3.000 (6.000 - 2.000 de abono - 1.000 devuelto) ({venta['pendiente']})")
+    pie = pagina._texto_resumen(pagina.tabla._todo)
+    revisar("10.000 facturado" in pie and "1.000 devuelto" in pie and "3.000 sin cobrar" in pie,
+            f"el pie separa facturado, devuelto y sin cobrar ({pie})")
+    revisar(any("Devolver" in texto for texto, _ in pagina._barra.acciones()), "la barra de acciones ofrece devolver o anular")
+
+    dev = next(f for f in pagina.tabla._todo if f["tipo"] == "devolucion")
+    AVISOS.clear()
+    pagina._devolver(dev)
+    revisar(AVISOS and AVISOS[-1][0] == "info" and "Solo se puede" in AVISOS[-1][2],
+            "intentar devolver una devolucion avisa en vez de abrir el dialogo")
+    # imprimir una devolucion: mensaje claro, no excepcion
+    AVISOS.clear()
+    pagina._documento(dev, imprimir=True)
+    asentar()
+    revisar(any("no se puede imprimir" in a[2] or "todavía no se puede imprimir" in a[2] for a in AVISOS),
+            f"imprimir una devolucion explica que aun no hay formato ({AVISOS[-1:] })")
+    revisar(not ERRORES, f"sin errores ({ERRORES[:2]})")
+    ventana.close()
+    asentar()
+
+
 # ============================================================ G5
 def escenario_g5():
     """Editar desde la pantalla un producto vendido por presentacion (el defecto de las claves foraneas)."""
@@ -207,6 +304,8 @@ def escenario_g5():
 ESCENARIOS = {
     "g1": ("G1  Todos los apartados abren sin errores ni congelarse", escenario_g1),
     "g2": ("G2  Venta completa desde la pantalla (con doble clic)", escenario_g2),
+    "g3": ("G3  Dialogo de devolucion", escenario_g3),
+    "g4": ("G4  Facturas: pendiente, pie y acciones", escenario_g4),
     "g5": ("G5  Editar un producto ya vendido desde la pantalla", escenario_g5),
 }
 
