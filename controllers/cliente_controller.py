@@ -34,6 +34,14 @@ def _validar(datos: dict) -> str | None:
         return "El teléfono del cliente es obligatorio."
     if datos.get("es_reparto") and not (datos.get("direccion") or "").strip():
         return "Marcaste que le llevas el pedido a domicilio: falta la dirección."
+    try:
+        TipoCliente(datos.get("tipo") or "natural")
+    except ValueError:
+        return "El tipo de cliente no es válido."
+    try:
+        _doc(datos.get("tipo_documento"))
+    except ValueError:
+        return "El tipo de documento no es válido."
     return None
 
 

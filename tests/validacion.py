@@ -298,12 +298,43 @@ def escenario_v5():
     revisar(dc.listar_deudores() == [], "ya no hay deudores")
 
 
+# ============================================================ V6 clientes
+def escenario_v6():
+    """Clientes: duplicados, vacios y borrados con historial."""
+    c = _preparar()
+    cc, vc, pid = c["cc"], c["vc"], c["pid"]
+
+    r = cc.crear({"nombre": "A", "telefono": "300", "identificacion": "123"})
+    revisar(r.get("ok"), "cliente con documento se crea")
+    antes = _estado()
+    r = cc.crear({"nombre": "B", "telefono": "301", "identificacion": "123"})
+    revisar(r.get("ok") is False and "123" in r.get("error", ""), "documento repetido se rechaza")
+    revisar(cc.crear({"nombre": "  ", "telefono": "301"}).get("ok") is False, "nombre vacio se rechaza")
+    revisar(cc.crear({"nombre": "C", "telefono": ""}).get("ok") is False, "telefono vacio se rechaza")
+    revisar(cc.crear({"nombre": "C", "telefono": "1", "es_reparto": True}).get("ok") is False,
+            "reparto sin direccion se rechaza")
+    revisar(_con_mensaje(cc.crear({"nombre": "C", "telefono": "1", "tipo": "marciano"})),
+            "tipo de cliente invalido se rechaza sin excepcion")
+    revisar(_con_mensaje(cc.crear({"nombre": "C", "telefono": "1", "tipo_documento": "XX"})),
+            "tipo de documento invalido se rechaza sin excepcion")
+    revisar(cc.editar(99999, {"nombre": "Z", "telefono": "1"}).get("ok") is False,
+            "editar un cliente inexistente avisa")
+    revisar(antes == _estado(), "los rechazos no cambian la base")
+
+    a = cc.crear({"nombre": "Con historial", "telefono": "302"})["id"]
+    vc.crear_venta_directa(a, 0, 0, [_item(pid)])
+    r = cc.eliminar(a)
+    revisar(r.get("ok") is False and r.get("detalles"), "no se borra un cliente con deuda y ventas")
+    revisar(cc.eliminar(99999).get("ok") is True, "borrar un cliente inexistente es inocuo")
+
+
 ESCENARIOS = {
     "v1": ("V1  Ventas con datos invalidos", escenario_v1),
     "v2": ("V2  Inventario con datos invalidos", escenario_v2),
     "v3": ("V3  Productos con datos invalidos", escenario_v3),
     "v4": ("V4  Caja con datos invalidos", escenario_v4),
     "v5": ("V5  Abonos invalidos y repetidos", escenario_v5),
+    "v6": ("V6  Clientes: duplicados y borrados", escenario_v6),
 }
 
 if __name__ == "__main__":
