@@ -93,6 +93,77 @@ def escenario_i1():
     revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "sin referencias rotas")
 
 
+# ============================================================ I2
+def escenario_i2():
+    """Autocompletado desde Open Food Facts: ningun fallo externo afecta a lo local."""
+    import urllib.request
+
+    from utils.codigo_barras_externo import buscar_producto_externo
+
+    class Respuesta(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def con_respuesta(cuerpo: bytes):
+        return lambda *a, **k: Respuesta(cuerpo)
+
+    def lanza(exc):
+        def _f(*a, **k):
+            raise exc
+        return _f
+
+    bueno = json.dumps({"status": 1, "product": {
+        "product_name": "gaseosa cola", "brands": "Marca,Otra", "categories": "Bebidas,Gaseosas",
+        "product_quantity": "1500", "product_quantity_unit": "ml"}}).encode()
+    casos = {
+        "sin conexion": lanza(urllib.error.URLError("sin internet")),
+        "tiempo agotado (socket)": lanza(socket.timeout("timed out")),
+        "tiempo agotado (TimeoutError)": lanza(TimeoutError("timed out")),
+        "HTTP 500": lanza(urllib.error.HTTPError("u", 500, "error", {}, None)),
+        "HTTP 404": lanza(urllib.error.HTTPError("u", 404, "no existe", {}, None)),
+        "conexion reiniciada": lanza(ConnectionResetError("reset")),
+        "respuesta vacia": con_respuesta(b""),
+        "no es JSON": con_respuesta(b"<html>pagina de error</html>"),
+        "JSON que es una lista": con_respuesta(b"[1, 2, 3]"),
+        "JSON null": con_respuesta(b"null"),
+        "JSON numero": con_respuesta(b"42"),
+        "status 0": con_respuesta(json.dumps({"status": 0}).encode()),
+        "producto null": con_respuesta(json.dumps({"status": 1, "product": None}).encode()),
+        "producto sin nombre": con_respuesta(json.dumps({"status": 1, "product": {"product_name": ""}}).encode()),
+        "campos con tipos inesperados": con_respuesta(json.dumps({"status": 1, "product": {
+            "product_name": 12345, "brands": ["a", "b"], "categories": 7, "product_quantity": [1], "product_quantity_unit": 5}}).encode()),
+        "cuerpo gigante (5 MB)": con_respuesta(b"[" + b"1," * 2_500_000 + b"1]"),
+        "bytes que no son UTF-8": con_respuesta(b"\xff\xfe\x00 no es texto"),
+    }
+    real = urllib.request.urlopen
+    try:
+        for nombre, falso in casos.items():
+            urllib.request.urlopen = falso
+            try:
+                r = buscar_producto_externo("7701234567890")
+                revisar(r is None or isinstance(r, dict), f"{nombre}: devuelve None o un dict, sin excepcion")
+            except Exception as e:  # noqa: BLE001
+                revisar(False, f"{nombre}: NO debe lanzar excepcion [{type(e).__name__}: {str(e)[:60]}]")
+
+        urllib.request.urlopen = con_respuesta(bueno)
+        r = buscar_producto_externo("7701234567890")
+        revisar(r and r["nombre"] == "Marca Gaseosa Cola" and r["cantidad_unidad"] == "mililitro" and r["cantidad_valor"] == 1500.0,
+                f"una respuesta buena se interpreta bien ({r})")
+        vistos = []
+        urllib.request.urlopen = lambda req, **k: (vistos.append(req.full_url), Respuesta(b'{"status": 0}'))[1]
+        for malo in ("../../etc/passwd", "770; DROP TABLE", "77 01", "7701234567890/../x", "", "   ", "١٢٣"):
+            buscar_producto_externo(malo)
+        revisar(not vistos, f"codigos que no son solo digitos nunca llegan a la red ({vistos})")
+        buscar_producto_externo("7701234567890")
+        revisar(vistos == ["https://world.openfoodfacts.org/api/v2/product/7701234567890.json"],
+                "y la direccion consultada es siempre el host fijo con el codigo")
+    finally:
+        urllib.request.urlopen = real
+
+
 # ============================================================ I3
 def escenario_i3():
     """Alertas de stock bajo: leida, silenciada y que reaparece si empeora."""
@@ -178,6 +249,7 @@ def escenario_i5():
 
 ESCENARIOS = {
     "i1": ("I1  Editar un producto ya vendido por presentacion", escenario_i1),
+    "i2": ("I2  Autocompletado externo ante fallos", escenario_i2),
     "i3": ("I3  Alertas de stock bajo", escenario_i3),
     "i4": ("I4  Eliminar productos", escenario_i4),
     "i5": ("I5  Presentaciones, busqueda y duplicados", escenario_i5),
