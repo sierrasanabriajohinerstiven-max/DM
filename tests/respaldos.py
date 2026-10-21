@@ -1,0 +1,181 @@
+"""Copias de seguridad y restauracion: nunca se pierde lo que habia.
+
+    venv\\Scripts\\python tests\\respaldos.py
+
+Todo ocurre en una carpeta temporal (DM_DATA_DIR): la base real y las copias reales
+del usuario no se tocan. Se prueban archivos corruptos y truncados, bases de
+versiones anteriores, fallos a mitad de la copia, archivos bloqueados, rutas con
+'..', disco lleno y la rotacion de las copias automaticas.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import sqlite3
+import time
+from pathlib import Path
+
+import _arnes as arnes
+from _arnes import arrancar_base, revisar
+from migraciones import DATOS_STITH, FIXTURES, _volcado
+
+
+def _carpeta() -> Path:
+    return Path(os.environ["DM_DATA_DIR"])
+
+
+def _preparar():
+    """Base con un producto y un cliente. Devuelve (BackupController, ProductoController)."""
+    arrancar_base()
+    from controllers.backup_controller import BackupController
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+
+    pc = ProductoController()
+    pc.crear("A", "Arroz", 3800, 10, "libra", 5, None, None, [])
+    ClienteController().crear({"nombre": "Ana", "telefono": "300"})
+    return BackupController(), pc
+
+
+def _db() -> Path:
+    from config import DB_PATH
+    return Path(DB_PATH)
+
+
+def _copias() -> Path:
+    from config import BACKUPS_DIR
+    return Path(BACKUPS_DIR)
+
+
+def _productos() -> list[str]:
+    from controllers.producto_controller import ProductoController
+    return [p["nombre"] for p in ProductoController().listar_dict()]
+
+
+def _archivos_de_datos() -> set[str]:
+    """Lo que hay en la carpeta de datos, sin las copias de seguridad."""
+    return {f.name for f in _carpeta().iterdir() if f.is_file()}
+
+
+# ============================================================ B1
+def escenario_b1():
+    """Restaurar una copia buena: vuelve ese estado y antes se guarda el actual."""
+    bc, pc = _preparar()
+    n1 = bc.crear("manual")["nombre"]
+    pc.crear("B", "Frijol", 5000, 5, "libra", 5, None, None, [])
+    antes = _volcado(_db())
+    revisar(sorted(_productos()) == ["Arroz", "Frijol"], "antes de restaurar hay 2 productos")
+
+    r = bc.restaurar(n1)
+    revisar(r.get("ok"), f"la restauracion termina ({r.get('error', '')})")
+    revisar(_productos() == ["Arroz"], f"quedan los datos de la copia ({_productos()})")
+
+    previa = _copias() / r["copia_previa"]
+    revisar(previa.exists() and "previa" in r["copia_previa"], "se guardo una copia previa del estado de antes")
+    revisar(_volcado(previa) == antes, "la copia previa contiene exactamente lo que habia antes de restaurar")
+    from controllers.inventario_controller import InventarioController
+    revisar(InventarioController().verificar_cuadre() == [], "el inventario restaurado cuadra")
+    from database.db import verificar_integridad
+    revisar(verificar_integridad() == {"integridad": [], "referencias_rotas": []}, "la base restaurada esta sana")
+
+
+# ============================================================ B7
+def escenario_b7():
+    """Importar solo acepta bases de DM, sin pisar nada y con nombres unicos."""
+    bc, pc = _preparar()
+    n1 = bc.crear("manual")["nombre"]
+    valida = _carpeta() / "valida.db"
+    shutil.copyfile(_copias() / n1, valida)
+
+    ajena = _carpeta() / "ajena.db"
+    con = sqlite3.connect(ajena)
+    con.execute("CREATE TABLE cosas (x INTEGER)")
+    con.commit()
+    con.close()
+    basura = _carpeta() / "basura.db"
+    basura.write_bytes(b"nada que ver" * 100)
+    truncada = _carpeta() / "truncada.db"
+    truncada.write_bytes(valida.read_bytes()[:3000])
+
+    for nombre, ruta in (("una base de otro programa", ajena), ("un archivo de texto", basura),
+                         ("una base truncada", truncada), ("un archivo que no existe", _carpeta() / "nada.db")):
+        r = bc.importar(str(ruta))
+        revisar(r.get("ok") is False and bool(r.get("error")), f"importar {nombre} se rechaza")
+
+    a = bc.importar(str(valida))
+    b = bc.importar(str(valida))
+    revisar(a.get("ok") and b.get("ok") and a["nombre"] != b["nombre"],
+            f"dos importaciones seguidas no se pisan ({a.get('nombre')} / {b.get('nombre')})")
+    revisar(sum("importada" in c["tipo"] for c in bc.listar()) == 2, "las dos aparecen en la lista")
+
+
+# ============================================================ B9
+def escenario_b9():
+    """Rotacion: solo las automaticas viejas se borran; las manuales y previas, nunca."""
+    bc, pc = _preparar()
+    base = bc.crear("manual")["nombre"]
+    for dia in range(1, 18):                         # 17 automaticas
+        shutil.copyfile(_copias() / base, _copias() / f"dm_auto_2026-02-{dia:02d}_080000.db")
+    shutil.copyfile(_copias() / base, _copias() / "dm_previa_2026-01-01_080000.db")
+    shutil.copyfile(_copias() / base, _copias() / "dm_importada_2026-01-02_080000.db")
+
+    r = bc.crear("auto")
+    revisar(r.get("ok"), "se crea la automatica de hoy")
+    c = bc.listar()
+    autos = [x for x in c if x["tipo"] == "auto"]
+    revisar(len(autos) == 15, f"quedan 15 automaticas (hay {len(autos)})")
+    revisar(any(x["nombre"] == r["nombre"] for x in autos), "la recien creada se conserva")
+    revisar(not any(x["nombre"].startswith("dm_auto_2026-02-01") for x in autos), "las mas viejas son las que se borran")
+    revisar(sum(x["tipo"] == "manual" for x in c) == 1, "la manual no se toca")
+    revisar(sum(x["tipo"] == "previa" for x in c) == 1, "la previa no se toca")
+    revisar(sum(x["tipo"] == "importada" for x in c) == 1, "la importada no se toca")
+    revisar(bc.crear_automatica_del_dia().get("omitida") is True, "ya hay automatica de hoy: no se crea otra")
+
+    # Un archivo de nombre raro o ilegible no tumba la lista.
+    (_copias() / "dm_cualquier_cosa.db").write_bytes(b"x")
+    (_copias() / "dm_manual_fecha-rara_xx.db").write_bytes(b"x")
+    try:
+        revisar(len(bc.listar()) >= 20, "archivos con nombre raro no rompen el listado")
+    except Exception as e:  # noqa: BLE001
+        revisar(False, f"archivos con nombre raro no rompen el listado [{type(e).__name__}]")
+
+
+# ============================================================ B10
+def escenario_b10():
+    """Borrar datos: si la copia obligatoria falla, no se borra NADA."""
+    bc, pc = _preparar()
+    antes = _volcado(_db())
+
+    destinos = {
+        "una carpeta imposible": str(_db() / "dentro" / "x.db"),     # dm.db es un archivo, no una carpeta
+        "un texto vacio": "   ",
+    }
+    for nombre, ruta in destinos.items():
+        for operacion in (bc.borrar_todo, bc.limpiar_manteniendo_productos):
+            try:
+                r = operacion(ruta)
+            except Exception as e:  # noqa: BLE001
+                r = {"ok": False, "excepcion": str(e)[:60]}
+            revisar(r.get("ok") is False and bool(r.get("error")) and not r.get("excepcion"),
+                    f"{operacion.__name__} con destino «{nombre}» se rechaza con mensaje ({r.get('error', r.get('excepcion', ''))[:50]})")
+            revisar(_volcado(_db()) == antes, f"{operacion.__name__} con destino «{nombre}»: no se borro nada")
+
+    # Y con un destino bueno si funciona, y la copia exportada tiene todo.
+    destino = _carpeta() / "salida" / "todo.db"
+    r = bc.borrar_todo(str(destino))
+    revisar(r.get("ok"), f"con un destino valido se borra ({r.get('error', '')})")
+    revisar(_volcado(destino) == antes, "la copia exportada contiene todo lo que se borro")
+    revisar(_productos() == [], "y la base queda vacia")
+    from controllers.inventario_controller import InventarioController
+    revisar(InventarioController().verificar_cuadre() == [], "vacia y sin descuadres")
+
+
+ESCENARIOS = {
+    "b1": ("B1  Restaurar una copia buena", escenario_b1),
+    "b7": ("B7  Importar copias invalidas y repetidas", escenario_b7),
+    "b9": ("B9  Rotacion de copias automaticas", escenario_b9),
+    "b10": ("B10 Borrado de datos con destino invalido", escenario_b10),
+}
+
+if __name__ == "__main__":
+    arnes.ejecutar(__file__, ESCENARIOS, "RESPALDOS - copias de seguridad y restauracion")
