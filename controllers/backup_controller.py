@@ -434,6 +434,11 @@ class BackupController:
 
         destino = Path(ruta_export)
         try:
+            if destino.resolve() == DB_PATH.resolve():
+                return {
+                    "ok": False,
+                    "error": "No se borró nada: la copia no puede guardarse encima de la base que está en uso.",
+                }
             destino.parent.mkdir(parents=True, exist_ok=True)
             _copiar_base(DB_PATH, destino)
         except (sqlite3.Error, OSError) as e:

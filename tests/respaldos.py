@@ -363,6 +363,23 @@ def escenario_b10():
     revisar(InventarioController().verificar_cuadre() == [], "vacia y sin descuadres")
 
 
+# ============================================================ B11
+def escenario_b11():
+    """La copia obligatoria no puede guardarse encima de la base en uso."""
+    bc, pc = _preparar()
+    antes = _volcado(_db())
+    t0 = time.time()
+    for operacion in (bc.borrar_todo, bc.limpiar_manteniendo_productos):
+        try:
+            r = operacion(str(_db()))
+        except Exception as e:  # noqa: BLE001
+            r = {"ok": False, "excepcion": str(e)[:60]}
+        revisar(r.get("ok") is False and "encima" in r.get("error", ""),
+                f"{operacion.__name__}: se rechaza diciendo que no puede ir encima de la base ({r.get('error', r.get('excepcion', ''))[:70]})")
+    revisar(time.time() - t0 < 5, "y responde de inmediato, sin esperar ni intentar la copia")
+    revisar(_volcado(_db()) == antes, "no se borro nada")
+
+
 ESCENARIOS = {
     "b1": ("B1  Restaurar una copia buena", escenario_b1),
     "b2": ("B2  Restaurar copias corruptas o ajenas", escenario_b2),
@@ -374,6 +391,7 @@ ESCENARIOS = {
     "b8": ("B8  Nombres de copia con rutas peligrosas", escenario_b8),
     "b9": ("B9  Rotacion de copias automaticas", escenario_b9),
     "b10": ("B10 Borrado de datos con destino invalido", escenario_b10),
+    "b11": ("B11 Copia de borrado encima de la base en uso", escenario_b11),
 }
 
 if __name__ == "__main__":
