@@ -21,7 +21,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from interfaz import tema
 from interfaz.servicio_datos import ServicioDatos
 
 
@@ -43,8 +42,8 @@ class PaginaBase(QWidget):
         self._cargada_una_vez = False
 
         raiz = QVBoxLayout(self)
-        raiz.setContentsMargins(28, 24, 28, 24)
-        raiz.setSpacing(16)
+        raiz.setContentsMargins(34, 28, 34, 26)
+        raiz.setSpacing(18)
 
         # ---- Cabecera ----
         cabecera = QHBoxLayout()
@@ -70,11 +69,6 @@ class PaginaBase(QWidget):
 
         raiz.addLayout(cabecera)
 
-        linea = QFrame()
-        linea.setFixedHeight(1)
-        linea.setStyleSheet(f"background: {tema.BORDE};")
-        raiz.addWidget(linea)
-        raiz.addSpacing(2)
 
         # ---- Contenido (lo llena cada pantalla) ----
         self.contenido = QVBoxLayout()

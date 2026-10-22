@@ -49,8 +49,8 @@ class BarraLateral(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
 
         caja = QVBoxLayout(self)
-        caja.setContentsMargins(0, 20, 0, 14)
-        caja.setSpacing(2)
+        caja.setContentsMargins(0, 22, 0, 16)
+        caja.setSpacing(3)
 
         marca = QLabel("DM")
         marca.setObjectName("marca")
@@ -84,8 +84,8 @@ class BarraLateral(QWidget):
         btn.setObjectName("navItem")
         btn.setCheckable(True)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setIcon(iconos.icono(id_apartado, tema.LATERAL_TEXTO))
-        btn.setIconSize(QSize(20, 20))
+        btn.setIcon(iconos.baldosa(id_apartado))
+        btn.setIconSize(QSize(28, 28))
         btn.clicked.connect(lambda _=False, i=id_apartado: self.navego.emit(i))
         self._grupo.addButton(btn)
         self._botones[id_apartado] = btn
@@ -94,7 +94,4 @@ class BarraLateral(QWidget):
     def marcar(self, id_apartado: str) -> None:
         """Deja marcado el apartado activo sin re-emitir la señal."""
         for iid, btn in self._botones.items():
-            activo = iid == id_apartado
-            btn.setChecked(activo)
-            btn.setIcon(iconos.icono(
-                iid, tema.LATERAL_TEXTO_ACTIVO if activo else tema.LATERAL_TEXTO))
+            btn.setChecked(iid == id_apartado)

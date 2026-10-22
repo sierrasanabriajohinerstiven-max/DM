@@ -33,8 +33,8 @@ _TRAZOS = {
     "mas":           "<path d='M12 5v14M5 12h14'/>",
     "menos":         "<path d='M5 12h14'/>",
     "check":         "<path d='M4 12.5 9.5 18 20 6.5'/>",
-    "caja":          "<path d='M3 8.5 12 4l9 4.5v7L12 20l-9-4.5z'/>"
-                     "<path d='M3 8.5 12 13l9-4.5M12 13v7'/>",
+    "caja":          "<rect x='3' y='6' width='18' height='13' rx='3'/><path d='M3 10.5h18'/>"
+                     "<circle cx='16.5' cy='14.8' r='1.3'/>",
     "pedidos":       "<path d='M4 5h13l3 4v10H4z'/><path d='M4 9h16'/>"
                      "<path d='M9 13h6'/>",
     "campana":       "<path d='M18 8a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z'/>"
@@ -58,4 +58,38 @@ def icono(nombre: str, color: str = "#C6D0E4", tam: int = 22) -> QIcon:
     painter = QPainter(pm)
     renderer.render(painter)
     painter.end()
+    return QIcon(pm)
+
+
+# Color de la baldosa de cada apartado (como los íconos de Ajustes de macOS).
+_COLOR_BALDOSA = {
+    "inicio": "#0A84FF", "vender": "#30B94D", "inventario": "#FF9F0A", "clientes": "#AF52DE",
+    "fiado": "#FF5A4F", "facturas": "#19B8C9", "caja": "#E5B020", "pedidos": "#5E5CE6",
+    "historial": "#8E93A3", "configuracion": "#8E93A3",
+}
+
+
+def baldosa(nombre: str, tam: int = 28) -> QIcon:
+    """El ícono dentro de un cuadrado redondeado de color, con degradado suave y trazo blanco."""
+    from PySide6.QtGui import QColor
+
+    color = _COLOR_BALDOSA.get(nombre, "#8E93A3")
+    claro = QColor(color).lighter(122).name()
+    trazos = _TRAZOS.get(nombre, "")
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
+        "<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'>"
+        f"<stop offset='0' stop-color='{claro}'/><stop offset='1' stop-color='{color}'/></linearGradient></defs>"
+        "<rect x='1' y='1' width='30' height='30' rx='8.5' fill='url(#g)'/>"
+        "<g transform='translate(7 7) scale(0.75)' fill='none' stroke='white' stroke-width='2' "
+        f"stroke-linecap='round' stroke-linejoin='round'>{trazos}</g></svg>"
+    )
+    renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
+    lado = tam * 2                                     # el doble de píxeles: se ve nítido en pantallas de alta densidad
+    pm = QPixmap(QSize(lado, lado))
+    pm.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pm)
+    renderer.render(painter)
+    painter.end()
+    pm.setDevicePixelRatio(2.0)
     return QIcon(pm)

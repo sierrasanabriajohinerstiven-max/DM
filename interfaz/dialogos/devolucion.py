@@ -65,9 +65,11 @@ class DialogoDevolucion(QDialog):
         self._tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._tabla.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self._tabla.horizontalHeader().setStretchLastSection(False)
-        self._tabla.setColumnWidth(0, 270)
-        for col in (1, 2, 3):
+        self._tabla.setColumnWidth(0, 230)
+        self._tabla.verticalHeader().setDefaultSectionSize(48)      # alto de sobra para el campo de cantidad
+        for col in (1, 2):
             self._tabla.setColumnWidth(col, 105)
+        self._tabla.setColumnWidth(3, 130)
         raiz.addWidget(self._tabla)
 
         fila = QHBoxLayout()
@@ -138,6 +140,7 @@ class DialogoDevolucion(QDialog):
             spin.setRange(0, ln["disponible"])
             spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
             spin.setEnabled(ln["disponible"] > 0)
+            spin.setStyleSheet("padding: 2px 6px;")          # el relleno normal de un campo se come el número en una celda
             spin.valueChanged.connect(lambda _=0: self._refrescar())
             self._tabla.setCellWidget(fila, 3, spin)
             self._spins.append(spin)
