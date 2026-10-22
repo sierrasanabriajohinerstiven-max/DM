@@ -8,7 +8,7 @@ controllers.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton
+from PySide6.QtWidgets import QHBoxLayout, QPushButton
 
 from controllers.inventario_controller import InventarioController
 from controllers.producto_controller import ProductoController
@@ -18,6 +18,7 @@ from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 
 class PaginaInventario(PaginaBase):
@@ -86,7 +87,7 @@ class PaginaInventario(PaginaBase):
         self.servicio.ejecutar_cacheado(
             "catalogo", ProductoController().listar_dict,
             al_terminar=self.tabla.cargar,
-            al_fallar=lambda m: QMessageBox.warning(self, "Inventario", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Inventario", m),
         )
 
     def _recargar_catalogo(self) -> None:
@@ -149,21 +150,21 @@ class PaginaInventario(PaginaBase):
         self.servicio.ejecutar(
             InventarioController().listar_movimientos, fila["id"],
             al_terminar=lambda movs: DialogoMovimientos(fila, movs, self).exec(),
-            al_fallar=lambda m: QMessageBox.warning(self, "Movimientos", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Movimientos", m),
         )
 
     def _borrar(self, fila: dict | None) -> None:
         if not fila:
             return
-        if QMessageBox.question(
+        if Mensaje.question(
             self, "Borrar producto",
             f"¿Borrar «{fila['nombre']}»? No se puede deshacer.",
-        ) != QMessageBox.StandardButton.Yes:
+        ) != Mensaje.StandardButton.Yes:
             return
         self.servicio.ejecutar(
             ProductoController().eliminar, fila["id"],
             al_terminar=self._resultado_borrar,
-            al_fallar=lambda m: QMessageBox.warning(self, "Borrar", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Borrar", m),
         )
 
     def _resultado_borrar(self, res: dict) -> None:
@@ -174,7 +175,7 @@ class PaginaInventario(PaginaBase):
         detalle = ""
         if res.get("detalles"):
             detalle = "\n\n" + "\n".join(f"• {d}" for d in res["detalles"])
-        QMessageBox.warning(
+        Mensaje.warning(
             self, res.get("titulo", "No se puede borrar"),
             res.get("error", "No se pudo borrar.") + detalle,
         )

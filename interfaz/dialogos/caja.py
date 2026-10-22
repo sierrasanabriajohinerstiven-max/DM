@@ -12,14 +12,13 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QVBoxLayout,
-    QWidget,
-)
+    QWidget)
 
 from controllers.caja_controller import CajaController
 from interfaz.dialogos.base import botonera
 from interfaz.widgets.campos import FechaEdit, SpinPesos
+from interfaz.dialogos.mensaje import Mensaje
 
 CATEGORIAS_SUGERIDAS = [
     "", "Ganancia", "Mercado / surtido", "Servicios (luz, agua…)", "Arriendo",
@@ -107,6 +106,6 @@ class DialogoApunte(QDialog):
         res = (cc.editar(self.apunte["id"], *args) if self.apunte
                else cc.registrar(*args))
         if not res.get("ok"):
-            QMessageBox.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
+            Mensaje.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
             return
         self.accept()

@@ -149,7 +149,9 @@ def _motor_y_app():
 
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     import interfaz.app  # noqa: F401  (fija las banderas de QtWebEngine antes de crear la app)
-    from PySide6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtWidgets import QApplication
+
+    from interfaz.dialogos.mensaje import Mensaje
 
     class _Anota(logging.Handler):
         def emit(self, registro):
@@ -157,8 +159,8 @@ def _motor_y_app():
 
     logging.getLogger("dm.impresion").addHandler(_Anota())
     logging.getLogger("dm.impresion").setLevel(logging.INFO)
-    # Un QMessageBox modal en una prueba bloquea para siempre (nadie lo cierra): se anota y sigue.
-    QMessageBox.warning = staticmethod(lambda *a, **k: LOG_MOTOR.append("AVISO al usuario: " + " ".join(str(x) for x in a[1:3])))
+    # Un cuadro de mensaje modal en una prueba bloquea para siempre (nadie lo cierra): se anota y sigue.
+    Mensaje.warning = staticmethod(lambda *a, **k: LOG_MOTOR.append("AVISO al usuario: " + " ".join(str(x) for x in a[1:3])))
 
     app = QApplication.instance() or QApplication(sys.argv)
     from facturas.impresora import MotorFacturas

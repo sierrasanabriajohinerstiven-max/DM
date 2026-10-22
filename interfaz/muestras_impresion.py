@@ -14,6 +14,7 @@ from controllers.recibo_controller import ReciboController
 from interfaz.impresion import Reporte, VistaPreviaPdf, ver_reporte
 from utils import temporales
 from utils.numero_a_letras import pesos_en_letras
+from interfaz.dialogos.mensaje import Mensaje
 
 # (clave, texto del boton, que muestra)
 DOCUMENTOS = [
@@ -115,8 +116,7 @@ def mostrar(clave: str, parent, motor_getter) -> None:
                            parent=parent).exec()
 
         def fallo(mensaje: str) -> None:
-            from PySide6.QtWidgets import QMessageBox
-            QMessageBox.warning(parent, "Vista previa", mensaje)
+            Mensaje.warning(parent, "Vista previa", mensaje)
 
         motor.exportar_pdf(datos, ruta, al_terminar=abrir, al_fallar=fallo)
         return

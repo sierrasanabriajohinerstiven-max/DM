@@ -8,7 +8,6 @@ Vender no lo deja fiar (eso lo corta el controller).
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QMessageBox
 
 from controllers.deuda_controller import DeudaController
 from interfaz import tema
@@ -17,6 +16,7 @@ from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 
 def _cargar_deudores() -> list[dict]:
@@ -82,7 +82,7 @@ class PaginaFiado(PaginaBase):
         self.servicio.ejecutar(
             _cargar_deudores,
             al_terminar=self._datos,
-            al_fallar=lambda m: QMessageBox.warning(self, "Fiado", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Fiado", m),
         )
 
     def _datos(self, filas: list[dict]) -> None:
@@ -114,17 +114,17 @@ class PaginaFiado(PaginaBase):
             DeudaController().registrar_abono_general,
             fila["id"], monto, obs,
             al_terminar=lambda res: self._abono_hecho(res, fila),
-            al_fallar=lambda m: QMessageBox.warning(self, "Abono", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Abono", m),
         )
 
     def _abono_hecho(self, res: dict, fila: dict) -> None:
         if not res.get("ok"):
-            QMessageBox.warning(self, "Abono", res.get("error", "No se pudo registrar."))
+            Mensaje.warning(self, "Abono", res.get("error", "No se pudo registrar."))
             return
         self.window().avisar(f"Abono de {fila['nombre']} registrado.")
-        if QMessageBox.question(
+        if Mensaje.question(
             self, "Abono registrado", "El abono quedó registrado. ¿Quieres el recibo?",
-        ) == QMessageBox.StandardButton.Yes:
+        ) == Mensaje.StandardButton.Yes:
             self._recibo(res["abono_id"])
         self.refrescar()
 
@@ -133,35 +133,28 @@ class PaginaFiado(PaginaBase):
         self.servicio.ejecutar(
             ReciboController().datos_abono_cliente, abono_id,
             al_terminar=self._con_recibo,
-            al_fallar=lambda m: QMessageBox.warning(self, "Recibo", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Recibo", m),
         )
 
     def _con_recibo(self, datos: dict) -> None:
         if not datos.get("ok"):
-            QMessageBox.warning(self, "Recibo", datos.get("error", "No se pudo armar el recibo."))
+            Mensaje.warning(self, "Recibo", datos.get("error", "No se pudo armar el recibo."))
             return
         from PySide6.QtWidgets import QFileDialog
         motor = self._asegurar_motor()
-        caja = QMessageBox(self)
-        caja.setWindowTitle(f"Recibo N.º {datos['consecutivo']}")
-        caja.setText("Abono registrado.")
-        caja.setInformativeText("¿Necesitas el recibo?")
-        b_no = caja.addButton("No, gracias", QMessageBox.ButtonRole.RejectRole)
-        b_pdf = caja.addButton("Guardar PDF", QMessageBox.ButtonRole.AcceptRole)
-        b_imp = caja.addButton("Imprimir", QMessageBox.ButtonRole.ActionRole)
-        caja.setDefaultButton(b_no)
-        caja.setEscapeButton(b_no)
-        caja.exec()
-        if caja.clickedButton() is b_imp:
+        eleccion = Mensaje.opciones(
+            self, f"Recibo N.º {datos['consecutivo']}", "Abono registrado.", "¿Necesitas el recibo?",
+            [("No, gracias", "normal"), ("Guardar PDF", "normal"), ("Imprimir", "principal")])
+        if eleccion == "Imprimir":
             motor.imprimir(datos, ventana_padre=self)
-        elif caja.clickedButton() is b_pdf:
+        elif eleccion == "Guardar PDF":
             ruta, _ = QFileDialog.getSaveFileName(
                 self, "Guardar recibo", f"Recibo_{datos['consecutivo']}.pdf", "PDF (*.pdf)")
             if ruta:
                 motor.exportar_pdf(
                     datos, ruta,
-                    al_terminar=lambda r: QMessageBox.information(self, "Recibo", f"Guardado en:\n{r}"),
-                    al_fallar=lambda m: QMessageBox.warning(self, "Recibo", m))
+                    al_terminar=lambda r: Mensaje.information(self, "Recibo", f"Guardado en:\n{r}"),
+                    al_fallar=lambda m: Mensaje.warning(self, "Recibo", m))
 
     def _abrir_cliente(self, fila: dict) -> None:
         if not fila:

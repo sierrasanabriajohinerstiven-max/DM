@@ -33,10 +33,10 @@ from typing import Callable
 from PySide6.QtCore import QMarginsF, QObject, QTimer, QUrl, Signal
 from PySide6.QtGui import QPageLayout, QPageSize
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
-from PySide6.QtWidgets import QMessageBox
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from utils.recursos import ruta_recurso
+from interfaz.dialogos.mensaje import Mensaje
 
 log = logging.getLogger("dm.impresion")
 
@@ -287,7 +287,7 @@ class MotorFacturas(QObject):
         self._margenes_al_borde(printer)
 
         def fallo() -> None:
-            QMessageBox.warning(ventana_padre, "Imprimir", "No se pudo preparar la factura para imprimir.")
+            Mensaje.warning(ventana_padre, "Imprimir", "No se pudo preparar la factura para imprimir.")
             if al_terminar:
                 al_terminar(False)
 
@@ -311,7 +311,7 @@ class MotorFacturas(QObject):
 
     @staticmethod
     def _avisar_plantilla(ventana_padre) -> None:
-        QMessageBox.warning(
+        Mensaje.warning(
             ventana_padre, "Imprimir",
             "No se pudo cargar la plantilla de la factura (falta un archivo del programa). "
             "Reinstala DM para repararlo.")

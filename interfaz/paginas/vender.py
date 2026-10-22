@@ -25,13 +25,11 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMessageBox,
     QPushButton,
     QSpinBox,
     QTableWidget,
     QVBoxLayout,
-    QWidget,
-)
+    QWidget)
 
 from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
@@ -41,6 +39,7 @@ from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, ordenar_por_busqueda, pesos
 from interfaz.widgets.campos import SpinPesos
 from interfaz.widgets.etiqueta import EtiquetaCorta
+from interfaz.dialogos.mensaje import Mensaje
 
 
 def _cargar_clientes_vender() -> list[dict]:
@@ -496,7 +495,7 @@ class PaginaVender(PaginaBase):
                 self.servicio.ejecutar(
                     _cargar_clientes_vender,
                     al_terminar=self._clientes_listos,
-                    al_fallar=lambda m: QMessageBox.warning(self, "Clientes", m))
+                    al_fallar=lambda m: Mensaje.warning(self, "Clientes", m))
         self._recalcular()
 
     def _nuevo_cliente(self) -> None:
@@ -557,9 +556,9 @@ class PaginaVender(PaginaBase):
     # ---------------------------------------------------------------- carrito
 
     def _cancelar_venta(self) -> None:
-        if self._lineas and QMessageBox.question(
+        if self._lineas and Mensaje.question(
             self, "Cancelar venta", "¿Vaciar el carrito y empezar de cero?",
-        ) != QMessageBox.StandardButton.Yes:
+        ) != Mensaje.StandardButton.Yes:
             return
         self._limpiar()
 
@@ -627,6 +626,21 @@ class PaginaVender(PaginaBase):
             self._efectivo.setValue(objetivo)
             self._efectivo.blockSignals(False)
 
+    _COLORES_ESTADO = {
+        "ok": (tema.EXITO_FONDO, tema.EXITO),
+        "aviso": (tema.ADVERTENCIA_FONDO, tema.ADVERTENCIA),
+        "peligro": (tema.PELIGRO_FONDO, tema.PELIGRO),
+    }
+
+    def _estado(self, texto: str, nivel: str) -> None:
+        """La línea de estado del pago, como una etiqueta de color (y oculta si no hay nada que decir)."""
+        fondo, color = self._COLORES_ESTADO[nivel]
+        self._lbl_estado.setText(texto)
+        self._lbl_estado.setVisible(bool(texto))
+        self._lbl_estado.setStyleSheet(
+            f"background: {fondo}; color: {color}; border: 1px solid {color}; border-radius: 12px;"
+            "padding: 9px 14px; font-weight: 600;")
+
     def _recalcular(self) -> None:
         self._sincronizar_cliente()
         for linea in self._lineas:
@@ -644,26 +658,24 @@ class PaginaVender(PaginaBase):
             "La tienda" if self._modo == "tienda" else "El cliente")
 
         if not hay:
-            self._lbl_estado.setText("")
+            self._estado("", "ok")
         elif recibido > total:
-            self._lbl_estado.setText(f"Recibe {pesos(recibido)} · devuelve {pesos(recibido - total)} de cambio.")
-            self._lbl_estado.setStyleSheet(f"color: {tema.EXITO}; font-weight: 600;")
+            cambio = recibido - total
+            if cambio >= 100_000 and cambio >= 10 * total:        # casi seguro un cero o un numero de mas
+                self._estado(f"Revisa el efectivo: recibes {pesos(recibido)} y devolverías {pesos(cambio)} de cambio. "
+                             "¿Hay un número de más?", "peligro")
+            else:
+                self._estado(f"Recibe {pesos(recibido)}  ·  devuelve {pesos(cambio)} de cambio", "ok")
         elif falta <= 0:
             extra = f"  ·  a nombre de {self._cliente.currentText()}" if cliente_id is not None else ""
-            self._lbl_estado.setText(f"Pagado completo. ✓{extra}")
-            self._lbl_estado.setStyleSheet(f"color: {tema.EXITO}; font-weight: 600;")
+            self._estado(f"Pagado completo ✓{extra}", "ok")
         elif not con_cuenta:
-            self._lbl_estado.setText(
-                f"Falta cobrar {pesos(falta)}. Sube el efectivo, o arriba elige "
-                "«Un cliente» / «Tienda mayorista» para dejarlo fiado.")
-            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA}; font-weight: 600;")
+            self._estado(f"Falta cobrar {pesos(falta)}. Sube el efectivo, o arriba elige "
+                         "«Un cliente» / «Tienda mayorista» para dejarlo fiado.", "aviso")
         elif cliente_id is None:
-            self._lbl_estado.setText(
-                f"Falta cobrar {pesos(falta)}. Elige a quién se le fía en la lista de arriba.")
-            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA}; font-weight: 600;")
+            self._estado(f"Falta cobrar {pesos(falta)}. Elige a quién se le fía en la lista de arriba.", "aviso")
         else:
-            self._lbl_estado.setText(f"{quien} queda debiendo {pesos(falta)}.")
-            self._lbl_estado.setStyleSheet(f"color: {tema.ADVERTENCIA};")
+            self._estado(f"{quien} queda debiendo {pesos(falta)}", "aviso")
 
         # "pago distinto" aparece con carrito; el cliente, cuando la venta es a
         # nombre de alguien (o a mostrador pero quedó saldo)
@@ -695,14 +707,14 @@ class PaginaVender(PaginaBase):
         cliente_id = self._cliente.currentData() if con_cuenta else None
         if con_cuenta and cliente_id is None:
             quien = "la tienda" if self._modo == "tienda" else "el cliente"
-            QMessageBox.information(
+            Mensaje.information(
                 self, "Falta elegir",
                 f"Esta venta es a nombre de {quien}: elígelo en la lista de "
                 "arriba (o toca «+ Nuevo» para registrarlo).",
             )
             return
         if falta > 0 and cliente_id is None:
-            QMessageBox.information(
+            Mensaje.information(
                 self, "Falta el cliente",
                 "Va a quedar debiendo, así que arriba elige «Un cliente» o "
                 "«Tienda mayorista» y selecciónalo.",
@@ -721,7 +733,7 @@ class PaginaVender(PaginaBase):
     def _venta_fallo(self, mensaje: str) -> None:
         self._btn_cobrar.setEnabled(True)
         self._recalcular()
-        QMessageBox.warning(self, "No se pudo cobrar", mensaje)
+        Mensaje.warning(self, "No se pudo cobrar", mensaje)
 
     def _venta_hecha(self, resultado: dict) -> None:
         if not resultado.get("ok"):
@@ -737,17 +749,10 @@ class PaginaVender(PaginaBase):
         # La mayoría de las ventas de mostrador no necesitan factura impresa:
         # el aviso verde ya confirma, y quien la quiera la pide aquí. Enter o
         # Esc cierran sin hacer nada.
-        caja = QMessageBox(self)
-        caja.setWindowTitle(f"Venta N.º {consecutivo:04d}")
-        caja.setText("Venta registrada.")
-        caja.setInformativeText("¿Necesitas la factura?")
-        b_no = caja.addButton("No, gracias", QMessageBox.ButtonRole.RejectRole)
-        b_ver = caja.addButton("Ver / imprimir la factura", QMessageBox.ButtonRole.AcceptRole)
-        caja.setDefaultButton(b_no)
-        caja.setEscapeButton(b_no)
-        caja.exec()
-
-        if caja.clickedButton() is b_ver:
+        eleccion = Mensaje.opciones(
+            self, f"Venta N.º {consecutivo:04d}", "Venta registrada.", "¿Necesitas la factura?",
+            [("No, gracias", "normal"), ("Ver / imprimir la factura", "principal")])
+        if eleccion == "Ver / imprimir la factura":
             self._factura(venta_id)
 
     def _descontar_stock_local(self) -> None:
@@ -793,12 +798,12 @@ class PaginaVender(PaginaBase):
         self.servicio.ejecutar(
             VentaController().datos_factura, venta_id,
             al_terminar=self._con_factura,
-            al_fallar=lambda m: QMessageBox.warning(self, "Factura", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Factura", m),
         )
 
     def _con_factura(self, datos: dict) -> None:
         if not datos.get("ok"):
-            QMessageBox.warning(self, "Factura", datos.get("error", "No se pudo armar la factura."))
+            Mensaje.warning(self, "Factura", datos.get("error", "No se pudo armar la factura."))
             return
         from utils import temporales
         motor = self._asegurar_motor()
@@ -806,7 +811,7 @@ class PaginaVender(PaginaBase):
         motor.exportar_pdf(
             datos, temporal,
             al_terminar=lambda r: self._previa_factura(r, datos),
-            al_fallar=lambda m: QMessageBox.warning(self, "Factura", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Factura", m),
         )
 
     def _previa_factura(self, ruta_pdf: str, datos: dict) -> None:

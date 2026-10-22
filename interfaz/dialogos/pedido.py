@@ -13,15 +13,14 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPlainTextEdit,
     QRadioButton,
     QVBoxLayout,
-    QWidget,
-)
+    QWidget)
 
 from controllers.pedido_controller import PedidoController
 from interfaz.widgets.campos import FechaEdit
+from interfaz.dialogos.mensaje import Mensaje
 
 
 class DialogoPedido(QDialog):
@@ -124,6 +123,6 @@ class DialogoPedido(QDialog):
         res = (pc.editar(self.pedido["id"], *args) if self.pedido
                else pc.crear(*args))
         if not res.get("ok"):
-            QMessageBox.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
+            Mensaje.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
             return
         self.accept()

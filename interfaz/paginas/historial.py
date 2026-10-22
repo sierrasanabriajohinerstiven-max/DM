@@ -6,11 +6,12 @@ involucró. Solo para consultar; no se puede editar.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QMessageBox, QPushButton
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton
 
 from controllers.historial_controller import HistorialController
 from interfaz.paginas.base import PaginaBase
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 TIPOS = [
     ("todos", "Todo"),
@@ -70,7 +71,7 @@ class PaginaHistorial(PaginaBase):
         self.servicio.ejecutar(
             HistorialController().listar,
             al_terminar=self._datos,
-            al_fallar=lambda m: QMessageBox.warning(self, "Historial", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Historial", m),
         )
 
     def _datos(self, filas: list[dict]) -> None:

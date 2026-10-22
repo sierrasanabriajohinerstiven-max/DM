@@ -6,7 +6,7 @@ tienda. Para no llevar el cuaderno: la app te guarda el saldo y te lo recuerda.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from controllers.caja_controller import CajaController
 from interfaz import iconos, tema
@@ -15,6 +15,7 @@ from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 
 class _Cifra(QFrame):
@@ -103,7 +104,7 @@ class PaginaCaja(PaginaBase):
         self.servicio.ejecutar(CajaController().resumen, al_terminar=self._pintar_resumen,
                                al_fallar=lambda m: None)
         self.servicio.ejecutar(CajaController().listar, al_terminar=self.tabla.cargar,
-                               al_fallar=lambda m: QMessageBox.warning(self, "Caja", m))
+                               al_fallar=lambda m: Mensaje.warning(self, "Caja", m))
 
     def _pintar_resumen(self, r: dict) -> None:
         saldo = r["saldo"]
@@ -127,13 +128,13 @@ class PaginaCaja(PaginaBase):
     def _borrar(self, fila: dict | None) -> None:
         if not fila:
             return
-        if QMessageBox.question(
+        if Mensaje.question(
             self, "Borrar apunte",
             f"¿Borrar «{fila['concepto']}»? No se puede deshacer.",
-        ) != QMessageBox.StandardButton.Yes:
+        ) != Mensaje.StandardButton.Yes:
             return
         self.servicio.ejecutar(
             CajaController().eliminar, fila["id"],
             al_terminar=lambda res: (self.window().avisar("Apunte borrado.", "info"), self.refrescar()),
-            al_fallar=lambda m: QMessageBox.warning(self, "Caja", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Caja", m),
         )

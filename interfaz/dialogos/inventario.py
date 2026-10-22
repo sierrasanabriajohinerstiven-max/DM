@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -32,8 +31,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
-    QWidget,
-)
+    QWidget)
 
 from controllers.categoria_controller import CategoriaController
 from controllers.inventario_controller import InventarioController
@@ -42,6 +40,7 @@ from interfaz import tema
 from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
 from interfaz.util import cant_unidad
 from interfaz.widgets.campos import SpinPesos
+from interfaz.dialogos.mensaje import Mensaje
 
 UNIDADES_SUGERIDAS = ["unidad", "libra", "kilo", "litro", "gramo", "metro",
                       "docena", "paquete", "rollo", "bolsa", "caja"]
@@ -349,7 +348,7 @@ class DialogoProducto(DialogoBase):
             return
         res = CategoriaController().crear(nombre)
         if not res.get("ok"):
-            QMessageBox.warning(self, "Categoría", res.get("error", "No se pudo crear."))
+            Mensaje.warning(self, "Categoría", res.get("error", "No se pudo crear."))
             return
         self.categoria.addItem(res["nombre"], userData=res["id"])
         self.categoria.setCurrentIndex(self.categoria.count() - 1)
@@ -396,7 +395,7 @@ class DialogoProducto(DialogoBase):
                 float(self.minimo.value()), cat, barras, pres,
             )
         if not res.get("ok"):
-            QMessageBox.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
+            Mensaje.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
             return
         self.accept()
 
@@ -462,7 +461,7 @@ class DialogoStock(QDialog):
         else:
             res = ic.registrar_produccion(self.producto["id"], self.cantidad.value(), motivo)
         if not res.get("ok"):
-            QMessageBox.warning(self, "No se registró", res.get("error", "Revisa los datos."))
+            Mensaje.warning(self, "No se registró", res.get("error", "Revisa los datos."))
             return
         self.accept()
 

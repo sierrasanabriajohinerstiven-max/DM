@@ -40,15 +40,14 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
-    QMessageBox,
     QPushButton,
-    QVBoxLayout,
-)
+    QVBoxLayout)
 
 from config import EMPRESA
 from interfaz import iconos
 from utils import temporales
 from utils.recursos import ruta_recurso
+from interfaz.dialogos.mensaje import Mensaje
 
 _AZUL = "#2E7DFF"
 _AZUL_OSCURO = "#1F4E9C"
@@ -138,15 +137,15 @@ class VistaPreviaPdf(QDialog):
             ruta += ".pdf"
         try:
             shutil.copyfile(self._ruta, ruta)
-            QMessageBox.information(self, "Guardado", f"Guardado en:\n{ruta}")
+            Mensaje.information(self, "Guardado", f"Guardado en:\n{ruta}")
         except OSError as e:
-            QMessageBox.warning(self, "No se pudo guardar", str(e))
+            Mensaje.warning(self, "No se pudo guardar", str(e))
 
     def _imprimir(self) -> None:
         if self._al_imprimir is not None:
             self._al_imprimir()
             return
-        QMessageBox.information(
+        Mensaje.information(
             self, "Imprimir",
             "Para imprimir, guarda el PDF y ábrelo con el visor de Windows "
             "(ahí está el botón de la impresora).")

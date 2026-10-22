@@ -6,7 +6,7 @@ llevarle el pedido; el resto de ventas caen en "Cliente de mostrador".
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QMessageBox, QPushButton
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton
 
 from controllers.cliente_controller import ClienteController
 from controllers.venta_controller import VentaController
@@ -15,6 +15,7 @@ from interfaz.dialogos.cliente import DialogoCliente, DialogoHistorialCliente
 from interfaz.paginas.base import PaginaBase
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 
 def _cargar_clientes() -> list[dict]:
@@ -129,7 +130,7 @@ class PaginaClientes(PaginaBase):
         self.servicio.ejecutar(
             _cargar_clientes,
             al_terminar=self._datos,
-            al_fallar=lambda m: QMessageBox.warning(self, "Clientes", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Clientes", m),
         )
 
     def _datos(self, filas: list[dict]) -> None:
@@ -189,21 +190,21 @@ class PaginaClientes(PaginaBase):
         self.servicio.ejecutar(
             VentaController().historial_cliente, fila["id"],
             al_terminar=lambda compras: DialogoHistorialCliente(fila, compras, self).exec(),
-            al_fallar=lambda m: QMessageBox.warning(self, "Compras", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Compras", m),
         )
 
     def _borrar(self, fila: dict | None) -> None:
         if not fila:
             return
-        if QMessageBox.question(
+        if Mensaje.question(
             self, "Borrar cliente",
             f"¿Borrar a «{fila['nombre']}»? No se puede deshacer.",
-        ) != QMessageBox.StandardButton.Yes:
+        ) != Mensaje.StandardButton.Yes:
             return
         self.servicio.ejecutar(
             ClienteController().eliminar, fila["id"],
             al_terminar=self._resultado_borrar,
-            al_fallar=lambda m: QMessageBox.warning(self, "Borrar", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Borrar", m),
         )
 
     def _resultado_borrar(self, res: dict) -> None:
@@ -215,7 +216,7 @@ class PaginaClientes(PaginaBase):
         detalle = ""
         if res.get("detalles"):
             detalle = "\n\n" + "\n".join(f"• {d}" for d in res["detalles"])
-        QMessageBox.warning(
+        Mensaje.warning(
             self, res.get("titulo", "No se puede borrar"),
             res.get("error", "No se pudo borrar.") + detalle,
         )

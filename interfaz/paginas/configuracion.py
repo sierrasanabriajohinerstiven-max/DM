@@ -15,10 +15,8 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPushButton,
-    QVBoxLayout,
-)
+    QVBoxLayout)
 
 import config
 from controllers.backup_controller import BackupController
@@ -27,6 +25,7 @@ from interfaz.dialogos.base import confirmar_escribiendo
 from interfaz.paginas.base import PaginaBase
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 ETIQUETA_TIPO = {"auto": "Automática", "manual": "Manual",
                  "importada": "Importada", "previa": "Previa a restaurar"}
@@ -160,7 +159,7 @@ class PaginaConfiguracion(PaginaBase):
         self.servicio.ejecutar(
             self._bc.resumen,
             al_terminar=self._datos,
-            al_fallar=lambda m: QMessageBox.warning(self, "Copias", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Copias", m),
         )
 
     def _datos(self, r: dict) -> None:
@@ -178,7 +177,7 @@ class PaginaConfiguracion(PaginaBase):
             al_terminar=lambda res: (
                 (self.window().avisar("Copia de seguridad creada."), self.refrescar())
                 if res.get("ok") else
-                QMessageBox.warning(self, "Copia", res.get("error", "No se pudo."))),
+                Mensaje.warning(self, "Copia", res.get("error", "No se pudo."))),
         )
 
     def _importar(self) -> None:
@@ -206,11 +205,11 @@ class PaginaConfiguracion(PaginaBase):
         self.servicio.ejecutar(
             self._bc.restaurar, fila["nombre"],
             al_terminar=lambda res: (
-                QMessageBox.information(
+                Mensaje.information(
                     self, "Restaurado",
                     "Listo. Cierra DM y vuelve a abrirlo para ver los datos restaurados.")
                 if res.get("ok") else
-                QMessageBox.warning(self, "Restaurar", res.get("error", "No se pudo."))),
+                Mensaje.warning(self, "Restaurar", res.get("error", "No se pudo."))),
         )
 
     def _exportar(self, fila: dict | None) -> None:
@@ -229,12 +228,12 @@ class PaginaConfiguracion(PaginaBase):
         if not fila:
             return
         if fila["tipo"] == "previa":
-            QMessageBox.information(self, "Copia", "Las copias 'previas a restaurar' se "
+            Mensaje.information(self, "Copia", "Las copias 'previas a restaurar' se "
                                     "conservan a propósito, por si hizo falta volver atrás.")
-        if QMessageBox.question(
+        if Mensaje.question(
             self, "Borrar copia",
             f"¿Borrar la copia del {fila['fecha']}? No se puede deshacer.",
-        ) != QMessageBox.StandardButton.Yes:
+        ) != Mensaje.StandardButton.Yes:
             return
         self.servicio.ejecutar(
             self._bc.eliminar, fila["nombre"],
@@ -256,17 +255,17 @@ class PaginaConfiguracion(PaginaBase):
             self, "Guarda la copia obligatoria antes de limpiar", sugerido,
             "Base de datos (*.db)")
         if not ruta:
-            QMessageBox.information(self, "Cancelado", "No se borró nada.")
+            Mensaje.information(self, "Cancelado", "No se borró nada.")
             return
         self.servicio.ejecutar(
             self._bc.limpiar_manteniendo_productos, ruta,
             al_terminar=lambda res: (
-                QMessageBox.information(
+                Mensaje.information(
                     self, "Listo",
                     "Se limpiaron los datos de prueba. Los productos se conservaron. "
                     "Cierra DM y vuelve a abrirlo.")
                 if res.get("ok") else
-                QMessageBox.warning(self, "No se borró", res.get("error", "Falló."))),
+                Mensaje.warning(self, "No se borró", res.get("error", "Falló."))),
         )
 
     def _borrar_todo(self) -> None:
@@ -283,22 +282,22 @@ class PaginaConfiguracion(PaginaBase):
             self, "Guarda la copia obligatoria antes de borrar", sugerido,
             "Base de datos (*.db)")
         if not ruta:
-            QMessageBox.information(self, "Cancelado", "No se borró nada.")
+            Mensaje.information(self, "Cancelado", "No se borró nada.")
             return
         self.servicio.ejecutar(
             self._bc.borrar_todo, ruta,
             al_terminar=lambda res: (
-                QMessageBox.information(
+                Mensaje.information(
                     self, "Listo",
                     "Se borró todo. Cierra DM y vuelve a abrirlo.")
                 if res.get("ok") else
-                QMessageBox.warning(self, "No se borró", res.get("error", "Falló."))),
+                Mensaje.warning(self, "No se borró", res.get("error", "Falló."))),
         )
 
     def _tras(self, res: dict, mensaje_ok: str, *, recargar: bool = False) -> None:
         if res.get("ok"):
-            QMessageBox.information(self, "Listo", mensaje_ok)
+            Mensaje.information(self, "Listo", mensaje_ok)
             if recargar:
                 self.refrescar()
         else:
-            QMessageBox.warning(self, "No se pudo", res.get("error", "Falló la operación."))
+            Mensaje.warning(self, "No se pudo", res.get("error", "Falló la operación."))

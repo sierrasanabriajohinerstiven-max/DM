@@ -15,17 +15,16 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
-    QWidget,
-)
+    QWidget)
 
 from controllers.devolucion_controller import DevolucionController
 from interfaz.dialogos.base import botonera
 from interfaz.util import pesos
+from interfaz.dialogos.mensaje import Mensaje
 
 
 class DialogoDevolucion(QDialog):
@@ -107,13 +106,13 @@ class DialogoDevolucion(QDialog):
             al_terminar(fn(*args))
         else:
             self.servicio.ejecutar(fn, *args, al_terminar=al_terminar,
-                                   al_fallar=lambda m: QMessageBox.warning(self, "Devolución", m))
+                                   al_fallar=lambda m: Mensaje.warning(self, "Devolución", m))
 
     # ------------------------------------------------------------------ datos
 
     def _cargar(self, info: dict) -> None:
         if not info.get("ok"):
-            QMessageBox.warning(self, "Devolución", info.get("error", "No se pudo leer la venta."))
+            Mensaje.warning(self, "Devolución", info.get("error", "No se pudo leer la venta."))
             self.reject()
             return
         v = info["venta"]
@@ -180,12 +179,12 @@ class DialogoDevolucion(QDialog):
         pedido = self.pedido()
         if not pedido or not self._motivo.text().strip():
             return
-        sigue = QMessageBox.question(
+        sigue = Mensaje.question(
             self, "Confirmar la devolución",
             f"Se va a registrar una devolución de {pesos(self.valor())}.\n\n"
             "No se puede deshacer. ¿Continuar?",
         )
-        if sigue != QMessageBox.StandardButton.Yes:
+        if sigue != Mensaje.StandardButton.Yes:
             return
         self._ok.setEnabled(False)       # contra el doble clic
         self._correr(
@@ -196,7 +195,7 @@ class DialogoDevolucion(QDialog):
 
     def _terminado(self, res: dict) -> None:
         if not res.get("ok"):
-            QMessageBox.warning(self, "No se pudo registrar", res.get("error", "Revisa los datos."))
+            Mensaje.warning(self, "No se pudo registrar", res.get("error", "Revisa los datos."))
             self._ok.setEnabled(True)
             return
         self.resultado = res
@@ -205,5 +204,5 @@ class DialogoDevolucion(QDialog):
             texto.append(f"{pesos(res['aplicado_a_deuda'])} bajaron lo que el cliente debía.")
         if res["reembolso"] > 0.005:
             texto.append(f"Hay que devolverle {pesos(res['reembolso'])} al cliente.")
-        QMessageBox.information(self, "Listo", "\n".join(texto))
+        Mensaje.information(self, "Listo", "\n".join(texto))
         self.accept()

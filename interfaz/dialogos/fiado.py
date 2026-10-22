@@ -18,11 +18,9 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QVBoxLayout,
-    QWidget,
-)
+    QWidget)
 
 from controllers.configuracion_controller import dias_plazo_fiado
 from controllers.deuda_controller import DeudaController
@@ -30,6 +28,7 @@ from controllers.recibo_controller import ReciboController
 from interfaz import tema
 from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
 from interfaz.util import pesos
+from interfaz.dialogos.mensaje import Mensaje
 
 MENSAJE_BLOQUEO = ("Bloqueado por mora: tiene plazos vencidos. No se le puede "
                    "fiar más hasta que abone lo que está vencido.")
@@ -145,7 +144,7 @@ class DialogoFiadoCliente(DialogoBase):
         self.servicio.ejecutar(
             DeudaController().listar_deudas_por_cliente, self.cliente["id"],
             al_terminar=self.seguro(self._pintar),
-            al_fallar=self.seguro(lambda m: QMessageBox.warning(self, "Fiado", m)),
+            al_fallar=self.seguro(lambda m: Mensaje.warning(self, "Fiado", m)),
         )
 
     def _pintar(self, grupos: list[dict]) -> None:
@@ -224,20 +223,20 @@ class DialogoFiadoCliente(DialogoBase):
             DeudaController().registrar_abono,
             self.cliente["id"], g["id"], monto, obs,
             al_terminar=self.seguro(self._abono_hecho),
-            al_fallar=self.seguro(lambda m: QMessageBox.warning(self, "Abono", m)),
+            al_fallar=self.seguro(lambda m: Mensaje.warning(self, "Abono", m)),
         )
 
     def _abono_hecho(self, res: dict) -> None:
         if not res.get("ok"):
-            QMessageBox.warning(self, "Abono", res.get("error", "No se pudo registrar."))
+            Mensaje.warning(self, "Abono", res.get("error", "No se pudo registrar."))
             return
         self.hubo_cambios = True
         abono_id = res["abono_id"]
 
-        if QMessageBox.question(
+        if Mensaje.question(
             self, "Abono registrado",
             "El abono quedó registrado. ¿Quieres el recibo?",
-        ) == QMessageBox.StandardButton.Yes:
+        ) == Mensaje.StandardButton.Yes:
             self._recibo(abono_id)
         self._recargar()
 
@@ -245,30 +244,26 @@ class DialogoFiadoCliente(DialogoBase):
         self.servicio.ejecutar(
             ReciboController().datos_abono_cliente, abono_id,
             al_terminar=self.seguro(self._con_recibo),
-            al_fallar=self.seguro(lambda m: QMessageBox.warning(self, "Recibo", m)),
+            al_fallar=self.seguro(lambda m: Mensaje.warning(self, "Recibo", m)),
         )
 
     def _con_recibo(self, datos: dict) -> None:
         if not datos.get("ok"):
-            QMessageBox.warning(self, "Recibo", datos.get("error", "No se pudo armar el recibo."))
+            Mensaje.warning(self, "Recibo", datos.get("error", "No se pudo armar el recibo."))
             return
         from PySide6.QtWidgets import QFileDialog
 
         motor = self._motor_getter()
-        caja = QMessageBox(self)
-        caja.setWindowTitle("Recibo de abono")
-        caja.setText(f"Recibo N.º {datos['consecutivo']}.")
-        b_pdf = caja.addButton("Guardar PDF", QMessageBox.ButtonRole.AcceptRole)
-        b_imp = caja.addButton("Imprimir", QMessageBox.ButtonRole.ActionRole)
-        caja.addButton("Ahora no", QMessageBox.ButtonRole.RejectRole)
-        caja.exec()
-        if caja.clickedButton() is b_imp:
+        eleccion = Mensaje.opciones(
+            self, "Recibo de abono", f"Recibo N.º {datos['consecutivo']}.", "",
+            [("Ahora no", "normal"), ("Guardar PDF", "normal"), ("Imprimir", "principal")])
+        if eleccion == "Imprimir":
             motor.imprimir(datos, ventana_padre=self)
-        elif caja.clickedButton() is b_pdf:
+        elif eleccion == "Guardar PDF":
             ruta, _ = QFileDialog.getSaveFileName(
                 self, "Guardar recibo", f"Recibo_{datos['consecutivo']}.pdf", "PDF (*.pdf)")
             if ruta:
                 motor.exportar_pdf(
                     datos, ruta,
-                    al_terminar=lambda r: QMessageBox.information(self, "Recibo", f"Guardado en:\n{r}"),
-                    al_fallar=lambda m: QMessageBox.warning(self, "Recibo", m))
+                    al_terminar=lambda r: Mensaje.information(self, "Recibo", f"Guardado en:\n{r}"),
+                    al_fallar=lambda m: Mensaje.warning(self, "Recibo", m))

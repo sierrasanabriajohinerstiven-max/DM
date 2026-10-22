@@ -20,18 +20,17 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
-    QWidget,
-)
+    QWidget)
 
 from controllers.cliente_controller import ClienteController
 from interfaz import tema
 from interfaz.dialogos.base import botonera, botonera_cerrar
 from interfaz.util import pesos
+from interfaz.dialogos.mensaje import Mensaje
 
 SIN_DOCUMENTO = "— Sin documento —"
 TIPOS_DOCUMENTO = [
@@ -253,15 +252,15 @@ class DialogoCliente(QDialog):
             "municipio": self.municipio.text().strip() or None,
         }
         if not datos["nombre"] or not datos["telefono"]:
-            QMessageBox.warning(self, "Faltan datos",
+            Mensaje.warning(self, "Faltan datos",
                                 "El nombre y el teléfono son obligatorios. Lo demás es opcional.")
             return
         if cod and not datos["identificacion"]:
-            QMessageBox.warning(self, "Falta el número",
+            Mensaje.warning(self, "Falta el número",
                                 "Elegiste un tipo de documento: escribe el número, o pon «Sin documento».")
             return
         if datos["es_reparto"] and not datos["direccion"]:
-            QMessageBox.warning(self, "Falta la dirección",
+            Mensaje.warning(self, "Falta la dirección",
                                 "Marcaste que le llevas el pedido: escribe la dirección.")
             return
 
@@ -269,7 +268,7 @@ class DialogoCliente(QDialog):
         res = (cc.crear(datos) if self.es_nuevo
                else cc.editar(self.cliente["id"], datos))
         if not res.get("ok"):
-            QMessageBox.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
+            Mensaje.warning(self, "No se pudo guardar", res.get("error", "Revisa los datos."))
             return
         self.accept()
 

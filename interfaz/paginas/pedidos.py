@@ -7,7 +7,7 @@ No toca el inventario ni las ventas.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QMessageBox, QPushButton
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton
 
 from controllers.pedido_controller import PedidoController
 from interfaz import iconos, tema
@@ -15,6 +15,7 @@ from interfaz.dialogos.pedido import DialogoPedido
 from interfaz.paginas.base import PaginaBase
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 
 class PaginaPedidos(PaginaBase):
@@ -119,7 +120,7 @@ class PaginaPedidos(PaginaBase):
         self.servicio.ejecutar(
             lambda: PedidoController().listar(estado, tipo),
             al_terminar=self.tabla.cargar,
-            al_fallar=lambda m: QMessageBox.warning(self, "Pedidos", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Pedidos", m),
         )
 
     # ------------------------------------------------------------------ acciones
@@ -143,20 +144,20 @@ class PaginaPedidos(PaginaBase):
                 self.window().avisar("Pedido marcado como listo." if not fila["listo"]
                                      else "Pedido de vuelta a pendientes."),
                 self.refrescar()),
-            al_fallar=lambda m: QMessageBox.warning(self, "Pedidos", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Pedidos", m),
         )
 
     def _borrar(self, fila: dict | None) -> None:
         if not fila:
             return
-        if QMessageBox.question(
+        if Mensaje.question(
             self, "Borrar pedido",
             f"¿Borrar el pedido de «{fila['para_quien']}»?",
-        ) != QMessageBox.StandardButton.Yes:
+        ) != Mensaje.StandardButton.Yes:
             return
         self.servicio.ejecutar(
             PedidoController().eliminar, fila["id"],
             al_terminar=lambda _res: (self.window().avisar("Pedido borrado.", "info"), self.refrescar()),
-            al_fallar=lambda m: QMessageBox.warning(self, "Pedidos", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Pedidos", m),
         )
 

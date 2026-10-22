@@ -14,10 +14,8 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QProgressDialog,
-    QPushButton,
-)
+    QPushButton)
 
 from interfaz.dialogos.devolucion import DialogoDevolucion
 from interfaz.widgets.campos import FechaEdit
@@ -28,6 +26,7 @@ from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
+from interfaz.dialogos.mensaje import Mensaje
 
 
 class PaginaFacturas(PaginaBase):
@@ -139,7 +138,7 @@ class PaginaFacturas(PaginaBase):
         if not fila:
             return
         if fila.get("tipo") != "venta" or not fila.get("venta_id"):
-            QMessageBox.information(
+            Mensaje.information(
                 self, "Devolver o anular",
                 "Solo se puede devolver o anular una venta. Elige una fila de tipo «Venta».")
             return
@@ -197,7 +196,7 @@ class PaginaFacturas(PaginaBase):
         self.servicio.ejecutar(
             ReciboController().listar, self._filtros(),
             al_terminar=self.tabla.cargar,
-            al_fallar=lambda m: QMessageBox.warning(self, "Facturas", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Facturas", m),
         )
 
     # ------------------------------------------------------------------ motor
@@ -214,12 +213,12 @@ class PaginaFacturas(PaginaBase):
         self.servicio.ejecutar(
             ReciboController().datos_impresion, fila["numero_crudo"],
             al_terminar=lambda d: self._con_documento(d, fila, imprimir),
-            al_fallar=lambda m: QMessageBox.warning(self, "Recibo", m),
+            al_fallar=lambda m: Mensaje.warning(self, "Recibo", m),
         )
 
     def _con_documento(self, datos: dict, fila: dict, imprimir: bool) -> None:
         if not datos.get("ok"):
-            QMessageBox.warning(self, "Recibo",
+            Mensaje.warning(self, "Recibo",
                                 datos.get("error", "Este recibo no tiene detalle "
                                           "(su venta fue borrada)."))
             return
@@ -234,7 +233,7 @@ class PaginaFacturas(PaginaBase):
         motor.exportar_pdf(
             datos, temporal,
             al_terminar=lambda r: self._previa(r, datos),
-            al_fallar=lambda m: QMessageBox.warning(self, "PDF", m),
+            al_fallar=lambda m: Mensaje.warning(self, "PDF", m),
         )
 
     def _previa(self, ruta_pdf: str, datos: dict) -> None:
@@ -267,7 +266,7 @@ class PaginaFacturas(PaginaBase):
         def siguiente():
             if prog.wasCanceled() or estado["i"] >= len(recibos):
                 prog.close()
-                QMessageBox.information(
+                Mensaje.information(
                     self, "Exportación terminada",
                     f"{estado['i'] - estado['fallos']} PDF en:\n{carpeta}"
                     + (f"\n({estado['fallos']} sin detalle, se saltaron)" if estado["fallos"] else ""))

@@ -24,16 +24,21 @@ import _arnes as arnes
 from _arnes import arrancar_base, revisar
 
 AVISOS: list[tuple[str, str, str]] = []     # (tipo, titulo, texto) de cada QMessageBox
+ORIGINALES: dict = {}                       # los metodos reales de Mensaje, antes de sustituirlos
 ERRORES: list[str] = []                     # excepciones no atrapadas y tareas de fondo que fallaron
 
 
 def _preparar_qt():
     """QApplication, tema, avisos automaticos y captura de errores."""
-    from PySide6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtWidgets import QApplication
+
+    from interfaz.dialogos.mensaje import Mensaje
 
     app = QApplication.instance() or QApplication(sys.argv)
     from interfaz import tema
     tema.aplicar(app)
+    for nombre in ("information", "warning", "critical", "question", "opciones"):
+        ORIGINALES.setdefault(nombre, getattr(Mensaje, nombre))          # los de verdad, para probarlos aparte
 
     def hook(tipo, valor, rastro):
         ERRORES.append(f"{tipo.__name__}: {valor}")
@@ -52,11 +57,11 @@ def _preparar_qt():
             return devuelve
         return staticmethod(_f)
 
-    QMessageBox.information = respuesta("info", QMessageBox.StandardButton.Ok)
-    QMessageBox.warning = respuesta("aviso", QMessageBox.StandardButton.Ok)
-    QMessageBox.critical = respuesta("error", QMessageBox.StandardButton.Ok)
-    QMessageBox.question = respuesta("pregunta", QMessageBox.StandardButton.Yes)
-    QMessageBox.exec = lambda self: 0              # el cuadro "¿ver la factura?" de Vender
+    Mensaje.information = respuesta("info", Mensaje.StandardButton.Ok)
+    Mensaje.warning = respuesta("aviso", Mensaje.StandardButton.Ok)
+    Mensaje.critical = respuesta("error", Mensaje.StandardButton.Ok)
+    Mensaje.question = respuesta("pregunta", Mensaje.StandardButton.Yes)
+    Mensaje.opciones = respuesta("opciones", "")       # «¿ver la factura?», «¿el recibo?»: se contesta que no
     return app
 
 
