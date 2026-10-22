@@ -24,7 +24,7 @@ prueba toca la base de datos real ni las copias de seguridad reales.
 | `caja` | Libreta de caja y conciliación. |
 | `dinero` | 500 operaciones aleatorias reproducibles: deriva 0,0000 pesos entre las fuentes; reparto proporcional exacto. |
 | `semilla` | El inventario inicial se siembra una vez, completo o nada, sin duplicados, y no vuelve tras «Borrar todo». |
-| `seguridad` | Texto con SQL, comillas y caracteres raros; PDF temporales privados; errores sin datos personales. |
+| `seguridad` | Texto con SQL, comillas y caracteres raros; PDF temporales privados; errores sin datos personales; un cierre fatal (fallo nativo) deja su traza en `fallo_nativo.log`. |
 | `rendimiento` | Planes de consulta con índice y el cuadre de inventario con 5.000 productos y 100.000 movimientos. |
 | `actualizador` | El reemplazo de archivos con marcha atrás, sobre una instalación de mentira. |
 | `funcional` | Un día de tienda manejando solo pantallas y diálogos (producto, mercancía, cliente, venta a crédito, abono, devolución, caja), datos incompletos, borrados protegidos, avisos, cuadros de mensaje, la línea de estado del pago, la vista previa de impresiones con datos de ejemplo y las apariencias clara y oscura (paletas completas, contraste de lectura y que todos los apartados abran en cada una) y que las baldosas de color estén en las cabeceras, tarjetas, diálogos y avisos; cambiar de apariencia se aplica al instante sin dejar colores del modo anterior. `DM_CAPTURAS=carpeta` deja una captura PNG por pantalla (sin texto: offscreen no tiene fuentes). |

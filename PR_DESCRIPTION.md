@@ -22,7 +22,7 @@ Rama `audit/integral-v1.2.0` → `main`. 71 commits pequeños, cada corrección 
 
 ## Verificación
 
-- `python tests/todo.py`: 17 suites, 1120 verificaciones, 0 fallos (320 s).
+- `python tests/todo.py`: 17 suites, 1123 verificaciones, 0 fallos (308 s).
 - `ruff`, `bandit -ll`, `pip-audit` y `compileall -W error` limpios.
 - Compilación completa desde un checkout limpio; el `.exe` abre; **instalador ejecutado** (instalar, abrir, desinstalar sin perder datos, reinstalar).
 
