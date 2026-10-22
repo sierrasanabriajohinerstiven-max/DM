@@ -626,6 +626,115 @@ def tema_peligro() -> str:
     return tema.PELIGRO
 
 
+# ============================================================ H9
+def _contraste(a: str, b: str) -> float:
+    """Razon de contraste WCAG entre dos colores #RRGGBB (4,5 es lo minimo para leer texto normal)."""
+    def luz(h: str) -> float:
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    la, lb = sorted((luz(a), luz(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def escenario_h9():
+    """Las dos apariencias (clara y oscura): paletas completas, texto legible y la eleccion se guarda."""
+    _preparar = ui._preparar_qt
+    _preparar()
+    from interfaz import tema
+
+    claro, oscuro = tema._PALETAS["claro"], tema._PALETAS["oscuro"]
+    revisar(set(claro) == set(oscuro), f"las dos paletas definen los mismos colores (difieren: {set(claro) ^ set(oscuro)})")
+    for nombre, p in (("claro", claro), ("oscuro", oscuro)):
+        pares = [
+            ("texto sobre el fondo", p["TEXTO"], p["FONDO"], 7.0),
+            ("texto sobre las tarjetas", p["TEXTO"], p["SUPERFICIE"], 7.0),
+            ("texto suave (ayudas) sobre las tarjetas", p["TEXTO_SUAVE"], p["SUPERFICIE"], 4.5),
+            ("texto suave sobre el fondo", p["TEXTO_SUAVE"], p["FONDO"], 4.5),
+            ("exito sobre su fondo", p["EXITO"], p["EXITO_FONDO"], 4.5),
+            ("advertencia sobre su fondo", p["ADVERTENCIA"], p["ADVERTENCIA_FONDO"], 4.5),
+            ("peligro sobre su fondo", p["PELIGRO"], p["PELIGRO_FONDO"], 4.5),
+            ("texto de la barra lateral", p["LATERAL_TEXTO"], p["LATERAL_FONDO"], 4.5),
+            ("fila activa de la barra lateral", p["LATERAL_TEXTO_ACTIVO"], p["LATERAL_ACTIVO_FONDO"], 7.0),
+            ("blanco sobre el boton principal", "#FFFFFF", p["MARCA"], 4.5),
+            ("blanco sobre el boton de borrar", "#FFFFFF", p["PELIGRO_BOTON"], 4.5),
+        ]
+        for etiqueta, a, b, minimo in pares:
+            c = _contraste(a, b)
+            revisar(c >= minimo, f"{nombre}: {etiqueta} se lee (contraste {c:.1f}, minimo {minimo})")
+        texto_marca = p["MARCA_CLARA"] if nombre == "oscuro" else p["MARCA_PRESION"]
+        revisar(_contraste(texto_marca, p["SUPERFICIE"]) >= 4.5, f"{nombre}: los enlaces azules se leen sobre las tarjetas ({_contraste(texto_marca, p['SUPERFICIE']):.1f})")
+
+    # la eleccion se guarda y se lee
+    entorno = os.environ.pop("DM_APARIENCIA", None)
+    try:
+        revisar(tema.modo_guardado() == "claro", "sin elegir nada, DM abre en modo claro")
+        tema.guardar_modo("oscuro")
+        revisar(tema.modo_guardado() == "oscuro" and tema.ARCHIVO_APARIENCIA.read_text(encoding="utf-8") == "oscuro",
+                "elegir «oscuro» queda guardado en la carpeta de datos")
+        tema.guardar_modo("auto")
+        revisar(tema.modo_guardado() == "auto", "y «como Windows» tambien")
+        try:
+            tema.guardar_modo("morado")
+            invalido = False
+        except ValueError:
+            invalido = True
+        revisar(invalido and tema.modo_guardado() == "auto", "un modo inventado se rechaza y no cambia lo guardado")
+        tema.ARCHIVO_APARIENCIA.write_text("basura", encoding="utf-8")
+        revisar(tema.modo_guardado() == "claro", "un archivo dañado se ignora (vuelve al claro)")
+    finally:
+        tema.ARCHIVO_APARIENCIA.unlink(missing_ok=True)
+        if entorno is not None:
+            os.environ["DM_APARIENCIA"] = entorno
+
+    # la pantalla de Configuracion lo ofrece y lo guarda
+    app, v = _abrir()
+    conf = _pagina(v, "configuracion")
+    revisar(set(conf._botones_apariencia) == {"claro", "oscuro", "auto"} and conf._botones_apariencia["claro"].isChecked(),
+            "Configuracion ofrece Claro / Oscuro / Como Windows, con el actual marcado")
+    conf._botones_apariencia["oscuro"].click()
+    revisar(tema.modo_guardado() == "oscuro", "elegir Oscuro en la pantalla lo guarda")
+    flotantes = [w.text() for w in v._gestor_avisos._vivos if w.isVisible()]
+    revisar(len(flotantes) == 1 and "vuelve a abrir" in flotantes[0], f"y avisa que se nota al reabrir ({flotantes})")
+    tema.ARCHIVO_APARIENCIA.unlink(missing_ok=True)
+    revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    v.close()
+    ui.asentar()
+
+
+# ============================================================ H10
+def escenario_h10():
+    """La ventana completa abre y todos los apartados cargan en CADA apariencia (no solo en la de siempre)."""
+    import subprocess
+
+    raiz = str(Path(__file__).resolve().parents[1])
+    lineas = [
+        "import os, sys, time",
+        "os.environ['QT_QPA_PLATFORM'] = 'offscreen'",
+        f"sys.path.insert(0, {raiz!r})",
+        "import interfaz.app",
+        "from PySide6.QtWidgets import QApplication",
+        "app = QApplication(sys.argv)",
+        "from interfaz import tema",
+        "tema.aplicar(app)",
+        "from database.db import init_db",
+        "init_db()",
+        "from interfaz.ventana_principal import VentanaPrincipal",
+        "v = VentanaPrincipal(); v.show()",
+        "for pid in list(v._por_id):",
+        "    v.mostrar(pid)",
+        "    t = time.time()",
+        "    while time.time() - t < 0.4: app.processEvents()",
+        "print('MODO', tema.MODO, 'PAGINAS', len(v._por_id))",
+    ]
+    codigo = chr(10).join(lineas)
+    for modo in ("claro", "oscuro"):
+        entorno = {**os.environ, "DM_APARIENCIA": modo}
+        r = subprocess.run([sys.executable, "-c", codigo], env=entorno, capture_output=True, text=True, timeout=120, check=False)
+        revisar(r.returncode == 0 and f"MODO {modo}" in r.stdout and not r.stderr.strip(),
+                f"modo {modo}: la ventana abre y recorre todos los apartados ({r.stdout.strip()[-40:]} {r.stderr.strip()[-120:]})")
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
@@ -635,6 +744,8 @@ ESCENARIOS = {
     "h6": ("H6  Vista previa de impresiones con datos de ejemplo", escenario_h6),
     "h7": ("H7  Nada que imprimir: aviso flotante", escenario_h7),
     "h8": ("H8  Cuadros de mensaje y linea de estado del pago", escenario_h8),
+    "h9": ("H9  Apariencia clara y oscura: legibilidad y eleccion", escenario_h9),
+    "h10": ("H10 Todos los apartados abren en cada apariencia", escenario_h10),
 }
 
 if __name__ == "__main__":

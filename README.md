@@ -39,6 +39,13 @@ temporal que se borra al terminar. Qué cubre cada una, en [docs/pruebas.md](doc
 Las pruebas de interfaz usan el modo `offscreen` de Qt (no abren ventanas) y **no
 verifican el aspecto visual ni la impresión real**.
 
+## Apariencia
+
+DM abre en modo **claro** (estilo Mac). En *Configuración → Apariencia* se elige Claro, Oscuro o
+«Como Windows»; la elección queda en `apariencia.txt` dentro de la carpeta de datos y se nota al volver
+a abrir el programa. Todos los colores salen de `interfaz/tema.py` (dos paletas completas). Las
+impresiones (facturas, recibos y listados) no cambian con la apariencia.
+
 Para el análisis estático (lo mismo que corre el CI):
 
 ```bat
