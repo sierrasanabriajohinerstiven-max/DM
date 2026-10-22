@@ -33,7 +33,7 @@ import config
 #
 # El modo se lee UNA vez, al abrir DM (todas las pantallas arman sus colores con estas
 # constantes): de la variable DM_APARIENCIA (pruebas) o del archivo `apariencia.txt` de la
-# carpeta de datos, que escribe Configuración. Valores: «claro», «oscuro» o «auto» (el de Windows).
+# carpeta de datos, que escribe Configuración. Valores: «claro», «oscuro» (por defecto) o «auto» (el de Windows).
 
 ARCHIVO_APARIENCIA = config.DATA_DIR / "apariencia.txt"
 MODOS = ("claro", "oscuro", "auto")
@@ -53,14 +53,14 @@ def _windows_en_oscuro() -> bool:
 
 
 def modo_guardado() -> str:
-    """Lo que eligió la persona: «claro», «oscuro» o «auto» (por defecto, claro)."""
+    """Lo que eligió la persona: «claro», «oscuro» o «auto» (por defecto, oscuro)."""
     elegido = os.environ.get("DM_APARIENCIA", "")
     if elegido not in MODOS:
         try:
             elegido = ARCHIVO_APARIENCIA.read_text(encoding="utf-8").strip()
         except OSError:
             elegido = ""
-    return elegido if elegido in MODOS else "claro"
+    return elegido if elegido in MODOS else "oscuro"
 
 
 def guardar_modo(modo: str) -> None:

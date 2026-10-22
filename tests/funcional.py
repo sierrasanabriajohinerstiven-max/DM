@@ -668,7 +668,7 @@ def escenario_h9():
     # la eleccion se guarda y se lee
     entorno = os.environ.pop("DM_APARIENCIA", None)
     try:
-        revisar(tema.modo_guardado() == "claro", "sin elegir nada, DM abre en modo claro")
+        revisar(tema.modo_guardado() == "oscuro", "sin elegir nada, DM abre en modo oscuro")
         tema.guardar_modo("oscuro")
         revisar(tema.modo_guardado() == "oscuro" and tema.ARCHIVO_APARIENCIA.read_text(encoding="utf-8") == "oscuro",
                 "elegir «oscuro» queda guardado en la carpeta de datos")
@@ -681,7 +681,7 @@ def escenario_h9():
             invalido = True
         revisar(invalido and tema.modo_guardado() == "auto", "un modo inventado se rechaza y no cambia lo guardado")
         tema.ARCHIVO_APARIENCIA.write_text("basura", encoding="utf-8")
-        revisar(tema.modo_guardado() == "claro", "un archivo dañado se ignora (vuelve al claro)")
+        revisar(tema.modo_guardado() == "oscuro", "un archivo dañado se ignora (vuelve al oscuro)")
     finally:
         tema.ARCHIVO_APARIENCIA.unlink(missing_ok=True)
         if entorno is not None:
@@ -690,10 +690,10 @@ def escenario_h9():
     # la pantalla de Configuracion lo ofrece y lo guarda
     app, v = _abrir()
     conf = _pagina(v, "configuracion")
-    revisar(set(conf._botones_apariencia) == {"claro", "oscuro", "auto"} and conf._botones_apariencia["claro"].isChecked(),
+    revisar(set(conf._botones_apariencia) == {"claro", "oscuro", "auto"} and conf._botones_apariencia["oscuro"].isChecked(),
             "Configuracion ofrece Claro / Oscuro / Como Windows, con el actual marcado")
-    conf._botones_apariencia["oscuro"].click()
-    revisar(tema.modo_guardado() == "oscuro", "elegir Oscuro en la pantalla lo guarda")
+    conf._botones_apariencia["claro"].click()
+    revisar(tema.modo_guardado() == "claro", "elegir Claro en la pantalla lo guarda")
     flotantes = [w.text() for w in v._gestor_avisos._vivos if w.isVisible()]
     revisar(len(flotantes) == 1 and "vuelve a abrir" in flotantes[0], f"y avisa que se nota al reabrir ({flotantes})")
     tema.ARCHIVO_APARIENCIA.unlink(missing_ok=True)
