@@ -12,14 +12,10 @@ from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabe
 from shiboken6 import isValid
 
 from interfaz import tema
+from interfaz.widgets.baldosa import Baldosa
 
-# tipo -> (símbolo, color del símbolo, fondo del círculo)
-_ESTILOS = {
-    "ok": ("✓", tema.EXITO, tema.EXITO_FONDO),
-    "info": ("i", tema.TEXTO_MARCA, tema.MARCA_SUAVE),
-    "aviso": ("!", tema.ADVERTENCIA, tema.ADVERTENCIA_FONDO),
-    "error": ("×", tema.PELIGRO, tema.PELIGRO_FONDO),
-}
+# tipo -> baldosa (el mismo ícono de color de la barra lateral)
+_BALDOSAS = {"ok": "check", "info": "info", "aviso": "alerta", "error": "error"}
 
 ANCHO_AVISO = 340
 MAXIMO_SIMULTANEOS = 3
@@ -28,7 +24,6 @@ MAXIMO_SIMULTANEOS = 3
 class _Toast(QFrame):
     def __init__(self, texto: str, tipo: str, parent: QWidget):
         super().__init__(parent)
-        simbolo, color, fondo = _ESTILOS.get(tipo, _ESTILOS["info"])
         self.setObjectName("aviso")
         self.setStyleSheet(
             f"QFrame#aviso {{ background: {tema.SUPERFICIE_2}; border: 1px solid {tema.BORDE_FUERTE};"
@@ -36,11 +31,7 @@ class _Toast(QFrame):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 12, 18, 12)
         lay.setSpacing(12)
-        icono = QLabel(simbolo)
-        icono.setFixedSize(30, 30)
-        icono.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icono.setStyleSheet(f"background: {fondo}; color: {color}; border: 1px solid {color};"
-                            "border-radius: 15px; font-size: 13pt; font-weight: 700;")
+        icono = Baldosa(_BALDOSAS.get(tipo, "info"), 32)
         lay.addWidget(icono, 0, Qt.AlignmentFlag.AlignTop)
         self._texto = QLabel(texto)
         self._texto.setWordWrap(True)

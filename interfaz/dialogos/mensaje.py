@@ -29,15 +29,10 @@ from PySide6.QtWidgets import (
 )
 
 from interfaz import tema
+from interfaz.widgets.baldosa import Baldosa
 
-# tipo -> (símbolo, color del símbolo, fondo del círculo)
-_ICONOS = {
-    "info": ("i", tema.TEXTO_MARCA, tema.MARCA_SUAVE),
-    "aviso": ("!", tema.ADVERTENCIA, tema.ADVERTENCIA_FONDO),
-    "error": ("×", tema.PELIGRO, tema.PELIGRO_FONDO),
-    "pregunta": ("?", tema.TEXTO_MARCA, tema.MARCA_SUAVE),
-    "ok": ("✓", tema.EXITO, tema.EXITO_FONDO),
-}
+# tipo -> baldosa (el mismo ícono de color de la barra lateral)
+_BALDOSAS = {"info": "info", "aviso": "alerta", "error": "error", "pregunta": "pregunta", "ok": "check"}
 
 # Lo que se borra o se pierde: el botón de confirmar va en rojo y Enter elige la salida segura.
 _DESTRUCTIVAS = {
@@ -80,14 +75,7 @@ class Mensaje(QDialog):
         lay.setSpacing(10)
         lay.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
-        simbolo, color, fondo = _ICONOS.get(tipo, _ICONOS["info"])
-        circulo = QLabel(simbolo)
-        circulo.setObjectName("iconoMensaje")
-        circulo.setFixedSize(58, 58)
-        circulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        circulo.setStyleSheet(
-            f"background: {fondo}; color: {color}; border: 2px solid {color}; border-radius: 29px;"
-            "font-size: 24pt; font-weight: 700;")
+        circulo = Baldosa(_BALDOSAS.get(tipo, "info"), 64)
         lay.addWidget(circulo, 0, Qt.AlignmentFlag.AlignHCenter)
         lay.addSpacing(6)
 
