@@ -436,12 +436,79 @@ def escenario_h5():
     ui.asentar()
 
 
+# ============================================================ H6
+def escenario_h6():
+    """Configuracion > «Ver como salen las impresiones»: cada documento se ve con la tienda VACIA."""
+    app, v = _abrir()
+    from controllers.cliente_controller import ClienteController
+    from controllers.deuda_controller import DeudaController
+    from controllers.producto_controller import ProductoController
+    from controllers.recibo_controller import ReciboController
+    from controllers.venta_controller import VentaController
+    from database.db import SessionLocal
+    from interfaz import muestras_impresion as mi
+    from models.recibo import Recibo
+    from models.venta import Venta
+
+    conf = _pagina(v, "configuracion")
+    revisar(set(conf._botones_muestra) == {c for c, _, _ in mi.DOCUMENTOS} and len(mi.DOCUMENTOS) == 6,
+            f"la pantalla ofrece un boton por documento ({sorted(conf._botones_muestra)})")
+
+    def _estado():
+        with SessionLocal() as s:
+            return s.query(Venta).count(), s.query(Recibo).count()
+
+    antes = _estado()
+    vistas = {}
+
+    def guion(dlg):
+        from PySide6.QtPdf import QPdfDocument
+
+        doc = QPdfDocument()
+        doc.load(dlg._ruta)
+        vistas[len(vistas)] = (Path(dlg._ruta).exists(), doc.pageCount(), dlg.windowTitle())
+
+    for clave, _, _ in mi.DOCUMENTOS:
+        GUIONES.append(guion)
+        n = len(vistas)
+        conf._botones_muestra[clave].click()
+        revisar(ui.esperar(lambda n=n: len(vistas) > n, 60), f"«{clave}»: se abre la vista previa con la base vacia")
+        ui.asentar()
+    revisar(all(ok and paginas >= 1 for ok, paginas, _ in vistas.values()),
+            f"los 6 PDF existen y tienen paginas ({list(vistas.values())})")
+    revisar(_estado() == antes == (0, 0), f"ver ejemplos no guarda ventas ni gasta numeros de recibo ({antes} -> {_estado()})")
+    revisar(not GUIONES, "no sobro ni falto ningun dialogo")
+
+    # el ejemplo tiene EXACTAMENTE los campos que la factura y el recibo reales
+    pc = ProductoController()
+    pc.crear("A", "Arroz", 1000, 50, "unidad", 1, None, None, [])
+    cli = ClienteController().crear({"nombre": "Ana", "telefono": "300"})["id"]
+    real = VentaController().crear_venta_directa(cli, 1000, 0, [
+        {"producto_id": pc.listar_dict()[0]["id"], "cantidad": 3, "precio_unitario": 1000, "factor_presentacion": 1}])
+    f_real = VentaController().datos_factura(real["venta_id"])
+    f_ej = mi.datos_factura_ejemplo()
+    revisar(set(f_real) == set(f_ej) and set(f_real["cliente"]) == set(f_ej["cliente"])
+            and set(f_real["items"][0]) == set(f_ej["items"][0]) and set(f_real["fecha"]) == set(f_ej["fecha"]),
+            f"la factura de ejemplo tiene los mismos campos que una real (sobran {set(f_ej) ^ set(f_real)})")
+    abono = DeudaController().registrar_abono_general(cli, 500)
+    r_real = ReciboController().datos_abono_cliente(abono["abono_id"])
+    r_ej = mi.datos_recibo_ejemplo()
+    revisar(set(r_real) == set(r_ej) and set(r_real["abonos"][0]) == set(r_ej["abonos"][0]),
+            f"el recibo de ejemplo tiene los mismos campos que uno real ({set(r_ej) ^ set(r_real)})")
+    revisar(f_ej["consecutivo"] == "0000" and r_ej["consecutivo"] == "0000" and "ejemplo" in f_ej["cliente"]["nombre"].lower(),
+            "y se nota que es un ejemplo (numero 0000, cliente de ejemplo)")
+    _sin_avisos_de_error("vista previa de ejemplos")
+    v.close()
+    ui.asentar()
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
     "h3": ("H3  Borrar: protege lo que tiene historial", escenario_h3),
     "h4": ("H4  Avisos verdes consecutivos", escenario_h4),
     "h5": ("H5  Avisos simultaneos sin taparse", escenario_h5),
+    "h6": ("H6  Vista previa de impresiones con datos de ejemplo", escenario_h6),
 }
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ prueba toca la base de datos real ni las copias de seguridad reales.
 | `seguridad` | Texto con SQL, comillas y caracteres raros; PDF temporales privados; errores sin datos personales. |
 | `rendimiento` | Planes de consulta con índice y el cuadre de inventario con 5.000 productos y 100.000 movimientos. |
 | `actualizador` | El reemplazo de archivos con marcha atrás, sobre una instalación de mentira. |
-| `funcional` | Un día de tienda manejando solo pantallas y diálogos (producto, mercancía, cliente, venta a crédito, abono, devolución, caja), datos incompletos, borrados protegidos y avisos. `DM_CAPTURAS=carpeta` deja una captura PNG por pantalla (sin texto: offscreen no tiene fuentes). |
+| `funcional` | Un día de tienda manejando solo pantallas y diálogos (producto, mercancía, cliente, venta a crédito, abono, devolución, caja), datos incompletos, borrados protegidos, avisos y la vista previa de impresiones con datos de ejemplo. `DM_CAPTURAS=carpeta` deja una captura PNG por pantalla (sin texto: offscreen no tiene fuentes). |
 | `interfaz` | La ventana completa en modo `offscreen`: abrir los 10 apartados, vender (con doble clic), devolver, editar un producto vendido. |
 
 ## Lo que las pruebas NO cubren
