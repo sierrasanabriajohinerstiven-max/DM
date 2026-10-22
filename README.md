@@ -43,7 +43,7 @@ verifican el aspecto visual ni la impresión real**.
 
 DM abre en modo **oscuro**. En *Configuración → Apariencia* se elige Claro, Oscuro o
 «Como Windows»; la elección queda en `apariencia.txt` dentro de la carpeta de datos y se aplica en el momento, sin cerrar el programa.
-a abrir el programa. Todos los colores salen de `interfaz/tema.py` (dos paletas completas). Las
+Todos los colores salen de `interfaz/tema.py` (dos paletas completas). Las
 impresiones (facturas, recibos y listados) no cambian con la apariencia.
 
 Para el análisis estático (lo mismo que corre el CI):
