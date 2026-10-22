@@ -11,6 +11,7 @@ from datetime import datetime
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -85,6 +86,33 @@ class PaginaConfiguracion(PaginaBase):
             acciones, etiqueta=lambda f: f"Copia del {f['fecha']}  ({f['tipo_etiqueta']})")
         self.contenido.addWidget(self._barra)
 
+        # ---- apariencia: claro, oscuro o el de Windows ----
+        apariencia = QFrame()
+        apariencia.setObjectName("tarjeta")
+        al = QVBoxLayout(apariencia)
+        al.setContentsMargins(16, 14, 16, 14)
+        titulo_a = QLabel("Apariencia")
+        titulo_a.setStyleSheet("font-weight: 700;")
+        al.addWidget(titulo_a)
+        ayuda_a = QLabel("Cómo se ve DM. El cambio se nota al cerrar y volver a abrir el programa.")
+        ayuda_a.setObjectName("ayuda")
+        ayuda_a.setWordWrap(True)
+        al.addWidget(ayuda_a)
+        fila_a = QHBoxLayout()
+        self._botones_apariencia = {}
+        grupo_a = QButtonGroup(self)
+        for clave, texto in (("claro", "Claro"), ("oscuro", "Oscuro"), ("auto", "Como Windows")):
+            b = QPushButton(texto)
+            b.setCheckable(True)
+            b.setChecked(clave == tema.modo_guardado())
+            b.clicked.connect(lambda _=False, k=clave: self._elegir_apariencia(k))
+            grupo_a.addButton(b)
+            self._botones_apariencia[clave] = b
+            fila_a.addWidget(b)
+        fila_a.addStretch(1)
+        al.addLayout(fila_a)
+        self.contenido.addWidget(apariencia)
+
         # ---- vista previa de las impresiones (con datos de ejemplo) ----
         muestras = QFrame()
         muestras.setObjectName("tarjeta")
@@ -143,6 +171,14 @@ class PaginaConfiguracion(PaginaBase):
         self.contenido.addWidget(version)
 
     # ------------------------------------------------------------------ muestras
+
+    def _elegir_apariencia(self, modo: str) -> None:
+        try:
+            tema.guardar_modo(modo)
+        except OSError as e:
+            Mensaje.warning(self, "Apariencia", f"No se pudo guardar la elección: {e}")
+            return
+        self.window().avisar("Listo. Cierra y vuelve a abrir DM para ver la nueva apariencia.", "info")
 
     def _asegurar_motor(self):
         if getattr(self, "_motor", None) is None:
