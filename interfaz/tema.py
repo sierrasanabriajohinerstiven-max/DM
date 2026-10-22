@@ -69,8 +69,8 @@ def guardar_modo(modo: str) -> None:
     ARCHIVO_APARIENCIA.write_text(modo, encoding="utf-8")
 
 
-def _modo_efectivo() -> str:
-    m = modo_guardado()
+def _modo_efectivo(elegido: str | None = None) -> str:
+    m = elegido if elegido in MODOS else modo_guardado()
     return ("oscuro" if _windows_en_oscuro() else "claro") if m == "auto" else m
 
 
@@ -603,7 +603,8 @@ def aplicar(app: QApplication) -> None:
     """Deja la QApplication con la paleta, la fuente y la hoja de estilo."""
     # Fusion es la base (predecible en cualquier Windows, ignora el tema del
     # SO); se envuelve en _EstiloFlechas para modernizar solo los triángulos.
-    app.setStyle(_EstiloFlechas(QStyleFactory.create("Fusion")))
+    if not isinstance(app.style(), _EstiloFlechas):
+        app.setStyle(_EstiloFlechas(QStyleFactory.create("Fusion")))
     app.setPalette(_palette())
     app.setFont(fuente())
     app.setStyleSheet(qss())
@@ -620,3 +621,26 @@ def color_texto_barra_titulo_win32() -> int:
     """El texto de la barra de título: blanco sobre oscuro, casi negro sobre claro (COLORREF)."""
     c = QColor(TEXTO if not OSCURO else "#FFFFFF")
     return (c.blue() << 16) | (c.green() << 8) | c.red()
+
+
+def recargar(elegido: str | None = None) -> None:
+    """Vuelve a calcular todos los colores con la apariencia elegida, sin reiniciar DM.
+
+    Después hay que llamar a `aplicar(app)` y volver a armar las pantallas (cada una arma sus
+    colores al crearse), que es lo que hace `VentanaPrincipal.aplicar_apariencia`.
+    """
+    global MODO, OSCURO, _P, PALETA_MARCA, SEMAFORO
+    MODO = _modo_efectivo(elegido)
+    OSCURO = MODO == "oscuro"
+    _P = _PALETAS[MODO]
+    g = globals()
+    for nombre in _PALETAS["oscuro"]:
+        g[nombre] = _P[nombre]
+    g["TEXTO_MARCA"] = _P["MARCA_CLARA"] if OSCURO else _P["MARCA_PRESION"]
+    PALETA_MARCA = (_P["MARCA"], _P["MARCA_CLARA"], _P["MARCA_PRESION"], _P["MARCA_SUAVE"], _P["MARCA_OSCURA"])
+    SEMAFORO = {
+        "vencida": _P["PELIGRO"],
+        "rojo": "#F87171" if OSCURO else "#E5484D",
+        "naranja": "#F5A742" if OSCURO else "#D97A06",
+        "verde": _P["EXITO"],
+    }

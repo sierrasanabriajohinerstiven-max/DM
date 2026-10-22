@@ -75,6 +75,7 @@ class PaginaConfiguracion(PaginaBase):
             vacio="Todavía no hay copias de seguridad.",
             id_tabla="copias",
             icono_vacio="copia",
+            vacio_compacto=True,
         )
         acciones = [
             ("Restaurar esta copia", self._restaurar),
@@ -95,7 +96,7 @@ class PaginaConfiguracion(PaginaBase):
         al = QVBoxLayout(apariencia)
         al.setContentsMargins(16, 14, 16, 14)
         al.addLayout(fila_titulo("paleta", "Apariencia"))
-        ayuda_a = QLabel("Cómo se ve DM. El cambio se nota al cerrar y volver a abrir el programa.")
+        ayuda_a = QLabel("Cómo se ve DM. El cambio se aplica en el momento.")
         ayuda_a.setObjectName("ayuda")
         ayuda_a.setWordWrap(True)
         al.addWidget(ayuda_a)
@@ -170,12 +171,12 @@ class PaginaConfiguracion(PaginaBase):
     # ------------------------------------------------------------------ muestras
 
     def _elegir_apariencia(self, modo: str) -> None:
+        if modo == tema.modo_guardado():
+            return
         try:
-            tema.guardar_modo(modo)
+            self.window().aplicar_apariencia(modo)
         except OSError as e:
             Mensaje.warning(self, "Apariencia", f"No se pudo guardar la elección: {e}")
-            return
-        self.window().avisar("Listo. Cierra y vuelve a abrir DM para ver la nueva apariencia.", "info")
 
     def _asegurar_motor(self):
         if getattr(self, "_motor", None) is None:

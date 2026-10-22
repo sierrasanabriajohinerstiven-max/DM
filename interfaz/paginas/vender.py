@@ -637,15 +637,18 @@ class PaginaVender(PaginaBase):
             self._efectivo.setValue(objetivo)
             self._efectivo.blockSignals(False)
 
-    _COLORES_ESTADO = {
-        "ok": (tema.EXITO_FONDO, tema.EXITO),
-        "aviso": (tema.ADVERTENCIA_FONDO, tema.ADVERTENCIA),
-        "peligro": (tema.PELIGRO_FONDO, tema.PELIGRO),
-    }
+    @staticmethod
+    def _colores_estado() -> dict:
+        """Se piden al usarlos (no al importar): cambian si la persona cambia de apariencia."""
+        return {
+            "ok": (tema.EXITO_FONDO, tema.EXITO),
+            "aviso": (tema.ADVERTENCIA_FONDO, tema.ADVERTENCIA),
+            "peligro": (tema.PELIGRO_FONDO, tema.PELIGRO),
+        }
 
     def _estado(self, texto: str, nivel: str) -> None:
         """La línea de estado del pago, como una etiqueta de color (y oculta si no hay nada que decir)."""
-        fondo, color = self._COLORES_ESTADO[nivel]
+        fondo, color = self._colores_estado()[nivel]
         self._lbl_estado.setText(texto)
         self._lbl_estado.setVisible(bool(texto))
         self._lbl_estado.setStyleSheet(

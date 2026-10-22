@@ -10,7 +10,7 @@ import logging
 
 from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QStackedWidget, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
 from interfaz import avisos as _avisos
 from interfaz import tema
@@ -224,6 +224,30 @@ class VentanaPrincipal(QMainWindow):
         pagina = self.paginas.currentWidget()
         if hasattr(pagina, "accion_nueva"):
             pagina.accion_nueva()
+
+    # --------------------------------------------------------------- apariencia
+
+    _vigente = None          # la ventana en uso tras un cambio de apariencia (para que nadie la recoja)
+
+    def aplicar_apariencia(self, modo: str) -> None:
+        """Cambia entre claro y oscuro AHORA, sin cerrar DM: recalcula los colores, vuelve a poner la
+        hoja de estilo y abre una ventana nueva (con los colores nuevos) en el mismo apartado y lugar."""
+        tema.guardar_modo(modo)
+        tema.recargar(modo)
+        app = QApplication.instance()
+        tema.aplicar(app)
+        actual = next((i for i, k in self._por_id.items() if k == self.paginas.currentIndex()), "inicio")
+        nueva = VentanaPrincipal()
+        nueva.setGeometry(self.geometry())
+        if self.isMaximized():
+            nueva.showMaximized()
+        else:
+            nueva.show()
+        nueva.mostrar(actual)
+        nueva.avisar("Apariencia cambiada.", "ok")
+        VentanaPrincipal._vigente = nueva
+        self.hide()
+        QTimer.singleShot(0, self.close)         # no se cierra desde el clic de uno de sus propios botones
 
     # --------------------------------------------------------------- navegación
 
