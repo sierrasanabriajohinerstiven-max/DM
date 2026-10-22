@@ -10,7 +10,7 @@ Base de datos real del usuario: **no se tocó** (se comprobó su tamaño y fecha
 pasaban), un CI que no compilaba `facturas/` ni `tests/`, ninguna prueba de interfaz, migraciones,
 respaldos, actualizador ni impresión, y sin forma de corregir una factura mal hecha.
 
-**Estado final.** 17 suites, **1051 verificaciones, 0 fallos** (290 s, `python tests/todo.py`);
+**Estado final.** 17 suites, **1091 verificaciones, 0 fallos** (280 s, `python tests/todo.py`);
 `ruff`, `bandit` (media/alta), `pip-audit` y `compileall -W error` limpios; el programa se compila
 desde un checkout limpio (ejecutable 402 MB, actualizador 281 MB, instalador 125 MB), el `.exe` abre,
 y el instalador se ejecutó de verdad (instalar, abrir, desinstalar sin perder datos, reinstalar).
@@ -83,7 +83,7 @@ dashboard (K5); contenido, paginación (24/25/60 líneas) y escape de la factura
 
 ## C. Pruebas ejecutadas
 
-`python tests/todo.py` (cada escenario en su proceso, base temporal): **17 suites, 1051 verificaciones, 0 fallos, 290 s**.
+`python tests/todo.py` (cada escenario en su proceso, base temporal): **17 suites, 1091 verificaciones, 0 fallos, 280 s**.
 
 | Suite | Verificaciones | Suite | Verificaciones |
 |-------|---:|-------|---:|

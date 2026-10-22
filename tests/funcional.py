@@ -735,6 +735,73 @@ def escenario_h10():
                 f"modo {modo}: la ventana abre y recorre todos los apartados ({r.stdout.strip()[-40:]} {r.stderr.strip()[-120:]})")
 
 
+# ============================================================ H11
+def escenario_h11():
+    """El diseño de las baldosas de color esta en TODA la aplicacion: cabeceras, tarjetas, diálogos y avisos."""
+    app, v = _abrir()
+    from PySide6.QtWidgets import QDialog
+
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+    from interfaz import iconos
+    from interfaz.dialogos.caja import DialogoApunte
+    from interfaz.dialogos.cliente import DialogoCliente, DialogoHistorialCliente
+    from interfaz.dialogos.devolucion import DialogoDevolucion
+    from interfaz.dialogos.fiado import DialogoAbono, DialogoFiadoCliente
+    from interfaz.dialogos.inventario import DialogoMovimientos, DialogoProducto, DialogoStock
+    from interfaz.dialogos.mensaje import Mensaje
+    from interfaz.dialogos.pedido import DialogoPedido
+    from interfaz.widgets.baldosa import Baldosa
+
+    # cada apartado tiene su baldosa en la cabecera, con su color propio (no el gris por defecto)
+    for pid in v._por_id:
+        pag = _pagina(v, pid)
+        revisar(pag.icono in iconos._TRAZOS and pag.icono in iconos._COLOR_BALDOSA, f"{pid}: tiene ícono y color propios ({pag.icono!r})")
+        revisar(any(isinstance(w, Baldosa) and w.nombre == pag.icono for w in pag.findChildren(Baldosa)),
+                f"{pid}: la cabecera muestra su baldosa")
+    inicio = _pagina(v, "inicio")
+    nombres = sorted(w.nombre for w in inicio.findChildren(Baldosa))
+    revisar({"dinero", "fiado", "inventario", "alerta", "facturas", "tendencia"} <= set(nombres),
+            f"Inicio: las tres cifras y las tres tarjetas llevan su baldosa ({nombres})")
+    revisar(inicio._btn_vender.objectName() == "botonVender", "y el boton VENDER es el verde de Vender")
+    conf = _pagina(v, "configuracion")
+    revisar({"paleta", "imprimir", "alerta"} <= {w.nombre for w in conf.findChildren(Baldosa)}, "Configuracion: cada seccion lleva su baldosa")
+
+    # los dialogos
+    pc = ProductoController()
+    pc.crear("A", "Arroz", 3800, 20, "unidad", 5, None, None, [])
+    prod = pc.listar_dict()[0]
+    ana = ClienteController().crear({"nombre": "Ana", "telefono": "300"})["id"]
+    venta = VentaController().crear_venta_directa(ana, 1000, 0, [
+        {"producto_id": prod["id"], "cantidad": 2, "precio_unitario": 3800, "factor_presentacion": 1}])["venta_id"]
+    dialogos = {
+        "clientes": [DialogoCliente(None, v), DialogoHistorialCliente({"id": ana, "nombre": "Ana"}, [], v)],
+        "inventario": [DialogoProducto(v.servicio, prod, v), DialogoStock(prod, "produccion", v), DialogoMovimientos(prod, [], v)],
+        "caja": [DialogoApunte("entra", None, v)],
+        "facturas": [DialogoDevolucion(venta, v.servicio, v)],
+        "fiado": [DialogoAbono("Abono", "Ana debe", 1000, v), DialogoFiadoCliente(v.servicio, {"id": ana, "nombre": "Ana", "monto": 1000}, False, lambda: None, v)],
+        "pedidos": [DialogoPedido(None, v)],
+    }
+    for icono, lista in dialogos.items():
+        for d in lista:
+            revisar(isinstance(d, QDialog) and any(isinstance(w, Baldosa) and w.nombre == icono for w in d.findChildren(Baldosa)),
+                    f"{type(d).__name__}: abre con la baldosa de «{icono}» y su título")
+            d.close()
+    # avisos y cuadros de mensaje
+    v.avisar("Listo", "ok")
+    v.avisar("Ojo", "aviso")
+    tipos = sorted(w.nombre for w in v._gestor_avisos._vivos[0].findChildren(Baldosa) + v._gestor_avisos._vivos[1].findChildren(Baldosa))
+    revisar(tipos == ["alerta", "check"], f"los avisos flotantes llevan baldosa segun su tipo ({tipos})")
+    for tipo, esperado in (("info", "info"), ("aviso", "alerta"), ("error", "error"), ("pregunta", "pregunta"), ("ok", "check")):
+        m = Mensaje(v, tipo, "T", "x")
+        revisar([w.nombre for w in m.findChildren(Baldosa)] == [esperado], f"cuadro de mensaje «{tipo}»: baldosa «{esperado}»")
+        m.close()
+    revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    v.close()
+    ui.asentar()
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
@@ -746,6 +813,7 @@ ESCENARIOS = {
     "h8": ("H8  Cuadros de mensaje y linea de estado del pago", escenario_h8),
     "h9": ("H9  Apariencia clara y oscura: legibilidad y eleccion", escenario_h9),
     "h10": ("H10 Todos los apartados abren en cada apariencia", escenario_h10),
+    "h11": ("H11 Baldosas de color en toda la aplicacion", escenario_h11),
 }
 
 if __name__ == "__main__":
