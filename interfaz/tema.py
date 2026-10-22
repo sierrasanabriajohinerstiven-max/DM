@@ -93,7 +93,8 @@ LATERAL_TEXTO_TENUE = "#5E6A82"
 # Tipografía
 # ─────────────────────────────────────────────────────────────────────────────
 
-FUENTES = ["Segoe UI", "Inter", "Roboto", "Arial", "sans-serif"]
+# «Segoe UI Variable» es la fuente de Windows 11, la más parecida a la de Mac; si no está, la de siempre.
+FUENTES = ["Segoe UI Variable Text", "Segoe UI", "Inter", "Roboto", "Arial", "sans-serif"]
 
 TAMANO_BASE = 11        # pt
 TAMANO_TITULO = 20      # pt
@@ -148,6 +149,11 @@ def _palette() -> QPalette:
     return p
 
 
+def _degradado(arriba: str, abajo: str) -> str:
+    """Un degradado vertical muy suave: da relieve sin recargar (el estilo de los botones de Mac)."""
+    return f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {arriba}, stop:1 {abajo})"
+
+
 def qss() -> str:
     """Hoja de estilo de toda la app. Un solo bloque, sin animaciones.
 
@@ -173,29 +179,29 @@ def qss() -> str:
 
     /* ---- Botones ---- */
     QPushButton {{
-        background: {SUPERFICIE};
+        background: {_degradado(SUPERFICIE_2, SUPERFICIE)};
         border: 1px solid {BORDE_FUERTE};
-        border-radius: 8px;
-        padding: 8px 15px;
+        border-radius: 10px;
+        padding: 9px 18px;
         min-height: 18px;
     }}
-    QPushButton:hover   {{ border-color: {BORDE_FUERTE}; background: {SUPERFICIE_2}; }}
+    QPushButton:hover   {{ border-color: {TEXTO_TENUE}; background: {_degradado("#26324A", SUPERFICIE_2)}; }}
     QPushButton:pressed {{ background: {FONDO}; }}
     QPushButton:disabled{{ color: {TEXTO_TENUE}; border-color: {BORDE}; background: {FONDO}; }}
     QPushButton:checked {{ background: {MARCA_SUAVE}; border-color: {MARCA}; color: {MARCA_CLARA}; }}
 
     QPushButton#primario {{
-        background: {MARCA}; border: 1px solid {MARCA}; color: #FFFFFF; font-weight: 600;
+        background: {_degradado(MARCA_CLARA, MARCA)}; border: 1px solid {MARCA}; color: #FFFFFF; font-weight: 600;
     }}
-    QPushButton#primario:hover   {{ background: {MARCA_CLARA}; border-color: {MARCA_CLARA}; }}
+    QPushButton#primario:hover   {{ background: {_degradado("#6AA8FF", MARCA_CLARA)}; border-color: {MARCA_CLARA}; }}
     QPushButton#primario:pressed {{ background: {MARCA_PRESION}; border-color: {MARCA_PRESION}; }}
     QPushButton#primario:disabled{{ background: {BORDE_FUERTE}; border-color: {BORDE_FUERTE}; color: {TEXTO_TENUE}; }}
 
     QPushButton#botonGrande {{
-        background: {MARCA}; border: 1px solid {MARCA}; color: #FFFFFF;
-        font-size: {b + 5}pt; font-weight: 700; letter-spacing: 3px; border-radius: 12px;
+        background: {_degradado(MARCA_CLARA, MARCA)}; border: 1px solid {MARCA}; color: #FFFFFF;
+        font-size: {b + 5}pt; font-weight: 700; letter-spacing: 3px; border-radius: 16px;
     }}
-    QPushButton#botonGrande:hover   {{ background: {MARCA_CLARA}; border-color: {MARCA_CLARA}; }}
+    QPushButton#botonGrande:hover   {{ background: {_degradado("#6AA8FF", MARCA_CLARA)}; border-color: {MARCA_CLARA}; }}
     QPushButton#botonGrande:pressed {{ background: {MARCA_PRESION}; }}
 
     QPushButton#peligro {{ color: {PELIGRO}; }}
@@ -217,8 +223,8 @@ def qss() -> str:
     QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QPlainTextEdit, QTextEdit {{
         background: {SUPERFICIE};
         border: 1px solid {BORDE_FUERTE};
-        border-radius: 8px;
-        padding: 8px 11px;
+        border-radius: 10px;
+        padding: 9px 12px;
         selection-background-color: {MARCA};
         selection-color: #FFFFFF;
     }}
@@ -317,7 +323,7 @@ def qss() -> str:
     QTableView, QTreeView, QListView, QListWidget {{
         background: {SUPERFICIE};
         border: 1px solid {BORDE};
-        border-radius: 10px;
+        border-radius: 14px;
         gridline-color: transparent;
         selection-background-color: {MARCA_SUAVE};
         selection-color: {TEXTO};
@@ -347,15 +353,15 @@ def qss() -> str:
         font-size: {TAMANO_AYUDA}pt;
         font-weight: 700;
     }}
-    QHeaderView::section:first {{ border-top-left-radius: 10px; }}
-    QHeaderView::section:last  {{ border-top-right-radius: 10px; }}
+    QHeaderView::section:first {{ border-top-left-radius: 14px; }}
+    QHeaderView::section:last  {{ border-top-right-radius: 14px; }}
     QTableCornerButton::section {{ background: {SUPERFICIE}; border: none; }}
 
     /* ---- Tarjetas / paneles ---- */
     QFrame#tarjeta, QFrame#tarjetaLink {{
-        background: {SUPERFICIE};
+        background: {_degradado("#1C2535", SUPERFICIE)};
         border: 1px solid {BORDE};
-        border-radius: 12px;
+        border-radius: 16px;
     }}
     QFrame#tarjetaLink:hover {{ border-color: {MARCA}; background: {SUPERFICIE_2}; }}
 
@@ -363,12 +369,12 @@ def qss() -> str:
     QFrame#barraAcciones {{
         background: {SUPERFICIE_2};
         border: 1px solid {BORDE_FUERTE};
-        border-radius: 10px;
+        border-radius: 14px;
     }}
     QFrame#zonaPeligro {{
         background: {PELIGRO_FONDO};
         border: 1px solid {PELIGRO};
-        border-radius: 12px;
+        border-radius: 16px;
     }}
 
     /* ---- Barra lateral ---- */
@@ -376,7 +382,7 @@ def qss() -> str:
     QPushButton#navItem {{
         background: transparent;
         border: none;
-        border-radius: 10px;
+        border-radius: 12px;
         outline: none;
         color: {LATERAL_TEXTO};
         text-align: left;
@@ -386,7 +392,7 @@ def qss() -> str:
     }}
     QPushButton#navItem:hover {{ background: {LATERAL_ACTIVO_FONDO}; color: {LATERAL_TEXTO_ACTIVO}; }}
     QPushButton#navItem:checked {{
-        background: {MARCA};
+        background: {_degradado(MARCA_CLARA, MARCA)};
         color: #FFFFFF;
         font-weight: 600;
     }}
@@ -401,7 +407,7 @@ def qss() -> str:
     }}
     QLabel#badge[grave="true"] {{ background: {PELIGRO}; color: #FFFFFF; }}
     QFrame#panelAvisos {{
-        background: {SUPERFICIE}; border: 1px solid {BORDE_FUERTE}; border-radius: 12px;
+        background: {SUPERFICIE}; border: 1px solid {BORDE_FUERTE}; border-radius: 16px;
     }}
 
     /* ---- Chips de estado (píldoras) ---- */
@@ -438,7 +444,12 @@ def qss() -> str:
         text-align: center; min-height: 16px;
     }}
     QProgressBar::chunk {{ background: {MARCA}; border-radius: 5px; }}
-    """
+    """ + _estilos_mensaje()
+
+
+def _estilos_mensaje() -> str:
+    from interfaz.dialogos.mensaje import estilos        # aquí y no arriba: ese módulo importa este
+    return estilos()
 
 
 class _EstiloFlechas(QProxyStyle):
