@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer
 from PySide6.QtWidgets import QLabel, QGraphicsOpacityEffect, QWidget
+from shiboken6 import isValid
 
 from interfaz import tema
 
@@ -18,6 +19,9 @@ _COLORES = {
     "aviso": (tema.ADVERTENCIA_FONDO, tema.ADVERTENCIA),
     "error": (tema.PELIGRO_FONDO, tema.PELIGRO),
 }
+
+
+MAXIMO_SIMULTANEOS = 3
 
 
 class _Toast(QLabel):
@@ -34,6 +38,7 @@ class _Toast(QLabel):
         self.setGraphicsEffect(self._efecto)
 
     def aparecer_en(self, x: int, y: int, ms_visible: int = 3200) -> None:
+        self.y_final = y                      # donde se queda; mientras se mueve, y() no sirve para apilar
         self.move(x, y + 16)
         self.show()
         self._anim_in = QPropertyAnimation(self._efecto, b"opacity", self)
@@ -48,6 +53,18 @@ class _Toast(QLabel):
         self._anim_in.start()
         self._mov.start()
         QTimer.singleShot(ms_visible, self._desaparecer)
+
+    def deslizar_a(self, y: int) -> None:
+        """Lleva un aviso ya visible a otra altura (cuando otro se retira y deja un hueco)."""
+        if y == self.y_final:
+            return
+        self.y_final = y
+        if hasattr(self, "_mov"):
+            self._mov.stop()
+        self._mov = QPropertyAnimation(self, b"pos", self)
+        self._mov.setDuration(150)
+        self._mov.setEndValue(QPoint(self.x(), y))
+        self._mov.start()
 
     def _desaparecer(self) -> None:
         self._anim_out = QPropertyAnimation(self._efecto, b"opacity", self)
@@ -67,13 +84,18 @@ class GestorAvisos:
 
     def avisar(self, texto: str, tipo: str = "ok", ms: int = 3200) -> None:
         t = _Toast(texto, tipo, self._ventana)
-        self._vivos = [w for w in self._vivos if not w.isHidden()]
-        # se apila hacia arriba desde la esquina inferior derecha
+        # Un aviso que ya se desvaneció fue destruido (deleteLater): tocarlo lanza RuntimeError.
+        self._vivos = [w for w in self._vivos if isValid(w) and not w.isHidden()]
+        while len(self._vivos) >= MAXIMO_SIMULTANEOS:       # con mas no caben en la ventana
+            self._vivos.pop(0)._desaparecer()
+        # se apila hacia arriba desde la esquina inferior derecha; los que siguen vivos bajan a llenar huecos
         margen = 20
-        y = self._ventana.height() - margen - t.height()
-        for otro in reversed(self._vivos):
-            if otro.isVisible():
-                y = otro.y() - t.height() - 10
+        y = self._ventana.height() - margen
+        for otro in self._vivos:                            # el mas viejo queda abajo
+            y -= otro.height()
+            otro.deslizar_a(y)
+            y -= 10
+        y -= t.height()
         x = self._ventana.width() - margen - t.width()
         self._vivos.append(t)
         t.aparecer_en(x, y, ms)
