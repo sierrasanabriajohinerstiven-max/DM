@@ -1,4 +1,4 @@
-"""Configuración — las copias de seguridad de tus datos.
+"""Configuración — las copias de seguridad de tus datos y la vista previa de las impresiones.
 
 Cada día, al abrir, DM guarda una copia sola. Aquí puedes hacer una copia a
 mano, restaurar una anterior, o llevarte una copia a otro computador (USB, nube).
@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 
 import config
 from controllers.backup_controller import BackupController
-from interfaz import tema
+from interfaz import muestras_impresion, tema
 from interfaz.dialogos.base import confirmar_escribiendo
 from interfaz.paginas.base import PaginaBase
 from interfaz.widgets.barra_acciones import BarraAcciones
@@ -86,6 +86,31 @@ class PaginaConfiguracion(PaginaBase):
             acciones, etiqueta=lambda f: f"Copia del {f['fecha']}  ({f['tipo_etiqueta']})")
         self.contenido.addWidget(self._barra)
 
+        # ---- vista previa de las impresiones (con datos de ejemplo) ----
+        muestras = QFrame()
+        muestras.setObjectName("tarjeta")
+        ml = QVBoxLayout(muestras)
+        ml.setContentsMargins(16, 14, 16, 14)
+        titulo_m = QLabel("Ver cómo salen las impresiones")
+        titulo_m.setStyleSheet("font-weight: 700;")
+        ml.addWidget(titulo_m)
+        ayuda_m = QLabel("Muestra cada documento con datos de ejemplo, aunque todavía no tengas ventas, "
+                         "clientes ni pedidos. No se guarda nada ni se gasta un número de factura.")
+        ayuda_m.setObjectName("ayuda")
+        ayuda_m.setWordWrap(True)
+        ml.addWidget(ayuda_m)
+        fila_m = QHBoxLayout()
+        self._botones_muestra = {}
+        for clave, texto, ayuda in muestras_impresion.DOCUMENTOS:
+            b = QPushButton(texto)
+            b.setToolTip(ayuda)
+            b.clicked.connect(lambda _=False, k=clave: self._ver_muestra(k))
+            self._botones_muestra[clave] = b
+            fila_m.addWidget(b)
+        fila_m.addStretch(1)
+        ml.addLayout(fila_m)
+        self.contenido.addWidget(muestras)
+
         # ---- zona peligrosa ----
         peligro = QFrame()
         peligro.setObjectName("zonaPeligro")
@@ -117,6 +142,17 @@ class PaginaConfiguracion(PaginaBase):
         version.setObjectName("ayuda")
         version.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.contenido.addWidget(version)
+
+    # ------------------------------------------------------------------ muestras
+
+    def _asegurar_motor(self):
+        if getattr(self, "_motor", None) is None:
+            from facturas.impresora import MotorFacturas
+            self._motor = MotorFacturas(self)
+        return self._motor
+
+    def _ver_muestra(self, clave: str) -> None:
+        muestras_impresion.mostrar(clave, self, self._asegurar_motor)
 
     # ------------------------------------------------------------------ datos
 
