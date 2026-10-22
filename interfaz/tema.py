@@ -18,75 +18,167 @@ PRINCIPIOS (del plan, §8.1)
 
 from __future__ import annotations
 
+import os
+import sys
+
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory
 
+import config
 
 # ─────────────────────────────────────────────────────────────────────────────
-# PALETA DE MARCA  ·  del logo DM
+# APARIENCIA  ·  claro (como Mac) u oscuro
 # ─────────────────────────────────────────────────────────────────────────────
+#
+# El modo se lee UNA vez, al abrir DM (todas las pantallas arman sus colores con estas
+# constantes): de la variable DM_APARIENCIA (pruebas) o del archivo `apariencia.txt` de la
+# carpeta de datos, que escribe Configuración. Valores: «claro», «oscuro» o «auto» (el de Windows).
 
-#: Azul de acción: botones principales y resaltado de lo activo. Es el azul del
-#: logo, aclarado para que lea bien sobre fondo oscuro y con texto blanco encima.
-MARCA = "#2E7DFF"
+ARCHIVO_APARIENCIA = config.DATA_DIR / "apariencia.txt"
+MODOS = ("claro", "oscuro", "auto")
 
+
+def _windows_en_oscuro() -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        return False
+
+
+def modo_guardado() -> str:
+    """Lo que eligió la persona: «claro», «oscuro» o «auto» (por defecto, claro)."""
+    elegido = os.environ.get("DM_APARIENCIA", "")
+    if elegido not in MODOS:
+        try:
+            elegido = ARCHIVO_APARIENCIA.read_text(encoding="utf-8").strip()
+        except OSError:
+            elegido = ""
+    return elegido if elegido in MODOS else "claro"
+
+
+def guardar_modo(modo: str) -> None:
+    if modo not in MODOS:
+        raise ValueError(modo)
+    ARCHIVO_APARIENCIA.write_text(modo, encoding="utf-8")
+
+
+def _modo_efectivo() -> str:
+    m = modo_guardado()
+    return ("oscuro" if _windows_en_oscuro() else "claro") if m == "auto" else m
+
+
+MODO = _modo_efectivo()
+OSCURO = MODO == "oscuro"
+
+_PALETAS = {
+    "oscuro": {
+        # marca (del logo: azul eléctrico)
+        "MARCA": "#2970EE", "MARCA_CLARA": "#4C93FF", "MARCA_PRESION": "#1F63E0", "MARCA_SUAVE": "#15294B",
+        "MARCA_OSCURA": "#0A1020", "MARCA_BRILLO": "#37B6FF", "MARCA_HOVER_ARRIBA": "#6AA8FF",
+        # base
+        "FONDO": "#0F1522", "SUPERFICIE": "#18202F", "SUPERFICIE_2": "#1E2839",
+        "BORDE": "#2A3446", "BORDE_FUERTE": "#3C4A63",
+        "TEXTO": "#EAEEF6", "TEXTO_SUAVE": "#9BA6BC", "TEXTO_TENUE": "#697488",
+        # estados
+        "EXITO": "#3FD180", "ADVERTENCIA": "#F5B942", "PELIGRO": "#F26D6D", "PELIGRO_HOVER": "#E5555B", "PELIGRO_BOTON": "#D9363E",
+        "EXITO_FONDO": "#12331F", "ADVERTENCIA_FONDO": "#392B12", "PELIGRO_FONDO": "#3A1A1A",
+        # superficies con degradado
+        "BOTON_ARRIBA": "#243049", "BOTON_ABAJO": "#18202F", "BOTON_HOVER_ARRIBA": "#2B3957",
+        "TARJETA_ARRIBA": "#1C2535",
+        # barra lateral
+        "LATERAL_FONDO": "#0A1020", "LATERAL_TEXTO": "#AEBAD1", "LATERAL_TEXTO_ACTIVO": "#FFFFFF",
+        "LATERAL_ACTIVO_FONDO": "#1B2A4A", "LATERAL_HOVER": "#121B30", "LATERAL_TEXTO_TENUE": "#5E6A82",
+        "LATERAL_MARCA": "#FFFFFF",
+        "SOMBRA": "#000000",
+    },
+    "claro": {
+        "MARCA": "#0770F0", "MARCA_CLARA": "#3D93FF", "MARCA_PRESION": "#0062D6", "MARCA_SUAVE": "#E2EEFF",
+        "MARCA_OSCURA": "#E9ECF3", "MARCA_BRILLO": "#0A7AFF", "MARCA_HOVER_ARRIBA": "#62A8FF",
+        "FONDO": "#F2F3F7", "SUPERFICIE": "#FFFFFF", "SUPERFICIE_2": "#F3F4F8",
+        "BORDE": "#E3E5EB", "BORDE_FUERTE": "#CBCFD9",
+        "TEXTO": "#1B1D23", "TEXTO_SUAVE": "#5D6372", "TEXTO_TENUE": "#8A90A0",
+        "EXITO": "#157A3A", "ADVERTENCIA": "#945600", "PELIGRO": "#BE2626", "PELIGRO_HOVER": "#D13A3A", "PELIGRO_BOTON": "#BE2626",
+        "EXITO_FONDO": "#E3F5EA", "ADVERTENCIA_FONDO": "#FFF0D2", "PELIGRO_FONDO": "#FDE6E6",
+        "BOTON_ARRIBA": "#FFFFFF", "BOTON_ABAJO": "#F4F5F9", "BOTON_HOVER_ARRIBA": "#F6F8FC",
+        "TARJETA_ARRIBA": "#FFFFFF",
+        "LATERAL_FONDO": "#E8EBF2", "LATERAL_TEXTO": "#3A3F4C", "LATERAL_TEXTO_ACTIVO": "#12151C",
+        "LATERAL_ACTIVO_FONDO": "#FFFFFF", "LATERAL_HOVER": "#DCE0EA", "LATERAL_TEXTO_TENUE": "#8A90A0",
+        "LATERAL_MARCA": "#0A7AFF",
+        "SOMBRA": "#1B2438",
+    },
+}
+_P = _PALETAS[MODO]
+
+#: Azul de acción: botones principales y resaltado de lo activo.
+MARCA = _P["MARCA"]
 #: Un punto más brillante: hover (sobre oscuro, "encender" es aclarar).
-MARCA_CLARA = "#4C93FF"
-
+MARCA_CLARA = _P["MARCA_CLARA"]
 #: Un punto más apagado: "presionado".
-MARCA_PRESION = "#1F63E0"
-
-#: Tinte azul muy oscuro: fondo de una fila seleccionada, de un aviso suave.
-MARCA_SUAVE = "#15294B"
-
-#: Azul casi negro del fondo del logo. Barra de título de Windows y barra lateral.
-MARCA_OSCURA = "#0A1020"
-
-#: Cian del brillo del logo. Solo detalles finos (una línea de acento). No texto.
-MARCA_BRILLO = "#37B6FF"
+MARCA_PRESION = _P["MARCA_PRESION"]
+#: Tinte azul muy suave: fondo de una fila seleccionada, de un aviso suave.
+MARCA_SUAVE = _P["MARCA_SUAVE"]
+#: Color de la barra de título de Windows.
+MARCA_OSCURA = _P["MARCA_OSCURA"]
+#: Brillo del logo: solo detalles finos.
+MARCA_BRILLO = _P["MARCA_BRILLO"]
+MARCA_HOVER_ARRIBA = _P["MARCA_HOVER_ARRIBA"]
+#: Azul para TEXTO y enlaces: más claro sobre oscuro, más profundo sobre claro (que se lea).
+TEXTO_MARCA = MARCA_CLARA if OSCURO else MARCA_PRESION
 
 PALETA_MARCA = (MARCA, MARCA_CLARA, MARCA_PRESION, MARCA_SUAVE, MARCA_OSCURA)
 
+FONDO = _P["FONDO"]                  # el lienzo de la app
+SUPERFICIE = _P["SUPERFICIE"]        # tarjetas, tablas, campos
+SUPERFICIE_2 = _P["SUPERFICIE_2"]    # filas alternas, cabeceras de tabla, hover
+BORDE = _P["BORDE"]                  # líneas divisorias
+BORDE_FUERTE = _P["BORDE_FUERTE"]    # contorno de un campo, de un botón
 
-# ─────────────────────────────────────────────────────────────────────────────
-# BASE  ·  tema oscuro
-# ─────────────────────────────────────────────────────────────────────────────
-
-FONDO = "#0F1522"          # el lienzo de la app
-SUPERFICIE = "#18202F"     # tarjetas, tablas, campos
-SUPERFICIE_2 = "#1E2839"   # filas alternas, cabeceras de tabla, hover
-BORDE = "#2A3446"          # líneas divisorias
-BORDE_FUERTE = "#3C4A63"   # contorno de un campo, de un botón
-
-TEXTO = "#EAEEF6"          # texto principal
-TEXTO_SUAVE = "#9BA6BC"    # etiquetas, ayudas, datos secundarios
-TEXTO_TENUE = "#697488"    # placeholders, marcas de agua
+TEXTO = _P["TEXTO"]                  # texto principal
+TEXTO_SUAVE = _P["TEXTO_SUAVE"]      # etiquetas, ayudas, datos secundarios
+TEXTO_TENUE = _P["TEXTO_TENUE"]      # placeholders, marcas de agua
 
 # Estados. Se usan en cifras, chips y mensajes; nunca como color de adorno.
-EXITO = "#3FD180"
-ADVERTENCIA = "#F5B942"
-PELIGRO = "#F26D6D"
+EXITO = _P["EXITO"]
+ADVERTENCIA = _P["ADVERTENCIA"]
+PELIGRO = _P["PELIGRO"]
+PELIGRO_HOVER = _P["PELIGRO_HOVER"]
+#: Rojo de los botones rellenos (texto blanco encima): más oscuro que el rojo de los textos.
+PELIGRO_BOTON = _P["PELIGRO_BOTON"]
 
 # Fondo tenue para los chips (el color va como texto encima).
-EXITO_FONDO = "#12331F"
-ADVERTENCIA_FONDO = "#392B12"
-PELIGRO_FONDO = "#3A1A1A"
+EXITO_FONDO = _P["EXITO_FONDO"]
+ADVERTENCIA_FONDO = _P["ADVERTENCIA_FONDO"]
+PELIGRO_FONDO = _P["PELIGRO_FONDO"]
+
+BOTON_ARRIBA = _P["BOTON_ARRIBA"]
+BOTON_ABAJO = _P["BOTON_ABAJO"]
+BOTON_HOVER_ARRIBA = _P["BOTON_HOVER_ARRIBA"]
+TARJETA_ARRIBA = _P["TARJETA_ARRIBA"]
+SOMBRA = _P["SOMBRA"]
 
 # Semáforo de la cartera (mismos cortes que `deuda_controller._estado_plazo`).
 SEMAFORO = {
-    "vencida": "#F26D6D",
-    "rojo": "#F87171",
-    "naranja": "#F5A742",
-    "verde": "#3FD180",
+    "vencida": PELIGRO,
+    "rojo": "#F87171" if OSCURO else "#E5484D",
+    "naranja": "#F5A742" if OSCURO else "#D97A06",
+    "verde": EXITO,
 }
 
-# Barra lateral: aún más oscura que el lienzo, el logo se apoya ahí.
-LATERAL_FONDO = MARCA_OSCURA
-LATERAL_TEXTO = "#AEBAD1"
-LATERAL_TEXTO_ACTIVO = "#FFFFFF"
-LATERAL_ACTIVO_FONDO = "#14213D"
-LATERAL_TEXTO_TENUE = "#5E6A82"
+# Barra lateral.
+LATERAL_FONDO = _P["LATERAL_FONDO"]
+LATERAL_TEXTO = _P["LATERAL_TEXTO"]
+LATERAL_TEXTO_ACTIVO = _P["LATERAL_TEXTO_ACTIVO"]
+LATERAL_ACTIVO_FONDO = _P["LATERAL_ACTIVO_FONDO"]
+LATERAL_HOVER = _P["LATERAL_HOVER"]
+LATERAL_TEXTO_TENUE = _P["LATERAL_TEXTO_TENUE"]
+LATERAL_MARCA = _P["LATERAL_MARCA"]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -97,7 +189,7 @@ LATERAL_TEXTO_TENUE = "#5E6A82"
 FUENTES = ["Segoe UI Variable Text", "Segoe UI", "Inter", "Roboto", "Arial", "sans-serif"]
 
 TAMANO_BASE = 11        # pt
-TAMANO_TITULO = 20      # pt
+TAMANO_TITULO = 26      # pt
 TAMANO_CIFRA = 30       # pt  (las tarjetas de Inicio)
 TAMANO_AYUDA = 10       # pt  (el texto de ayuda debajo de un campo)
 
@@ -140,7 +232,7 @@ def _palette() -> QPalette:
     p.setColor(QPalette.ColorRole.Highlight, _qcolor(MARCA))
     p.setColor(QPalette.ColorRole.HighlightedText, _qcolor("#FFFFFF"))
     p.setColor(QPalette.ColorRole.PlaceholderText, _qcolor(TEXTO_TENUE))
-    p.setColor(QPalette.ColorRole.Link, _qcolor(MARCA_CLARA))
+    p.setColor(QPalette.ColorRole.Link, _qcolor(TEXTO_MARCA))
     gris = _qcolor(TEXTO_TENUE)
     for grupo in (QPalette.ColorGroup.Disabled,):
         p.setColor(grupo, QPalette.ColorRole.Text, gris)
@@ -171,7 +263,7 @@ def qss() -> str:
     QLabel {{ background: transparent; }}
 
     /* ---- Texto con función ---- */
-    QLabel#titulo    {{ font-size: {TAMANO_TITULO}pt; font-weight: 600; }}
+    QLabel#titulo    {{ font-size: {TAMANO_TITULO}pt; font-weight: 700; }}
     QLabel#subtitulo {{ color: {TEXTO_SUAVE}; }}
     QLabel#ayuda     {{ color: {TEXTO_SUAVE}; font-size: {TAMANO_AYUDA}pt; }}
     QLabel#cifra     {{ font-size: {TAMANO_CIFRA}pt; font-weight: 700; }}
@@ -179,21 +271,21 @@ def qss() -> str:
 
     /* ---- Botones ---- */
     QPushButton {{
-        background: {_degradado(SUPERFICIE_2, SUPERFICIE)};
+        background: {_degradado(BOTON_ARRIBA, BOTON_ABAJO)};
         border: 1px solid {BORDE_FUERTE};
         border-radius: 10px;
         padding: 9px 18px;
         min-height: 18px;
     }}
-    QPushButton:hover   {{ border-color: {TEXTO_TENUE}; background: {_degradado("#26324A", SUPERFICIE_2)}; }}
+    QPushButton:hover   {{ border-color: {TEXTO_TENUE}; background: {_degradado(BOTON_HOVER_ARRIBA, BOTON_ABAJO)}; }}
     QPushButton:pressed {{ background: {FONDO}; }}
     QPushButton:disabled{{ color: {TEXTO_TENUE}; border-color: {BORDE}; background: {FONDO}; }}
-    QPushButton:checked {{ background: {MARCA_SUAVE}; border-color: {MARCA}; color: {MARCA_CLARA}; }}
+    QPushButton:checked {{ background: {MARCA_SUAVE}; border-color: {MARCA}; color: {TEXTO_MARCA}; }}
 
     QPushButton#primario {{
         background: {_degradado(MARCA_CLARA, MARCA)}; border: 1px solid {MARCA}; color: #FFFFFF; font-weight: 600;
     }}
-    QPushButton#primario:hover   {{ background: {_degradado("#6AA8FF", MARCA_CLARA)}; border-color: {MARCA_CLARA}; }}
+    QPushButton#primario:hover   {{ background: {_degradado(MARCA_HOVER_ARRIBA, MARCA_CLARA)}; border-color: {MARCA_CLARA}; }}
     QPushButton#primario:pressed {{ background: {MARCA_PRESION}; border-color: {MARCA_PRESION}; }}
     QPushButton#primario:disabled{{ background: {BORDE_FUERTE}; border-color: {BORDE_FUERTE}; color: {TEXTO_TENUE}; }}
 
@@ -201,7 +293,7 @@ def qss() -> str:
         background: {_degradado(MARCA_CLARA, MARCA)}; border: 1px solid {MARCA}; color: #FFFFFF;
         font-size: {b + 5}pt; font-weight: 700; letter-spacing: 3px; border-radius: 16px;
     }}
-    QPushButton#botonGrande:hover   {{ background: {_degradado("#6AA8FF", MARCA_CLARA)}; border-color: {MARCA_CLARA}; }}
+    QPushButton#botonGrande:hover   {{ background: {_degradado(MARCA_HOVER_ARRIBA, MARCA_CLARA)}; border-color: {MARCA_CLARA}; }}
     QPushButton#botonGrande:pressed {{ background: {MARCA_PRESION}; }}
 
     QPushButton#peligro {{ color: {PELIGRO}; }}
@@ -214,7 +306,7 @@ def qss() -> str:
     QPushButton#quitarFila:hover {{ color: {PELIGRO}; border-color: {PELIGRO}; background: {PELIGRO_FONDO}; }}
 
     QPushButton#enlace {{
-        background: transparent; border: none; color: {MARCA_CLARA};
+        background: transparent; border: none; color: {TEXTO_MARCA};
         padding: 4px 6px; text-decoration: none; font-weight: 600;
     }}
     QPushButton#enlace:hover {{ color: {MARCA_BRILLO}; background: transparent; text-decoration: underline; }}
@@ -286,7 +378,7 @@ def qss() -> str:
         border-radius: 8px;
         padding: 6px 12px; font-size: 11pt; font-weight: 700;
     }}
-    QCalendarWidget QToolButton:hover {{ background: {MARCA_SUAVE}; color: {MARCA_CLARA}; }}
+    QCalendarWidget QToolButton:hover {{ background: {MARCA_SUAVE}; color: {TEXTO_MARCA}; }}
     QCalendarWidget QToolButton::menu-indicator {{ image: none; }}
     QCalendarWidget QMenu {{
         background: {SUPERFICIE_2}; border: 1px solid {BORDE_FUERTE}; border-radius: 10px;
@@ -359,7 +451,7 @@ def qss() -> str:
 
     /* ---- Tarjetas / paneles ---- */
     QFrame#tarjeta, QFrame#tarjetaLink {{
-        background: {_degradado("#1C2535", SUPERFICIE)};
+        background: {_degradado(TARJETA_ARRIBA, SUPERFICIE)};
         border: 1px solid {BORDE};
         border-radius: 16px;
     }}
@@ -381,23 +473,24 @@ def qss() -> str:
     #barraLateral {{ background: {LATERAL_FONDO}; border-right: 1px solid {BORDE}; }}
     QPushButton#navItem {{
         background: transparent;
-        border: none;
+        border: 1px solid transparent;
         border-radius: 12px;
         outline: none;
         color: {LATERAL_TEXTO};
         text-align: left;
-        padding: 13px 16px;
-        margin: 2px 12px;
+        padding: 8px 12px;
+        margin: 1px 12px;
         font-size: {b + 1}pt;
     }}
-    QPushButton#navItem:hover {{ background: {LATERAL_ACTIVO_FONDO}; color: {LATERAL_TEXTO_ACTIVO}; }}
+    QPushButton#navItem:hover {{ background: {LATERAL_HOVER}; color: {LATERAL_TEXTO_ACTIVO}; }}
     QPushButton#navItem:checked {{
-        background: {_degradado(MARCA_CLARA, MARCA)};
-        color: #FFFFFF;
-        font-weight: 600;
+        background: {LATERAL_ACTIVO_FONDO};
+        border: 1px solid {BORDE};
+        color: {LATERAL_TEXTO_ACTIVO};
+        font-weight: 700;
     }}
     QLabel#marca {{
-        color: #FFFFFF; font-size: {TAMANO_TITULO + 4}pt; font-weight: 800; letter-spacing: 4px;
+        color: {LATERAL_MARCA}; font-size: {TAMANO_TITULO + 4}pt; font-weight: 800; letter-spacing: 4px;
     }}
 
     /* Campana de avisos */
@@ -513,4 +606,10 @@ def color_barra_titulo_win32() -> int:
     """`MARCA_OSCURA` en el formato COLORREF (0x00BBGGRR) que pide
     `utils/tema_ventana.aplicar_barra_titulo_azul`."""
     c = QColor(MARCA_OSCURA)
+    return (c.blue() << 16) | (c.green() << 8) | c.red()
+
+
+def color_texto_barra_titulo_win32() -> int:
+    """El texto de la barra de título: blanco sobre oscuro, casi negro sobre claro (COLORREF)."""
+    c = QColor(TEXTO if not OSCURO else "#FFFFFF")
     return (c.blue() << 16) | (c.green() << 8) | c.red()

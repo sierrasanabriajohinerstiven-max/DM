@@ -248,12 +248,12 @@ class VentanaPrincipal(QMainWindow):
         # Igual que en la app vieja: al mostrarse, Windows recrea la ventana
         # nativa y el color de la barra de título puesto antes se pierde.
         super().showEvent(event)
-        aplicar_barra_titulo_azul(self, tema.color_barra_titulo_win32())
+        aplicar_barra_titulo_azul(self, tema.color_barra_titulo_win32(), tema.color_texto_barra_titulo_win32(), tema.OSCURO)
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
-            aplicar_barra_titulo_azul(self, tema.color_barra_titulo_win32())
+            aplicar_barra_titulo_azul(self, tema.color_barra_titulo_win32(), tema.color_texto_barra_titulo_win32(), tema.OSCURO)
 
     def closeEvent(self, event: QEvent) -> None:
         self.servicio.esperar_a_que_termine_todo(3000)

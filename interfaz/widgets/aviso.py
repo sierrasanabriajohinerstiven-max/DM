@@ -16,7 +16,7 @@ from interfaz import tema
 # tipo -> (símbolo, color del símbolo, fondo del círculo)
 _ESTILOS = {
     "ok": ("✓", tema.EXITO, tema.EXITO_FONDO),
-    "info": ("i", tema.MARCA_CLARA, tema.MARCA_SUAVE),
+    "info": ("i", tema.TEXTO_MARCA, tema.MARCA_SUAVE),
     "aviso": ("!", tema.ADVERTENCIA, tema.ADVERTENCIA_FONDO),
     "error": ("×", tema.PELIGRO, tema.PELIGRO_FONDO),
 }

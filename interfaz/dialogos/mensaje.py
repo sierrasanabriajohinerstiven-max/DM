@@ -32,10 +32,10 @@ from interfaz import tema
 
 # tipo -> (símbolo, color del símbolo, fondo del círculo)
 _ICONOS = {
-    "info": ("i", tema.MARCA_CLARA, tema.MARCA_SUAVE),
+    "info": ("i", tema.TEXTO_MARCA, tema.MARCA_SUAVE),
     "aviso": ("!", tema.ADVERTENCIA, tema.ADVERTENCIA_FONDO),
     "error": ("×", tema.PELIGRO, tema.PELIGRO_FONDO),
-    "pregunta": ("?", tema.MARCA_CLARA, tema.MARCA_SUAVE),
+    "pregunta": ("?", tema.TEXTO_MARCA, tema.MARCA_SUAVE),
     "ok": ("✓", tema.EXITO, tema.EXITO_FONDO),
 }
 
@@ -196,8 +196,8 @@ def estilos() -> str:
     }}
     QPushButton#mensajeNormal:hover {{ background: {tema.BORDE}; }}
     QPushButton#peligroLleno {{
-        background: {tema.PELIGRO}; border: 1px solid {tema.PELIGRO}; border-radius: 11px;
+        background: {tema.PELIGRO_BOTON}; border: 1px solid {tema.PELIGRO_BOTON}; border-radius: 11px;
         color: #FFFFFF; font-weight: 700;
     }}
-    QPushButton#peligroLleno:hover {{ background: #F58585; border-color: #F58585; }}
+    QPushButton#peligroLleno:hover {{ background: {tema.PELIGRO_HOVER}; border-color: {tema.PELIGRO_HOVER}; }}
     """
