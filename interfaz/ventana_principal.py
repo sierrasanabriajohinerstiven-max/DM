@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QEvent, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
+from shiboken6 import isValid
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QStackedWidget, QWidget
 
 from interfaz import avisos as _avisos
@@ -19,7 +20,7 @@ from interfaz.paginas.marcador import PaginaMarcador
 from interfaz.servicio_datos import ServicioDatos
 from interfaz.widgets.aviso import GestorAvisos
 from utils.recursos import ruta_recurso
-from utils.tema_ventana import aplicar_barra_titulo_azul
+from utils.tema_ventana import animaciones_de_ventana, aplicar_barra_titulo_azul
 
 log = logging.getLogger("dm.ui")
 
@@ -239,6 +240,9 @@ class VentanaPrincipal(QMainWindow):
         actual = next((i for i, k in self._por_id.items() if k == self.paginas.currentIndex()), "inicio")
         nueva = VentanaPrincipal()
         nueva.setGeometry(self.geometry())
+        nueva._sin_animaciones = True            # que no crezca desde pequeña ni se vea como un fantasma
+        animaciones_de_ventana(nueva, False)
+        animaciones_de_ventana(self, False)
         if self.isMaximized():
             nueva.showMaximized()
         else:
@@ -246,8 +250,13 @@ class VentanaPrincipal(QMainWindow):
         nueva.mostrar(actual)
         nueva.avisar("Apariencia cambiada.", "ok")
         VentanaPrincipal._vigente = nueva
+        self.setWindowOpacity(0.0)
         self.hide()
+        # Qt la destruye en el hilo de la interfaz al cerrarla. Si no, quedaba como basura de Python y el
+        # recolector la liberaba desde un hilo de fondo: cierre fatal de la aplicación.
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         QTimer.singleShot(0, self.close)         # no se cierra desde el clic de uno de sus propios botones
+        QTimer.singleShot(800, lambda: nueva._volver_a_animar() if isValid(nueva) else None)
 
     # --------------------------------------------------------------- navegación
 
@@ -268,10 +277,18 @@ class VentanaPrincipal(QMainWindow):
 
     # ------------------------------------------------------------------ Windows
 
+    _sin_animaciones = False
+
+    def _volver_a_animar(self) -> None:
+        self._sin_animaciones = False
+        animaciones_de_ventana(self, True)
+
     def showEvent(self, event: QEvent) -> None:
         # Igual que en la app vieja: al mostrarse, Windows recrea la ventana
         # nativa y el color de la barra de título puesto antes se pierde.
         super().showEvent(event)
+        if self._sin_animaciones:
+            animaciones_de_ventana(self, False)       # por la misma razón: hay que ponerlo ya con la ventana real
         aplicar_barra_titulo_azul(self, tema.color_barra_titulo_win32(), tema.color_texto_barra_titulo_win32(), tema.OSCURO)
 
     def changeEvent(self, event: QEvent) -> None:

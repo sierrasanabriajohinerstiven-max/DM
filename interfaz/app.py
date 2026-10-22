@@ -24,7 +24,7 @@ import sys
 # el parpadeo era del compositor en pantalla de Chromium, y aquí no hay.
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 
-from PySide6.QtCore import Qt, QLibraryInfo, QLocale, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLocale, Qt, QTimer, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -59,6 +59,30 @@ def _instalar_traduccion_qt(app: QApplication) -> None:
         log.warning("No se pudo cargar la traducción de Qt al español (ruta: %s)", ruta)
 
 
+def recolectar_basura_solo_en_hilo_principal(app: QApplication) -> QTimer:
+    """Hace que el recolector de basura de Python corra SOLO en el hilo de la interfaz.
+
+    Python lo dispara solo, en el hilo que esté asignando memoria en ese momento; si es uno de los
+    hilos de fondo (cargar datos) y la basura incluye widgets de Qt, los destruye desde ahí y el
+    programa se cierra con un fallo nativo (se vio con `fallo_nativo.log`). Se apaga el automático y
+    se llama a mano, desde el hilo principal, con un temporizador.
+    """
+    import gc
+
+    gc.disable()
+    contador = {"n": 0}
+
+    def recolectar() -> None:
+        contador["n"] += 1
+        gc.collect() if contador["n"] % 30 == 0 else gc.collect(1)     # cada segundo lo reciente; cada 30 s todo
+
+    temporizador = QTimer(app)
+    temporizador.setInterval(1000)
+    temporizador.timeout.connect(recolectar)
+    temporizador.start()
+    return temporizador
+
+
 def arrancar() -> int:
     """Crea la QApplication, aplica el tema, abre la ventana y entra al bucle.
 
@@ -75,6 +99,7 @@ def arrancar() -> int:
     app.setWindowIcon(QIcon(str(ICONO_PATH)))
 
     tema.aplicar(app)
+    recolectar_basura_solo_en_hilo_principal(app)
 
     from interfaz.ventana_principal import VentanaPrincipal
 
