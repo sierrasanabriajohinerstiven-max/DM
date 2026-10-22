@@ -158,7 +158,7 @@ class PaginaFacturas(PaginaBase):
         from interfaz.impresion import Reporte, ver_reporte
         recibos = list(self.tabla._todo)
         if not recibos:
-            QMessageBox.information(self, "Facturas", "No hay recibos en ese rango.")
+            self.window().avisar("No hay recibos entre estas fechas para imprimir. Cambia el rango «Desde / hasta».", "aviso")
             return
         facturado = sum(r.get("total") or 0 for r in recibos)
         sin_cobrar = sum(r.get("pendiente") or 0 for r in recibos)
@@ -251,7 +251,7 @@ class PaginaFacturas(PaginaBase):
     def _exportar_lote(self) -> None:
         recibos = list(self.tabla._todo)  # los que están a la vista, con el filtro puesto
         if not recibos:
-            QMessageBox.information(self, "Exportar", "No hay recibos en ese rango.")
+            self.window().avisar("No hay recibos entre estas fechas para guardar en PDF. Cambia el rango «Desde / hasta».", "aviso")
             return
         carpeta = QFileDialog.getExistingDirectory(self, "Elige la carpeta para los PDF")
         if not carpeta:

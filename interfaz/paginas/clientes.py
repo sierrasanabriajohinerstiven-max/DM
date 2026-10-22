@@ -144,7 +144,7 @@ class PaginaClientes(PaginaBase):
         from interfaz.impresion import Reporte, ver_reporte
         clientes = list(self.tabla._todo)
         if not clientes:
-            QMessageBox.information(self, "Clientes", "No hay clientes para imprimir.")
+            self.window().avisar("No hay clientes en esta lista para imprimir. Cambia el filtro o agrega clientes.", "aviso")
             return
         titulo = {"tienda": "Clientes — tiendas (mayoristas)",
                   "mostrador": "Clientes de mostrador"}.get(self._filtro, "Clientes")

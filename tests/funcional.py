@@ -502,6 +502,33 @@ def escenario_h6():
     ui.asentar()
 
 
+# ============================================================ H7
+def escenario_h7():
+    """Imprimir o exportar sin nada que imprimir: aviso flotante con instrucciones, sin cuadro de Windows."""
+    app, v = _abrir()
+    casos = [
+        ("clientes", "_imprimir_lista", "clientes"),
+        ("facturas", "_imprimir_lista", "Desde / hasta"),
+        ("facturas", "_exportar_lote", "guardar en PDF"),
+        ("inventario", "_imprimir_bajo_stock", "no hace falta pedir"),
+        ("pedidos", "_imprimir_lista", "pedidos"),
+    ]
+    for pagina_id, metodo, texto in casos:
+        pag = _pagina(v, pagina_id)
+        ui.AVISOS.clear()
+        for w in list(v._gestor_avisos._vivos):
+            w.hide()
+        getattr(pag, metodo)()
+        ui.asentar()
+        flotantes = [w.text() for w in v._gestor_avisos._vivos if w.isVisible()]
+        revisar(not ui.AVISOS, f"{pagina_id}.{metodo}: no abre ningun cuadro de Windows ({ui.AVISOS[:1]})")
+        revisar(len(flotantes) == 1 and texto in flotantes[0],
+                f"{pagina_id}.{metodo}: muestra un aviso flotante que explica que hacer ({flotantes})")
+    revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    v.close()
+    ui.asentar()
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
@@ -509,6 +536,7 @@ ESCENARIOS = {
     "h4": ("H4  Avisos verdes consecutivos", escenario_h4),
     "h5": ("H5  Avisos simultaneos sin taparse", escenario_h5),
     "h6": ("H6  Vista previa de impresiones con datos de ejemplo", escenario_h6),
+    "h7": ("H7  Nada que imprimir: aviso flotante", escenario_h7),
 }
 
 if __name__ == "__main__":

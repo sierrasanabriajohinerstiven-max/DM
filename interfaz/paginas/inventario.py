@@ -97,9 +97,7 @@ class PaginaInventario(PaginaBase):
         from interfaz.impresion import Reporte, ver_reporte
         bajos = [p for p in self.tabla._todo if p.get("bajo_stock")]
         if not bajos:
-            QMessageBox.information(
-                self, "Bajo stock",
-                "Ningún producto está por debajo del mínimo ahora mismo.")
+            self.window().avisar("Ningún producto está por debajo del mínimo: por ahora no hace falta pedir nada al proveedor.", "info")
             return
         bajos.sort(key=lambda p: p["nombre"])
         filas = [[p.get("codigo", ""), p["nombre"],

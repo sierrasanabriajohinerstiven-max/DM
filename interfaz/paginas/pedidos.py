@@ -99,7 +99,7 @@ class PaginaPedidos(PaginaBase):
         from interfaz.impresion import Reporte, ver_reporte
         pedidos = list(self.tabla._todo)
         if not pedidos:
-            QMessageBox.information(self, "Pedidos", "No hay pedidos para imprimir.")
+            self.window().avisar("No hay pedidos en esta lista para imprimir. Cambia el filtro o anota un pedido.", "aviso")
             return
         titulo = {"pendientes": "Pedidos pendientes", "negocio": "Pedidos para surtir",
                   "tienda": "Pedidos de tiendas"}.get(self._filtro, "Pedidos")
