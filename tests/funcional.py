@@ -703,7 +703,6 @@ def escenario_h9():
     tema.ARCHIVO_APARIENCIA.unlink(missing_ok=True)
     revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
     nueva.close()
-    v.close()
     ui.asentar()
 
 
@@ -834,6 +833,7 @@ def escenario_h12():
     """Cambiar de apariencia se aplica en el momento: misma pantalla, sin cerrar DM y sin colores del modo anterior."""
     app, v = _abrir()
     from PySide6.QtWidgets import QApplication
+    from shiboken6 import isValid
 
     from interfaz import tema
     from interfaz.dialogos.mensaje import Mensaje
@@ -874,10 +874,12 @@ def escenario_h12():
         vieja = VentanaPrincipal._vigente or v
         vieja.mostrar("inventario")
         vieja.aplicar_apariencia(destino)
-        ui.asentar()
-        ui.esperar(lambda v=vieja: not v.isVisible(), 5)
         nueva = VentanaPrincipal._vigente
-        revisar(nueva is not vieja and nueva.isVisible() and not vieja.isVisible(), f"a {destino}: abre una ventana nueva y la vieja se va")
+        revisar(nueva is not vieja and nueva.isVisible() and not vieja.isVisible(), f"a {destino}: abre una ventana nueva y la vieja se oculta")
+        revisar(vieja.windowOpacity() == 0.0, f"a {destino}: la vieja queda transparente antes de irse (sin animacion fantasma)")
+        ui.asentar()
+        revisar(ui.esperar(lambda v=vieja: not isValid(v), 5),
+                f"a {destino}: Qt destruye la ventana vieja en el hilo de la interfaz (no la deja a la basura de Python)")
         revisar(tema.MODO == destino and tema.ARCHIVO_APARIENCIA.read_text(encoding="utf-8") == destino,
                 f"a {destino}: el tema quedo en {tema.MODO} y la eleccion quedo guardada")
         actual = next(i for i, k in nueva._por_id.items() if k == nueva.paginas.currentIndex())
@@ -898,6 +900,66 @@ def escenario_h12():
     ui.asentar()
 
 
+# ============================================================ H13
+def escenario_h13():
+    """El recolector de basura de Python solo corre en el hilo de la interfaz (si corre en uno de fondo, puede
+    destruir widgets de Qt desde ahi y cerrar el programa con un fallo nativo)."""
+    import gc
+    import threading
+    import time
+    import weakref
+
+    ui._preparar_qt()
+    from interfaz.app import recolectar_basura_solo_en_hilo_principal
+    from PySide6.QtWidgets import QApplication
+
+    principal = threading.get_ident()
+    ejecuciones: list[int] = []
+    gc.callbacks.append(lambda fase, info: ejecuciones.append(threading.get_ident()) if fase == "start" else None)
+    temporizador = recolectar_basura_solo_en_hilo_principal(QApplication.instance())
+    try:
+        revisar(not gc.isenabled(), "el recolector automatico queda apagado")
+
+        class Ciclo:
+            def __init__(self):
+                self.yo = self                       # una referencia a si mismo: solo el recolector lo libera
+
+        def trabajo_de_fondo():
+            for _ in range(300_000):
+                Ciclo()                              # mucha basura ciclica: antes disparaba el recolector aqui
+
+        hilo = threading.Thread(target=trabajo_de_fondo)
+        hilo.start()
+        hilo.join()
+        revisar(not [i for i in ejecuciones if i != principal], f"un hilo de fondo con mucha basura no dispara el recolector ({len(ejecuciones)} ejecuciones)")
+
+        objetivo = Ciclo()
+        ref = weakref.ref(objetivo)
+        del objetivo
+        revisar(ref() is not None, "una basura ciclica no se libera sola de inmediato")
+        revisar(ui.esperar(lambda: ref() is None, 5), "pero el temporizador del hilo principal la recoge en unos segundos")
+        revisar(ejecuciones and set(ejecuciones) == {principal}, "y solo lo hace el hilo principal")
+        time.sleep(0)
+    finally:
+        temporizador.stop()
+        gc.callbacks.clear()
+        gc.enable()
+
+
+# ============================================================ H14
+def escenario_h14():
+    """El cierre fatal que se vio al cambiar de apariencia (basura de Python destruida desde un hilo de fondo)."""
+    import subprocess
+
+    guion = str(Path(__file__).with_name("_repro_recoleccion.py"))
+    entorno = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+    entorno.pop("DM_APARIENCIA", None)
+    sin = subprocess.run([sys.executable, guion, "sin"], env=entorno, capture_output=True, text=True, timeout=120, check=False)
+    revisar(sin.returncode != 0, f"control: imitando el comportamiento de antes, el programa SI se cae (codigo {sin.returncode})")
+    con = subprocess.run([sys.executable, guion, "con"], env=entorno, capture_output=True, text=True, timeout=120, check=False)
+    revisar(con.returncode == 0, f"con el arreglo, dos cambios de apariencia y basura en hilos de fondo no lo tumban (codigo {con.returncode} {con.stderr.strip()[-100:]})")
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
@@ -911,6 +973,8 @@ ESCENARIOS = {
     "h10": ("H10 Todos los apartados abren en cada apariencia", escenario_h10),
     "h11": ("H11 Baldosas de color en toda la aplicacion", escenario_h11),
     "h12": ("H12 Cambiar de apariencia en el momento", escenario_h12),
+    "h13": ("H13 El recolector de basura solo corre en el hilo principal", escenario_h13),
+    "h14": ("H14 Cambiar de apariencia no tumba el programa (regresion del fallo nativo)", escenario_h14),
 }
 
 if __name__ == "__main__":

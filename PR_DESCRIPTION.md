@@ -1,4 +1,4 @@
-# Auditoría integral de DM v1.2.0: 36 errores corregidos, devoluciones y 17 suites de pruebas
+# Auditoría integral de DM v1.2.0: 39 errores corregidos, devoluciones y 17 suites de pruebas
 
 Rama `audit/integral-v1.2.0` → `main`. 71 commits pequeños, cada corrección con su prueba de regresión
 (primero se reprodujo el fallo, luego se corrigió). Informe completo: `docs/auditoria-v1.2.0.md`.
@@ -22,7 +22,7 @@ Rama `audit/integral-v1.2.0` → `main`. 71 commits pequeños, cada corrección 
 
 ## Verificación
 
-- `python tests/todo.py`: 17 suites, 1123 verificaciones, 0 fallos (308 s).
+- `python tests/todo.py`: 17 suites, 1136 verificaciones, 0 fallos (307 s).
 - `ruff`, `bandit -ll`, `pip-audit` y `compileall -W error` limpios.
 - Compilación completa desde un checkout limpio; el `.exe` abre; **instalador ejecutado** (instalar, abrir, desinstalar sin perder datos, reinstalar).
 
