@@ -39,6 +39,18 @@ _TRAZOS = {
                      "<path d='M9 13h6'/>",
     "campana":       "<path d='M18 8a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17S18 14 18 8z'/>"
                      "<path d='M10.5 20a2 2 0 0 0 3 0'/>",
+    "dinero":        "<rect x='3' y='6' width='18' height='12' rx='2.5'/><circle cx='12' cy='12' r='2.6'/>"
+                     "<path d='M6.5 9.5v.01M17.5 14.5v.01'/>",
+    "alerta":        "<path d='M12 4 3 19h18z'/><path d='M12 10v4M12 16.8v.01'/>",
+    "tendencia":     "<path d='M4 18 9.5 12l3.5 3.5L20 7'/><path d='M15 7h5v5'/>",
+    "paleta":        "<path d='M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-1.8 0-.6-.3-1-.6-1.4-.3-.4-.4-.8-.4-1.2 0-1 .8-1.6 1.8-1.6H17"
+                     "a4 4 0 0 0 4-4C21 6.8 17 3 12 3z'/><circle cx='7.5' cy='11' r='1'/><circle cx='10' cy='7.5' r='1'/>"
+                     "<circle cx='14.5' cy='7.5' r='1'/>",
+    "copia":         "<path d='M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z'/><path d='M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7'/>"
+                     "<path d='M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'/>",
+    "info":          "<circle cx='12' cy='12' r='8.5'/><path d='M12 11v5M12 8v.01'/>",
+    "error":         "<circle cx='12' cy='12' r='8.5'/><path d='M9 9l6 6M15 9l-6 6'/>",
+    "pregunta":      "<circle cx='12' cy='12' r='8.5'/><path d='M9.8 9.6a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2 1-1.2 1.9M12 16.8v.01'/>",
     "imprimir":      "<path d='M7 8V3h10v5'/>"
                      "<path d='M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2'/>"
                      "<path d='M7 14h10v7H7z'/>",
@@ -66,10 +78,14 @@ _COLOR_BALDOSA = {
     "inicio": "#0A84FF", "vender": "#30B94D", "inventario": "#FF9F0A", "clientes": "#AF52DE",
     "fiado": "#FF5A4F", "facturas": "#19B8C9", "caja": "#E5B020", "pedidos": "#5E5CE6",
     "historial": "#8E93A3", "configuracion": "#8E93A3",
+    # significados (avisos, mensajes, secciones)
+    "dinero": "#30B94D", "check": "#30B94D", "alerta": "#FF9F0A", "tendencia": "#0A84FF",
+    "paleta": "#AF52DE", "copia": "#19B8C9", "info": "#0A84FF", "error": "#FF5A4F",
+    "pregunta": "#0A84FF", "imprimir": "#8E93A3",
 }
 
 
-def baldosa(nombre: str, tam: int = 28) -> QIcon:
+def baldosa_pixmap(nombre: str, tam: int = 28) -> QPixmap:
     """El ícono dentro de un cuadrado redondeado de color, con degradado suave y trazo blanco."""
     from PySide6.QtGui import QColor
 
@@ -92,4 +108,8 @@ def baldosa(nombre: str, tam: int = 28) -> QIcon:
     renderer.render(painter)
     painter.end()
     pm.setDevicePixelRatio(2.0)
-    return QIcon(pm)
+    return pm
+
+
+def baldosa(nombre: str, tam: int = 28) -> QIcon:
+    return QIcon(baldosa_pixmap(nombre, tam))

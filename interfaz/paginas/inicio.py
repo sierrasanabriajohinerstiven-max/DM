@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from controllers.dashboard_controller import DashboardController
 from interfaz import tema
+from interfaz.widgets.baldosa import Baldosa, fila_titulo
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
 from interfaz.widgets.tabla import Columna, TablaLista
@@ -85,7 +86,7 @@ class _Tarjeta(QFrame):
 
     clic = Signal()
 
-    def __init__(self, etiqueta: str, ir_a: str = ""):
+    def __init__(self, etiqueta: str, ir_a: str = "", icono: str = ""):
         super().__init__()
         self.ir_a = ir_a
         if ir_a:
@@ -94,14 +95,18 @@ class _Tarjeta(QFrame):
             self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         else:
             self.setObjectName("tarjeta")
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(20, 18, 20, 18)
+        fila = QHBoxLayout(self)
+        fila.setContentsMargins(20, 18, 18, 18)
+        textos = QVBoxLayout()
         self._valor = QLabel("—")
         self._valor.setObjectName("cifra")
         self._sub = QLabel(etiqueta)
         self._sub.setObjectName("subtitulo")
-        lay.addWidget(self._valor)
-        lay.addWidget(self._sub)
+        textos.addWidget(self._valor)
+        textos.addWidget(self._sub)
+        fila.addLayout(textos, 1)
+        if icono:
+            fila.addWidget(Baldosa(icono, 46), 0, Qt.AlignmentFlag.AlignTop)
 
     def poner(self, valor: str, sub: str | None = None) -> None:
         self._valor.setText(valor)
@@ -115,6 +120,7 @@ class _Tarjeta(QFrame):
 
 
 class PaginaInicio(PaginaBase):
+    icono = "inicio"
     titulo = "Inicio"
     proposito = ("Lo vendido hoy, lo que te deben y lo que se está por acabar. "
                  "Toca cualquier tarjeta para ir a su apartado.")
@@ -129,7 +135,7 @@ class PaginaInicio(PaginaBase):
 
         # ---- botón grande ----
         self._btn_vender = QPushButton("VENDER")
-        self._btn_vender.setObjectName("botonGrande")
+        self._btn_vender.setObjectName("botonVender")
         self._btn_vender.setMinimumHeight(58)
         self._btn_vender.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn_vender.clicked.connect(lambda: self.navegar.emit("vender"))
@@ -138,9 +144,9 @@ class PaginaInicio(PaginaBase):
         # ---- tres cifras ----
         cifras = QHBoxLayout()
         cifras.setSpacing(14)
-        self._t_hoy = _Tarjeta("Vendido hoy", "vender")
-        self._t_deben = _Tarjeta("Te deben", "fiado")
-        self._t_acabar = _Tarjeta("Productos por acabarse", "inventario")
+        self._t_hoy = _Tarjeta("Vendido hoy", "vender", "dinero")
+        self._t_deben = _Tarjeta("Te deben", "fiado", "fiado")
+        self._t_acabar = _Tarjeta("Productos por acabarse", "inventario", "inventario")
         for t in (self._t_hoy, self._t_deben, self._t_acabar):
             t.setFixedHeight(108)
             t.clic.connect(lambda _=False, w=t: self.navegar.emit(w.ir_a))
@@ -156,9 +162,7 @@ class PaginaInicio(PaginaBase):
         self._atencion_caja.setMinimumHeight(190)
         av = QVBoxLayout(self._atencion_caja)
         av.setContentsMargins(18, 16, 18, 16)
-        titulo_a = QLabel("Necesita tu atención")
-        titulo_a.setObjectName("seccionTitulo")
-        av.addWidget(titulo_a)
+        av.addLayout(fila_titulo("alerta", "Necesita tu atención"))
         av.addSpacing(4)
         self._atencion = QVBoxLayout()
         self._atencion.setSpacing(2)
@@ -170,9 +174,7 @@ class PaginaInicio(PaginaBase):
         ventas_caja.setObjectName("tarjeta")
         vv = QVBoxLayout(ventas_caja)
         vv.setContentsMargins(18, 16, 18, 16)
-        t_v = QLabel("Últimas ventas de hoy")
-        t_v.setObjectName("seccionTitulo")
-        vv.addWidget(t_v)
+        vv.addLayout(fila_titulo("facturas", "Últimas ventas de hoy"))
         vv.addSpacing(4)
         self._ultimas = TablaLista(
             [
@@ -200,9 +202,7 @@ class PaginaInicio(PaginaBase):
         mc.setContentsMargins(18, 16, 18, 16)
         mc.setSpacing(10)
         cab_mes = QHBoxLayout()
-        t_m = QLabel("Este mes")
-        t_m.setObjectName("seccionTitulo")
-        cab_mes.addWidget(t_m)
+        cab_mes.addLayout(fila_titulo("tendencia", "Este mes"))
         cab_mes.addStretch(1)
         self._mes_cifras = QLabel("—")
         self._mes_cifras.setObjectName("subtitulo")

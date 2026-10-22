@@ -38,6 +38,7 @@ class _Cifra(QFrame):
 
 
 class PaginaCaja(PaginaBase):
+    icono = "caja"
     titulo = "Caja"
     proposito = ("Tu libreta del dinero: lo que entra y lo que sale, aparte de "
                  "las ventas. La app lleva el saldo para que no tengas que apuntarlo.")

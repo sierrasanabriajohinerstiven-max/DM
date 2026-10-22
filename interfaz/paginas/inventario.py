@@ -22,6 +22,7 @@ from interfaz.dialogos.mensaje import Mensaje
 
 
 class PaginaInventario(PaginaBase):
+    icono = "inventario"
     titulo = "Inventario"
     proposito = ("Tu catálogo de productos con su precio y sus existencias. El "
                  "stock no se edita a mano: entra con un ingreso y se corrige con un ajuste.")

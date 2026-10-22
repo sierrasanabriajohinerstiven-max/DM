@@ -188,6 +188,7 @@ class _Linea(QWidget):
 
 
 class PaginaVender(PaginaBase):
+    icono = "vender"
     titulo = "Vender"
     proposito = ("Busca los productos, revisa el total y cobra. Si el cliente no "
                  "paga todo, elígelo abajo y el resto le queda fiado.")

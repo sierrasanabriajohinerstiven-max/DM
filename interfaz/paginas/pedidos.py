@@ -19,6 +19,7 @@ from interfaz.dialogos.mensaje import Mensaje
 
 
 class PaginaPedidos(PaginaBase):
+    icono = "pedidos"
     titulo = "Pedidos"
     proposito = ("Tu libreta de encargos: lo que hay que comprar para surtir y lo "
                  "que pidieron las tiendas. Se anota, se marca «listo» y ya.")

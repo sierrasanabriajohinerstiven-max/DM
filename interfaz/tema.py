@@ -296,6 +296,13 @@ def qss() -> str:
     QPushButton#botonGrande:hover   {{ background: {_degradado(MARCA_HOVER_ARRIBA, MARCA_CLARA)}; border-color: {MARCA_CLARA}; }}
     QPushButton#botonGrande:pressed {{ background: {MARCA_PRESION}; }}
 
+    QPushButton#botonVender {{
+        background: {_degradado("#35C75C", "#1F9E44")}; border: 1px solid #1F9E44; color: #FFFFFF;
+        font-size: {b + 5}pt; font-weight: 700; letter-spacing: 3px; border-radius: 16px;
+    }}
+    QPushButton#botonVender:hover   {{ background: {_degradado("#4BD672", "#27AD4F")}; border-color: #27AD4F; }}
+    QPushButton#botonVender:pressed {{ background: #1A8A3B; }}
+
     QPushButton#peligro {{ color: {PELIGRO}; }}
     QPushButton#peligro:hover {{ border-color: {PELIGRO}; background: {PELIGRO_FONDO}; }}
 

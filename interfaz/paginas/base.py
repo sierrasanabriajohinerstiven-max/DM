@@ -22,11 +22,14 @@ from PySide6.QtWidgets import (
 )
 
 from interfaz.servicio_datos import ServicioDatos
+from interfaz.widgets.baldosa import Baldosa
 
 
 class PaginaBase(QWidget):
     #: Texto grande de la cabecera. Lo pone cada pantalla.
     titulo: str = ""
+    #: Nombre del ícono de color de la cabecera (el mismo de la barra lateral). Lo pone cada pantalla.
+    icono: str = ""
     #: La frase de "para qué sirve". La pone cada pantalla.
     proposito: str = ""
     #: Si es True, se refresca CADA vez que se abre (no solo la primera).
@@ -47,7 +50,9 @@ class PaginaBase(QWidget):
 
         # ---- Cabecera ----
         cabecera = QHBoxLayout()
-        cabecera.setSpacing(12)
+        cabecera.setSpacing(16)
+        if self.icono:
+            cabecera.addWidget(Baldosa(self.icono, 54), 0, Qt.AlignmentFlag.AlignTop)
 
         textos = QVBoxLayout()
         textos.setSpacing(2)

@@ -24,6 +24,7 @@ TIPOS = [
 
 
 class PaginaHistorial(PaginaBase):
+    icono = "historial"
     titulo = "Historial"
     proposito = ("Todo lo que ha pasado en la tienda, de lo más reciente a lo más "
                  "viejo. Solo para consultar.")

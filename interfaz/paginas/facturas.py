@@ -30,6 +30,7 @@ from interfaz.dialogos.mensaje import Mensaje
 
 
 class PaginaFacturas(PaginaBase):
+    icono = "facturas"
     titulo = "Facturas"
     proposito = ("El libro de todos los recibos: ventas, abonos y devoluciones, con la "
                  "misma numeración. Puedes volver a imprimirlos o guardarlos en PDF, y "

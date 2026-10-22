@@ -34,6 +34,7 @@ def _cargar_deudores() -> list[dict]:
 
 
 class PaginaFiado(PaginaBase):
+    icono = "fiado"
     titulo = "Fiado"
     proposito = ("Lo que te deben tus clientes. Elige uno y usa los botones: "
                  "«Abonó» para anotar un pago rápido, o «Ver cuenta» para el detalle.")

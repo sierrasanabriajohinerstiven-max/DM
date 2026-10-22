@@ -53,6 +53,7 @@ def _cargar_clientes() -> list[dict]:
 
 
 class PaginaClientes(PaginaBase):
+    icono = "clientes"
     titulo = "Clientes"
     proposito = ("Tu libreta de clientes. Solo hace falta registrar a alguien "
                  "cuando va a quedar debiendo o hay que llevarle el pedido.")

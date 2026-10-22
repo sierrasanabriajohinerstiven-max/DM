@@ -24,6 +24,7 @@ from controllers.backup_controller import BackupController
 from interfaz import muestras_impresion, tema
 from interfaz.dialogos.base import confirmar_escribiendo
 from interfaz.paginas.base import PaginaBase
+from interfaz.widgets.baldosa import fila_titulo
 from interfaz.widgets.barra_acciones import BarraAcciones
 from interfaz.widgets.tabla import Columna, TablaLista
 from interfaz.dialogos.mensaje import Mensaje
@@ -33,6 +34,7 @@ ETIQUETA_TIPO = {"auto": "Automática", "manual": "Manual",
 
 
 class PaginaConfiguracion(PaginaBase):
+    icono = "configuracion"
     titulo = "Configuración"
     proposito = ("Las copias de seguridad de tus datos. Cada día se guarda una "
                  "sola; aquí puedes hacer más, restaurar una, o llevarte una a otro lado.")
@@ -91,9 +93,7 @@ class PaginaConfiguracion(PaginaBase):
         apariencia.setObjectName("tarjeta")
         al = QVBoxLayout(apariencia)
         al.setContentsMargins(16, 14, 16, 14)
-        titulo_a = QLabel("Apariencia")
-        titulo_a.setStyleSheet("font-weight: 700;")
-        al.addWidget(titulo_a)
+        al.addLayout(fila_titulo("paleta", "Apariencia"))
         ayuda_a = QLabel("Cómo se ve DM. El cambio se nota al cerrar y volver a abrir el programa.")
         ayuda_a.setObjectName("ayuda")
         ayuda_a.setWordWrap(True)
@@ -118,9 +118,7 @@ class PaginaConfiguracion(PaginaBase):
         muestras.setObjectName("tarjeta")
         ml = QVBoxLayout(muestras)
         ml.setContentsMargins(16, 14, 16, 14)
-        titulo_m = QLabel("Ver cómo salen las impresiones")
-        titulo_m.setStyleSheet("font-weight: 700;")
-        ml.addWidget(titulo_m)
+        ml.addLayout(fila_titulo("imprimir", "Ver cómo salen las impresiones"))
         ayuda_m = QLabel("Muestra cada documento con datos de ejemplo, aunque todavía no tengas ventas, "
                          "clientes ni pedidos. No se guarda nada ni se gasta un número de factura.")
         ayuda_m.setObjectName("ayuda")
@@ -143,9 +141,7 @@ class PaginaConfiguracion(PaginaBase):
         peligro.setObjectName("zonaPeligro")
         pl = QVBoxLayout(peligro)
         pl.setContentsMargins(16, 14, 16, 14)
-        t = QLabel("Zona peligrosa · Empezar de cero")
-        t.setStyleSheet(f"font-weight: 700; color: {tema.PELIGRO};")
-        pl.addWidget(t)
+        pl.addLayout(fila_titulo("alerta", "Zona peligrosa · Empezar de cero", estilo=f"font-weight: 700; color: {tema.PELIGRO};"))
         aviso = QLabel("Borra todos los productos, clientes, ventas y fiados. Antes "
                        "te obliga a guardar una copia. No se puede deshacer.")
         aviso.setObjectName("ayuda")
