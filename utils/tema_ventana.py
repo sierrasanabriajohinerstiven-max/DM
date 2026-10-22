@@ -1,6 +1,7 @@
 import sys
 import ctypes
 
+DWMWA_TRANSITIONS_FORCEDISABLED = 3
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_CAPTION_COLOR = 35
 DWMWA_TEXT_COLOR = 36
@@ -45,6 +46,24 @@ def aplicar_barra_titulo_azul(ventana, color_colorref: int | None = None,
         return resultado == 0
     except (OSError, AttributeError):
         # Windows anteriores a los que soportan DWMWA_CAPTION_COLOR (11 22000+).
+        return False
+
+
+def animaciones_de_ventana(ventana, activas: bool) -> bool:
+    """Enciende o apaga las animaciones de Windows de esta ventana (abrir, ocultar, cerrar).
+
+    Al cambiar de apariencia se abre una ventana y se cierra otra: con la animación, la nueva crece
+    desde pequeña y semitransparente y la vieja se encoge, y las dos se ven a la vez como ventanitas
+    fantasma. Se apagan durante el cambio y se vuelven a encender. True si Windows aceptó el cambio.
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        valor = ctypes.c_int(0 if activas else 1)          # el atributo es «desactivar»
+        resultado = ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            int(ventana.winId()), DWMWA_TRANSITIONS_FORCEDISABLED, ctypes.byref(valor), ctypes.sizeof(valor))
+        return resultado == 0
+    except (OSError, AttributeError):
         return False
 
 
