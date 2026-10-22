@@ -8,6 +8,7 @@ El archivo vive junto a la base, en la carpeta de datos del usuario, porque la
 carpeta del ejecutable (Archivos de programa) es de solo lectura.
 """
 
+import faulthandler
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
@@ -15,6 +16,7 @@ from logging.handlers import RotatingFileHandler
 from config import DATA_DIR
 
 RUTA_REGISTRO = DATA_DIR / "registro.log"
+RUTA_FALLO_NATIVO = DATA_DIR / "fallo_nativo.log"
 
 # Un megabyte por archivo y dos de respaldo: suficiente para reconstruir lo que
 # paso ayer sin que el registro crezca sin limite en un equipo que nadie limpia.
@@ -22,6 +24,7 @@ _TAMANO_MAXIMO = 1024 * 1024
 _RESPALDOS = 2
 
 _configurado = False
+_archivo_fallo_nativo = None          # abierto mientras viva el programa: faulthandler escribe ahi al morir
 
 
 def configurar() -> None:
@@ -65,6 +68,7 @@ def instalar_captura_de_errores() -> None:
     PySide6 enruta por aqui los errores que revientan dentro de un slot, que es
     donde mas duele perderlos: son los que dejan un boton sin hacer nada.
     """
+    _vigilar_fallos_nativos()
     anterior = sys.excepthook
 
     def _apuntar(tipo, valor, rastro):
@@ -74,3 +78,17 @@ def instalar_captura_de_errores() -> None:
         anterior(tipo, valor, rastro)
 
     sys.excepthook = _apuntar
+
+
+def _vigilar_fallos_nativos() -> None:
+    """Si el programa se cae por un fallo de Qt o de una librería (sin excepción de Python), deja la traza.
+
+    Un cierre así no pasa por `sys.excepthook` y antes no dejaba nada. `faulthandler` escribe en el
+    archivo qué hilo y qué línea de Python estaban corriendo cuando murió; sirve para encontrar la causa.
+    """
+    global _archivo_fallo_nativo
+    try:
+        _archivo_fallo_nativo = open(RUTA_FALLO_NATIVO, "a", encoding="utf-8")  # noqa: SIM115 (se mantiene abierto)
+        faulthandler.enable(file=_archivo_fallo_nativo, all_threads=True)
+    except (OSError, RuntimeError):
+        _archivo_fallo_nativo = None           # sin carpeta escribible se sigue sin esta ayuda

@@ -9,6 +9,7 @@ que no queden datos de clientes tirados en disco y que los errores no los repita
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -135,11 +136,35 @@ def escenario_x4():
             revisar("UNIQUE" in mensaje or "unique" in mensaje, "pero si dice que es un duplicado (sirve para diagnosticar)")
 
 
+def escenario_x5():
+    """Un cierre fatal (fallo nativo, sin excepcion de Python) deja su traza en fallo_nativo.log."""
+    import subprocess
+
+    carpeta = Path(os.environ["DM_DATA_DIR"])
+    destino = carpeta / "fallo_nativo.log"
+    destino.unlink(missing_ok=True)
+    codigo = chr(10).join([
+        "import sys, ctypes",
+        f"sys.path.insert(0, {str(arnes.RAIZ)!r})",
+        "from utils import registro",
+        "registro.instalar_captura_de_errores()",
+        "def funcion_que_se_cae():",
+        "    ctypes.string_at(0)              # leer la direccion 0: un fallo nativo de verdad",
+        "funcion_que_se_cae()",
+    ])
+    r = subprocess.run([sys.executable, "-c", codigo], env=dict(os.environ), capture_output=True, text=True, check=False)
+    revisar(r.returncode != 0, f"el proceso murio por el fallo nativo (codigo {r.returncode})")
+    texto = destino.read_text(encoding="utf-8", errors="replace") if destino.exists() else ""
+    revisar("fatal" in texto.lower(), f"queda el aviso del fallo en fallo_nativo.log ({texto[:60]!r})")
+    revisar("funcion_que_se_cae" in texto, "y la traza dice en que funcion de Python ocurrio")
+
+
 ESCENARIOS = {
     "x1": ("X1  PDF temporales en carpeta privada", escenario_x1),
     "x2": ("X2  Barrido de PDF de versiones anteriores", escenario_x2),
     "x3": ("X3  Texto con SQL, comillas y caracteres raros", escenario_x3),
     "x4": ("X4  Los errores no repiten datos personales", escenario_x4),
+    "x5": ("X5  Los fallos nativos dejan traza", escenario_x5),
 }
 
 if __name__ == "__main__":
