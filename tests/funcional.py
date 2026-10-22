@@ -33,11 +33,14 @@ sys.modules["dm_tests_interfaz"] = ui
 _spec.loader.exec_module(ui)
 
 GUIONES: list = []
+EXEC_REAL: dict = {}
 
 
 def _instalar_guiones() -> None:
     """QDialog.exec() ejecuta el siguiente guion en vez de abrir una ventana que espere."""
     from PySide6.QtWidgets import QDialog
+
+    EXEC_REAL.setdefault("exec", QDialog.exec)
 
     def _exec(self):
         if not GUIONES:
@@ -49,10 +52,10 @@ def _instalar_guiones() -> None:
 
 
 def responder_preguntas(si: bool) -> None:
-    from PySide6.QtWidgets import QMessageBox
+    from interfaz.dialogos.mensaje import Mensaje
 
-    boton = QMessageBox.StandardButton.Yes if si else QMessageBox.StandardButton.No
-    QMessageBox.question = staticmethod(lambda *a, **k: (ui.AVISOS.append(("pregunta", *[x for x in a if isinstance(x, str)][:2])) or boton))
+    boton = Mensaje.StandardButton.Yes if si else Mensaje.StandardButton.No
+    Mensaje.question = staticmethod(lambda *a, **k: (ui.AVISOS.append(("pregunta", *[x for x in a if isinstance(x, str)][:2])) or boton))
 
 
 def captura(ventana, nombre: str) -> None:
@@ -529,6 +532,100 @@ def escenario_h7():
     ui.asentar()
 
 
+# ============================================================ H8
+def _contestar(texto_boton: str | None):
+    """Dentro de 50 ms hace clic en el boton con ese texto del cuadro abierto (o pulsa Esc si es None)."""
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QPushButton
+
+    def hacer():
+        d = QApplication.activeModalWidget()
+        if d is None:
+            QTimer.singleShot(50, hacer)
+            return
+        if texto_boton is None:
+            d.reject()
+            return
+        next(b for b in d.findChildren(QPushButton) if b.text() == texto_boton).click()
+
+    QTimer.singleShot(50, hacer)
+
+
+def escenario_h8():
+    """Los cuadros de mensaje de DM (los de verdad) y la linea de estado del pago en Vender."""
+    app, v = _abrir()
+    from PySide6.QtWidgets import QDialog
+
+    QDialog.exec = EXEC_REAL["exec"]                  # aqui los cuadros se abren de verdad y se contestan con clics
+    Y = ui.ORIGINALES
+    from interfaz.dialogos.mensaje import Mensaje
+
+    Si, No = Mensaje.StandardButton.Yes, Mensaje.StandardButton.No
+    _contestar("Borrar")
+    revisar(Y["question"](v, "Borrar cliente", "¿Borrar a «Ana»?") == Si, "borrar: el boton rojo «Borrar» confirma")
+    _contestar("Cancelar")
+    revisar(Y["question"](v, "Borrar cliente", "¿Borrar a «Ana»?") == No, "borrar: «Cancelar» no borra")
+    _contestar(None)
+    revisar(Y["question"](v, "Borrar cliente", "¿Borrar a «Ana»?") == No, "borrar: Esc tambien cancela (la salida segura)")
+    d = Mensaje(v, "aviso", "Borrar x", "¿?", "", [("Cancelar", "normal"), ("Borrar", "peligro")], seguro=0)
+    d.show()
+    from PySide6.QtWidgets import QPushButton
+
+    por_texto = {b.text(): b for b in d.findChildren(QPushButton)}
+    revisar(por_texto["Cancelar"].isDefault() and not por_texto["Borrar"].isDefault(),
+            "y Enter elige «Cancelar», no «Borrar»")
+    revisar(por_texto["Borrar"].objectName() == "peligroLleno", "el boton de borrar es el rojo")
+    d.close()
+    _contestar("Sí")
+    revisar(Y["question"](v, "Abono registrado", "¿Quieres el recibo?") == Si, "una pregunta normal: «Sí» confirma")
+    _contestar("No")
+    revisar(Y["question"](v, "Abono registrado", "¿Quieres el recibo?") == No, "y «No» dice que no")
+    botones = [("No, gracias", "normal"), ("Guardar PDF", "normal"), ("Imprimir", "principal")]
+    _contestar("Guardar PDF")
+    revisar(Y["opciones"](v, "Recibo", "Abono registrado.", "¿Necesitas el recibo?", botones) == "Guardar PDF",
+            "con varias salidas devuelve la elegida")
+    _contestar(None)
+    revisar(Y["opciones"](v, "Recibo", "Abono registrado.", "¿Necesitas el recibo?", botones) == "No, gracias",
+            "y Esc elige «No, gracias», nunca imprime")
+    _contestar("Aceptar")
+    revisar(Y["warning"](v, "No se pudo guardar", "Revisa el nombre.") == Mensaje.StandardButton.Ok, "un aviso simple se cierra con Aceptar")
+    d = Mensaje(v, "info", "Titulo", "Texto", "", [("Ver / imprimir la factura de esta venta ahora", "principal")])
+    d.show()
+    boton = d.findChildren(QPushButton)[0]
+    revisar(boton.minimumWidth() >= boton.fontMetrics().boundingRect(boton.text()).width() + 40,
+            "un boton con texto largo se ensancha para que el texto quepa")
+    d.close()
+
+    # --- Vender: la linea de estado del pago
+    ven = _pagina(v, "vender")
+    from controllers.producto_controller import ProductoController
+
+    ProductoController().crear("A", "Arroz", 1000, 50, "unidad", 1, None, None, [])
+    ven.servicio.cache.invalidar("catalogo")
+    ven.al_entrar()
+    ui.esperar(lambda: len(ven._catalogo) >= 1)
+    revisar(not ven._lbl_estado.isVisible() or ven._lbl_estado.text() == "", "sin carrito no hay linea de estado")
+    ven._agregar(ven._catalogo[0])
+    ven._efectivo.setValue(1000)
+    revisar("Pagado completo" in ven._lbl_estado.text(), f"pago justo: {ven._lbl_estado.text()}")
+    ven._efectivo.setValue(5000)
+    revisar("devuelve" in ven._lbl_estado.text() and "Revisa" not in ven._lbl_estado.text(), f"cambio normal: {ven._lbl_estado.text()}")
+    ven._efectivo.setValue(1_001_000)
+    revisar("Revisa el efectivo" in ven._lbl_estado.text() and tema_peligro() in ven._lbl_estado.styleSheet(),
+            f"un cero de mas (cambio de 1.000.000 en una venta de 1.000) avisa en rojo: {ven._lbl_estado.text()[:60]}")
+    ven._efectivo.setValue(0)
+    revisar("Falta cobrar" in ven._lbl_estado.text(), f"falta plata: {ven._lbl_estado.text()[:40]}")
+    revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    v.close()
+    ui.asentar()
+
+
+def tema_peligro() -> str:
+    from interfaz import tema
+
+    return tema.PELIGRO
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
@@ -537,6 +634,7 @@ ESCENARIOS = {
     "h5": ("H5  Avisos simultaneos sin taparse", escenario_h5),
     "h6": ("H6  Vista previa de impresiones con datos de ejemplo", escenario_h6),
     "h7": ("H7  Nada que imprimir: aviso flotante", escenario_h7),
+    "h8": ("H8  Cuadros de mensaje y linea de estado del pago", escenario_h8),
 }
 
 if __name__ == "__main__":
