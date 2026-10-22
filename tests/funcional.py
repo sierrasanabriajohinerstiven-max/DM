@@ -692,12 +692,17 @@ def escenario_h9():
     conf = _pagina(v, "configuracion")
     revisar(set(conf._botones_apariencia) == {"claro", "oscuro", "auto"} and conf._botones_apariencia["oscuro"].isChecked(),
             "Configuracion ofrece Claro / Oscuro / Como Windows, con el actual marcado")
+    from interfaz.ventana_principal import VentanaPrincipal
+
     conf._botones_apariencia["claro"].click()
-    revisar(tema.modo_guardado() == "claro", "elegir Claro en la pantalla lo guarda")
-    flotantes = [w.text() for w in v._gestor_avisos._vivos if w.isVisible()]
-    revisar(len(flotantes) == 1 and "vuelve a abrir" in flotantes[0], f"y avisa que se nota al reabrir ({flotantes})")
+    ui.asentar()
+    nueva = VentanaPrincipal._vigente
+    revisar(tema.modo_guardado() == "claro" and tema.MODO == "claro", "elegir Claro en la pantalla lo guarda y lo aplica")
+    flotantes = [w.text() for w in nueva._gestor_avisos._vivos if w.isVisible()]
+    revisar(len(flotantes) == 1 and "Apariencia cambiada" in flotantes[0], f"y la ventana nueva avisa que cambio ({flotantes})")
     tema.ARCHIVO_APARIENCIA.unlink(missing_ok=True)
     revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    nueva.close()
     v.close()
     ui.asentar()
 
@@ -815,6 +820,84 @@ def escenario_h11():
     ui.asentar()
 
 
+# ============================================================ H12
+def _textos_de_estilo(ventana) -> str:
+    """Todo el CSS que hay vivo: el de la aplicacion y el de cada widget de la ventana."""
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    partes = [QApplication.instance().styleSheet(), ventana.styleSheet()]
+    partes += [w.styleSheet() for w in ventana.findChildren(QWidget) if w.styleSheet()]
+    return chr(10).join(partes).lower()
+
+
+def escenario_h12():
+    """Cambiar de apariencia se aplica en el momento: misma pantalla, sin cerrar DM y sin colores del modo anterior."""
+    app, v = _abrir()
+    from PySide6.QtWidgets import QApplication
+
+    from interfaz import tema
+    from interfaz.dialogos.mensaje import Mensaje
+    from interfaz.ventana_principal import VentanaPrincipal
+
+    tema.recargar("oscuro")
+    tema.aplicar(app)
+    v.close()
+    app.processEvents()
+    v = VentanaPrincipal()
+    v.show()
+    ui.asentar()
+
+    def exclusivos(modo: str) -> set[str]:
+        """Colores que SOLO existen en la paleta de `modo` (si tambien estan en la otra, no sirven para detectar restos)."""
+        otro = "claro" if modo == "oscuro" else "oscuro"
+        propios = {x.lower() for x in tema._PALETAS[modo].values()}
+        ajenos = {x.lower() for x in tema._PALETAS[otro].values()}
+        return propios - ajenos
+
+    def recorrer(ventana) -> str:
+        for pid in list(ventana._por_id):
+            ventana.mostrar(pid)
+            ui.asentar()
+        ventana.mostrar("vender")
+        ui.asentar()
+        pag = ventana.paginas.currentWidget()
+        pag._estado("probando", "ok")
+        pag._estado("probando", "peligro")
+        ventana.avisar("Probando", "aviso")
+        ventana.mostrar("configuracion")
+        ui.asentar()
+        return _textos_de_estilo(ventana)
+
+    revisar(any(c in recorrer(v) for c in exclusivos("oscuro")), "el recorrido en oscuro usa colores del modo oscuro (la prueba detecta restos)")
+
+    for destino in ("claro", "oscuro", "claro"):
+        vieja = VentanaPrincipal._vigente or v
+        vieja.mostrar("inventario")
+        vieja.aplicar_apariencia(destino)
+        ui.asentar()
+        ui.esperar(lambda v=vieja: not v.isVisible(), 5)
+        nueva = VentanaPrincipal._vigente
+        revisar(nueva is not vieja and nueva.isVisible() and not vieja.isVisible(), f"a {destino}: abre una ventana nueva y la vieja se va")
+        revisar(tema.MODO == destino and tema.ARCHIVO_APARIENCIA.read_text(encoding="utf-8") == destino,
+                f"a {destino}: el tema quedo en {tema.MODO} y la eleccion quedo guardada")
+        actual = next(i for i, k in nueva._por_id.items() if k == nueva.paginas.currentIndex())
+        revisar(actual == "inventario", f"a {destino}: sigue en el mismo apartado ({actual})")
+        revisar(QApplication.instance().palette().window().color().name().lower() == tema._PALETAS[destino]["FONDO"].lower(),
+                f"a {destino}: la paleta de la aplicacion cambio")
+        css = recorrer(nueva)
+        otro = "oscuro" if destino == "claro" else "claro"
+        restos = sorted(c for c in exclusivos(otro) if c in css)
+        revisar(not restos, f"a {destino}: ninguna pantalla conserva colores del modo {otro} ({restos[:4]})")
+        m = Mensaje(nueva, "aviso", "T", "x")
+        m_css = QApplication.instance().styleSheet().lower()
+        revisar(tema._PALETAS[destino]["SUPERFICIE"].lower() in m_css, f"a {destino}: el cuadro de mensaje usa los colores nuevos")
+        m.close()
+    tema.ARCHIVO_APARIENCIA.unlink(missing_ok=True)
+    revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    VentanaPrincipal._vigente.close()
+    ui.asentar()
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
@@ -827,6 +910,7 @@ ESCENARIOS = {
     "h9": ("H9  Apariencia clara y oscura: legibilidad y eleccion", escenario_h9),
     "h10": ("H10 Todos los apartados abren en cada apariencia", escenario_h10),
     "h11": ("H11 Baldosas de color en toda la aplicacion", escenario_h11),
+    "h12": ("H12 Cambiar de apariencia en el momento", escenario_h12),
 }
 
 if __name__ == "__main__":
