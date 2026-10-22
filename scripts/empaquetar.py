@@ -55,6 +55,24 @@ def leer_version() -> str:
     return m.group(1)
 
 
+def borrar_dist() -> None:
+    """Borra la carpeta dist, incluso con carpetas marcadas como solo lectura.
+
+    Dentro del Escritorio sincronizado con OneDrive las carpetas quedan con ese atributo y
+    `rmtree` no puede borrarlas: antes el error se ignoraba, quedaba una `dist` a medias y la
+    compilación fallaba después sin explicar por qué.
+    """
+    import stat
+
+    def quitar_solo_lectura_y_reintentar(funcion, ruta, _error):
+        os.chmod(ruta, stat.S_IWRITE)
+        funcion(ruta)
+
+    shutil.rmtree(DIST, onexc=quitar_solo_lectura_y_reintentar)
+    if DIST.exists():
+        raise SystemExit(f"No pude borrar {DIST}: cierra lo que la tenga abierta (Explorador, DM.exe) y reintenta.")
+
+
 def construir_ejecutable() -> None:
     paso("Compilando el ejecutable con PyInstaller")
     # --noconfirm para que no pregunte al sobrescribir una compilacion anterior.
@@ -164,7 +182,7 @@ def main() -> None:
 
     if DIST.exists():
         paso("Limpiando compilaciones anteriores")
-        shutil.rmtree(DIST, ignore_errors=True)
+        borrar_dist()
 
     construir_ejecutable()
 
