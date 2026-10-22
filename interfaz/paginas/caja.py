@@ -6,10 +6,12 @@ tienda. Para no llevar el cuaderno: la app te guarda el saldo y te lo recuerda.
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from controllers.caja_controller import CajaController
 from interfaz import iconos, tema
+from interfaz.widgets.baldosa import Baldosa
 from interfaz.dialogos.caja import DialogoApunte
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import pesos
@@ -19,17 +21,20 @@ from interfaz.dialogos.mensaje import Mensaje
 
 
 class _Cifra(QFrame):
-    def __init__(self, etiqueta: str):
+    def __init__(self, etiqueta: str, icono: str):
         super().__init__()
         self.setObjectName("tarjeta")
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(18, 14, 18, 14)
+        fila = QHBoxLayout(self)
+        fila.setContentsMargins(18, 14, 16, 14)
+        textos = QVBoxLayout()
         self._valor = QLabel("$0")
         self._valor.setObjectName("cifra")
         self._sub = QLabel(etiqueta)
         self._sub.setObjectName("subtitulo")
-        lay.addWidget(self._valor)
-        lay.addWidget(self._sub)
+        textos.addWidget(self._valor)
+        textos.addWidget(self._sub)
+        fila.addLayout(textos, 1)
+        fila.addWidget(Baldosa(icono, 46), 0, Qt.AlignmentFlag.AlignTop)
 
     def poner(self, valor: str, color: str | None = None) -> None:
         self._valor.setText(valor)
@@ -49,9 +54,9 @@ class PaginaCaja(PaginaBase):
 
         cifras = QHBoxLayout()
         cifras.setSpacing(14)
-        self._c_saldo = _Cifra("Saldo (lo que tienes)")
-        self._c_entra = _Cifra("Entró este mes")
-        self._c_sale = _Cifra("Salió este mes")
+        self._c_saldo = _Cifra("Saldo (lo que tienes)", "dinero")
+        self._c_entra = _Cifra("Entró este mes", "mas")
+        self._c_sale = _Cifra("Salió este mes", "menos")
         for c in (self._c_saldo, self._c_entra, self._c_sale):
             c.setFixedHeight(96)
             cifras.addWidget(c)
@@ -87,6 +92,7 @@ class PaginaCaja(PaginaBase):
             buscar_en=("categoria", "concepto"),
             vacio="Todavía no has anotado nada. Usa «Entró plata» / «Salió plata» arriba.",
             id_tabla="caja",
+            icono_vacio="caja",
         )
         acciones = [("Editar", self._editar), ("Borrar", self._borrar)]
         self.tabla.con_acciones(acciones)

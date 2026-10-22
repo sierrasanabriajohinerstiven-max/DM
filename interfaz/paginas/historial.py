@@ -57,6 +57,7 @@ class PaginaHistorial(PaginaBase):
             buscar_en=("involucrados", "descripcion"),
             vacio="Todavía no ha pasado nada que registrar.",
             id_tabla="historial",
+            icono_vacio="historial",
         )
         self.agregar(self.tabla, estirar=1)
 

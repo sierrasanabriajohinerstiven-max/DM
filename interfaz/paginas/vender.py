@@ -35,6 +35,7 @@ from controllers.producto_controller import ProductoController
 from controllers.cliente_controller import ClienteController
 from controllers.venta_controller import VentaController
 from interfaz import iconos, tema
+from interfaz.widgets.baldosa import Baldosa
 from interfaz.paginas.base import PaginaBase
 from interfaz.util import cant_unidad, ordenar_por_busqueda, pesos
 from interfaz.widgets.campos import SpinPesos
@@ -214,6 +215,7 @@ class PaginaVender(PaginaBase):
         self._buscar_timer.timeout.connect(self._filtrar)
         self._campo_busqueda.textChanged.connect(lambda _: self._buscar_timer.start())
 
+        self._render_tabla()               # al abrir, el carrito está vacío: se ve el mensaje y no la tabla en blanco
         self._recalcular()
 
     def al_entrar(self) -> None:
@@ -308,11 +310,19 @@ class PaginaVender(PaginaBase):
             self._tabla.horizontalHeaderItem(c).setTextAlignment(a | vc)
         lay.addWidget(self._tabla, 1)
 
-        self._vacio = QLabel("Busca un producto a la izquierda y dale doble clic (o Enter)\n"
+        self._vacio = QWidget()                          # carrito vacío: la baldosa y qué hacer
+        cv = QVBoxLayout(self._vacio)
+        cv.setContentsMargins(0, 8, 0, 8)
+        cv.addStretch(1)
+        cv.addWidget(Baldosa("vender", 64), 0, Qt.AlignmentFlag.AlignHCenter)
+        cv.addSpacing(8)
+        texto_vacio = QLabel("Busca un producto a la izquierda y dale doble clic (o Enter)\n"
                              "para agregarlo a la venta.")
-        self._vacio.setObjectName("ayuda")
-        self._vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lay.addWidget(self._vacio)
+        texto_vacio.setObjectName("ayuda")
+        texto_vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cv.addWidget(texto_vacio)
+        cv.addStretch(1)
+        lay.addWidget(self._vacio, 1)
 
         # ---- Total ----
         fila_total = QHBoxLayout()

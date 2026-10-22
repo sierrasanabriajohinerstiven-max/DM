@@ -768,6 +768,19 @@ def escenario_h11():
     conf = _pagina(v, "configuracion")
     revisar({"paleta", "imprimir", "alerta"} <= {w.nombre for w in conf.findChildren(Baldosa)}, "Configuracion: cada seccion lleva su baldosa")
 
+    caja = _pagina(v, "caja")
+    revisar({"dinero", "mas", "menos"} <= {w.nombre for w in caja.findChildren(Baldosa)}, "Caja: sus tres cifras llevan baldosa")
+    revisar(v.barra.campana._btn.iconSize().width() == 28, "«Avisos» usa la misma baldosa de 28 px que las demas filas de la barra")
+    # cada lista sin datos muestra la baldosa de su apartado y no solo una linea de texto
+    for pid, tabla in (("caja", "tabla"), ("clientes", "tabla"), ("pedidos", "tabla"), ("historial", "tabla"), ("fiado", "tabla"),
+                       ("facturas", "tabla")):
+        pag = _pagina(v, pid)
+        nombres = [w.nombre for w in getattr(pag, tabla)._vacio.findChildren(Baldosa)]
+        revisar(nombres == [pag.icono], f"{pid}: su estado vacio muestra la baldosa «{pag.icono}» ({nombres})")
+    ven = _pagina(v, "vender")
+    revisar(ven._vacio.isVisible() and not ven._tabla.isVisible() and [w.nombre for w in ven._vacio.findChildren(Baldosa)] == ["vender"],
+            "Vender: con el carrito vacio se ve el mensaje con su baldosa, no una tabla en blanco")
+
     # los dialogos
     pc = ProductoController()
     pc.crear("A", "Arroz", 3800, 20, "unidad", 5, None, None, [])

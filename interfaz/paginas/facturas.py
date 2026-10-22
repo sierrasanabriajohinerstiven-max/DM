@@ -101,6 +101,7 @@ class PaginaFacturas(PaginaBase):
             buscar_en=("numero", "contraparte"),
             vacio="No hay recibos en ese rango de fechas.",
             id_tabla="facturas",
+            icono_vacio="facturas",
         )
         ayuda = QLabel("Doble clic en un recibo para verlo, imprimirlo o guardarlo "
                        "en PDF.  ·  «Imprimir la lista» arma el listado completo del rango.")

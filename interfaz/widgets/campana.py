@@ -95,15 +95,15 @@ class Campana(QWidget):
         self._avisos: list[dict] = []
 
         fila = QHBoxLayout(self)
-        fila.setContentsMargins(16, 0, 12, 0)
+        fila.setContentsMargins(0, 0, 12, 0)             # el botón ya trae su margen: queda alineado con las demás filas
         fila.setSpacing(8)
 
         self._btn = QPushButton("  Avisos")
         self._btn.setObjectName("navItem")
         self._btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._btn.setIcon(iconos.icono("campana", tema.LATERAL_TEXTO))
+        self._btn.setIcon(iconos.baldosa("campana"))
         from PySide6.QtCore import QSize
-        self._btn.setIconSize(QSize(20, 20))
+        self._btn.setIconSize(QSize(28, 28))
         self._btn.clicked.connect(self._abrir)
         fila.addWidget(self._btn, 1)
 

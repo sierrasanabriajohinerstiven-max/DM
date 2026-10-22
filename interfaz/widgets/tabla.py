@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from interfaz.widgets.baldosa import Baldosa
 from interfaz import iconos, tema
 from interfaz.util import normalizar_texto, ordenar_por_busqueda
 
@@ -211,6 +212,7 @@ class TablaLista(QWidget):
         placeholder: str = "Buscar…",
         buscar_en: tuple[str, str] = ("codigo", "nombre"),
         vacio: str = "No hay nada para mostrar.",
+        icono_vacio: str = "",
         id_tabla: str | None = None,
         parent: QWidget | None = None,
     ):
@@ -281,10 +283,19 @@ class TablaLista(QWidget):
 
         self._pila.addWidget(self.tabla)
 
-        self._vacio = QLabel(vacio)
-        self._vacio.setObjectName("ayuda")
-        self._vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._vacio.setWordWrap(True)
+        self._vacio = QWidget()                       # sin datos: la baldosa del apartado y el mensaje, al centro
+        cv = QVBoxLayout(self._vacio)
+        cv.addStretch(1)
+        if icono_vacio:
+            cv.addWidget(Baldosa(icono_vacio, 76), 0, Qt.AlignmentFlag.AlignHCenter)
+            cv.addSpacing(12)
+        texto_vacio = QLabel(vacio)
+        texto_vacio.setObjectName("ayuda")
+        texto_vacio.setStyleSheet("font-size: 12pt;")
+        texto_vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        texto_vacio.setWordWrap(True)
+        cv.addWidget(texto_vacio)
+        cv.addStretch(1)
         self._pila.addWidget(self._vacio)
 
         cont = QWidget()

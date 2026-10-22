@@ -74,6 +74,7 @@ class PaginaPedidos(PaginaBase):
             buscar_en=("para_quien", "detalle"),
             vacio="No tienes pedidos anotados. Usa «Nuevo pedido».",
             id_tabla="pedidos",
+            icono_vacio="pedidos",
         )
 
         acciones = [

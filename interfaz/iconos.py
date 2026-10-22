@@ -82,6 +82,7 @@ _COLOR_BALDOSA = {
     "dinero": "#30B94D", "check": "#30B94D", "alerta": "#FF9F0A", "tendencia": "#0A84FF",
     "paleta": "#AF52DE", "copia": "#19B8C9", "info": "#0A84FF", "error": "#FF5A4F",
     "pregunta": "#0A84FF", "imprimir": "#8E93A3",
+    "mas": "#30B94D", "menos": "#FF5A4F", "campana": "#F5B800",
 }
 
 

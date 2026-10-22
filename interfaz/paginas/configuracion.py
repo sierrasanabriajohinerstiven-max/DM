@@ -74,6 +74,7 @@ class PaginaConfiguracion(PaginaBase):
             buscar_en=("nombre", "fecha"),
             vacio="Todavía no hay copias de seguridad.",
             id_tabla="copias",
+            icono_vacio="copia",
         )
         acciones = [
             ("Restaurar esta copia", self._restaurar),

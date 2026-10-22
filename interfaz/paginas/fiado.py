@@ -60,6 +60,7 @@ class PaginaFiado(PaginaBase):
             buscar_en=("telefono", "nombre"),
             vacio="Nadie te debe nada ahora mismo.",
             id_tabla="fiado",
+            icono_vacio="fiado",
         )
         acciones = [
             ("Abonó (anotar pago)", self._abono_rapido),

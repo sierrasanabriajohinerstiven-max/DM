@@ -106,6 +106,7 @@ class PaginaClientes(PaginaBase):
             buscar_en=("telefono", "nombre"),
             vacio="Todavía no tienes clientes registrados.",
             id_tabla="clientes",
+            icono_vacio="clientes",
         )
         acciones = [
             ("Editar", self._editar),
