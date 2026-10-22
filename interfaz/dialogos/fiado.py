@@ -26,7 +26,7 @@ from controllers.configuracion_controller import dias_plazo_fiado
 from controllers.deuda_controller import DeudaController
 from controllers.recibo_controller import ReciboController
 from interfaz import tema
-from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
+from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar, franja_titulo
 from interfaz.util import pesos
 from interfaz.dialogos.mensaje import Mensaje
 
@@ -54,6 +54,7 @@ class DialogoAbono(QDialog):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(22, 20, 22, 16)
         raiz.setSpacing(12)
+        raiz.addWidget(franja_titulo('fiado', self.windowTitle(), False))
         enc = QLabel(encabezado)
         enc.setWordWrap(True)
         enc.setStyleSheet("font-size: 12pt;")
@@ -106,6 +107,7 @@ class DialogoFiadoCliente(DialogoBase):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(24, 22, 24, 18)
         raiz.setSpacing(14)
+        raiz.addWidget(franja_titulo('fiado', self.windowTitle(), False))
 
         self._enc = QLabel()
         self._enc.setObjectName("titulo")

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget)
 
 from controllers.devolucion_controller import DevolucionController
-from interfaz.dialogos.base import botonera
+from interfaz.dialogos.base import botonera, franja_titulo
 from interfaz.util import pesos
 from interfaz.dialogos.mensaje import Mensaje
 
@@ -46,6 +46,7 @@ class DialogoDevolucion(QDialog):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(22, 20, 22, 16)
         raiz.setSpacing(12)
+        raiz.addWidget(franja_titulo('facturas', self.windowTitle(), False))
 
         self._titulo = QLabel("Cargando…")
         self._titulo.setStyleSheet("font-weight: 600; font-size: 12pt;")

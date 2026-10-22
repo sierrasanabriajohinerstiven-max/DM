@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from controllers.pedido_controller import PedidoController
 from interfaz.widgets.campos import FechaEdit
 from interfaz.dialogos.mensaje import Mensaje
+from interfaz.dialogos.base import franja_titulo
 
 
 class DialogoPedido(QDialog):
@@ -33,6 +34,7 @@ class DialogoPedido(QDialog):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(22, 20, 22, 16)
         raiz.setSpacing(12)
+        raiz.addWidget(franja_titulo('pedidos', self.windowTitle(), False))
 
         # ---- tipo ----
         raiz.addWidget(QLabel("¿Qué pedido es?"))

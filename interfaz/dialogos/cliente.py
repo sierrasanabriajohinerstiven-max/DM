@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from controllers.cliente_controller import ClienteController
 from interfaz import tema
-from interfaz.dialogos.base import botonera, botonera_cerrar
+from interfaz.dialogos.base import botonera, botonera_cerrar, franja_titulo
 from interfaz.util import pesos
 from interfaz.dialogos.mensaje import Mensaje
 
@@ -60,6 +60,7 @@ class DialogoCliente(QDialog):
         marco = QVBoxLayout(self)
         marco.setContentsMargins(0, 0, 0, 0)
         marco.setSpacing(0)
+        marco.addWidget(franja_titulo('clientes', self.windowTitle(), True))
 
         area = QScrollArea()
         area.setWidgetResizable(True)
@@ -281,6 +282,7 @@ class DialogoHistorialCliente(QDialog):
         self.setWindowTitle(f"Compras de {cliente['nombre']}")
         self.resize(560, 460)
         raiz = QVBoxLayout(self)
+        raiz.addWidget(franja_titulo('clientes', self.windowTitle(), False))
 
         if not compras:
             raiz.addWidget(QLabel(f"{cliente['nombre']} todavía no te ha comprado nada."))

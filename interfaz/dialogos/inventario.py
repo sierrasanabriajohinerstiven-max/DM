@@ -37,7 +37,7 @@ from controllers.categoria_controller import CategoriaController
 from controllers.inventario_controller import InventarioController
 from controllers.producto_controller import ProductoController
 from interfaz import tema
-from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar
+from interfaz.dialogos.base import DialogoBase, botonera, botonera_cerrar, franja_titulo
 from interfaz.util import cant_unidad
 from interfaz.widgets.campos import SpinPesos
 from interfaz.dialogos.mensaje import Mensaje
@@ -159,6 +159,7 @@ class DialogoProducto(DialogoBase):
         marco = QVBoxLayout(self)
         marco.setContentsMargins(0, 0, 0, 0)
         marco.setSpacing(0)
+        marco.addWidget(franja_titulo('inventario', self.windowTitle(), True))
 
         area = QScrollArea()
         area.setWidgetResizable(True)
@@ -414,6 +415,7 @@ class DialogoStock(QDialog):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(20, 20, 20, 16)
         raiz.setSpacing(12)
+        raiz.addWidget(franja_titulo('inventario', self.windowTitle(), False))
         enc = QLabel(f"{producto['nombre']}\n"
                      f"Stock actual: {cant_unidad(producto['stock'], producto['unidad_texto'])}")
         enc.setStyleSheet("font-weight: 600;")
@@ -474,6 +476,7 @@ class DialogoMovimientos(QDialog):
         self.setWindowTitle(f"Movimientos · {producto['nombre']}")
         self.resize(640, 420)
         raiz = QVBoxLayout(self)
+        raiz.addWidget(franja_titulo('inventario', self.windowTitle(), False))
 
         tabla = QTableWidget(len(movimientos), 4)
         tabla.setHorizontalHeaderLabels(["Fecha", "Tipo", "Cambio", "Motivo"])

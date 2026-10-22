@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget)
 
 from controllers.caja_controller import CajaController
-from interfaz.dialogos.base import botonera
+from interfaz.dialogos.base import botonera, franja_titulo
 from interfaz.widgets.campos import FechaEdit, SpinPesos
 from interfaz.dialogos.mensaje import Mensaje
 
@@ -42,6 +42,7 @@ class DialogoApunte(QDialog):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(22, 20, 22, 16)
         raiz.setSpacing(12)
+        raiz.addWidget(franja_titulo('caja', self.windowTitle(), False))
 
         enc = QLabel("Anota plata que ENTRÓ (una ganancia, un pago que te hicieron…)."
                      if entra else

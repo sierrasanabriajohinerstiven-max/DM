@@ -20,6 +20,24 @@ from PySide6.QtWidgets import (
 )
 
 
+def franja_titulo(icono: str, titulo: str, con_margen: bool = False) -> QWidget:
+    """La franja de arriba de un diálogo: la baldosa de color de su apartado y el título."""
+    from PySide6.QtWidgets import QHBoxLayout
+
+    from interfaz.widgets.baldosa import Baldosa
+
+    franja = QWidget()
+    fila = QHBoxLayout(franja)
+    fila.setContentsMargins(22, 18, 22, 6) if con_margen else fila.setContentsMargins(0, 0, 0, 6)
+    fila.setSpacing(12)
+    fila.addWidget(Baldosa(icono, 42))
+    t = QLabel(titulo)
+    t.setObjectName("seccionTitulo")
+    t.setStyleSheet("font-size: 14pt; font-weight: 700;")
+    fila.addWidget(t, 1)
+    return franja
+
+
 def botonera(
     aceptar: str = "Guardar",
     *,
