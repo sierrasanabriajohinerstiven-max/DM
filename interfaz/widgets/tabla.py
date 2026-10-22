@@ -23,6 +23,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
@@ -213,6 +214,7 @@ class TablaLista(QWidget):
         buscar_en: tuple[str, str] = ("codigo", "nombre"),
         vacio: str = "No hay nada para mostrar.",
         icono_vacio: str = "",
+        vacio_compacto: bool = False,
         id_tabla: str | None = None,
         parent: QWidget | None = None,
     ):
@@ -284,18 +286,26 @@ class TablaLista(QWidget):
         self._pila.addWidget(self.tabla)
 
         self._vacio = QWidget()                       # sin datos: la baldosa del apartado y el mensaje, al centro
-        cv = QVBoxLayout(self._vacio)
-        cv.addStretch(1)
-        if icono_vacio:
-            cv.addWidget(Baldosa(icono_vacio, 76), 0, Qt.AlignmentFlag.AlignHCenter)
-            cv.addSpacing(12)
         texto_vacio = QLabel(vacio)
         texto_vacio.setObjectName("ayuda")
         texto_vacio.setStyleSheet("font-size: 12pt;")
-        texto_vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        texto_vacio.setWordWrap(True)
-        cv.addWidget(texto_vacio)
-        cv.addStretch(1)
+        texto_vacio.setWordWrap(not vacio_compacto)     # en una línea cabe y no se parte
+        if vacio_compacto:                              # en una lista chica la baldosa va al lado, no encima
+            cv = QHBoxLayout(self._vacio)
+            cv.addStretch(1)
+            if icono_vacio:
+                cv.addWidget(Baldosa(icono_vacio, 44), 0, Qt.AlignmentFlag.AlignVCenter)
+            cv.addWidget(texto_vacio)
+            cv.addStretch(1)
+        else:
+            cv = QVBoxLayout(self._vacio)
+            cv.addStretch(1)
+            if icono_vacio:
+                cv.addWidget(Baldosa(icono_vacio, 76), 0, Qt.AlignmentFlag.AlignHCenter)
+                cv.addSpacing(12)
+            texto_vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            cv.addWidget(texto_vacio)
+            cv.addStretch(1)
         self._pila.addWidget(self._vacio)
 
         cont = QWidget()
