@@ -39,6 +39,7 @@ SUITES = [
     ("rendimiento", "volumen de datos", True),
     ("actualizador", "reemplazar el programa sin perder nada", False),
     ("interfaz", "pantallas y dialogos en modo offscreen", True),
+    ("funcional", "un dia de trabajo manejando solo la interfaz", True),
 ]
 
 

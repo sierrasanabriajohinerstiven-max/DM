@@ -1,0 +1,448 @@
+"""Funcionalidad de punta a punta, manejando la interfaz como lo haria el dueno de la tienda.
+
+    venv\\Scripts\\python tests\\funcional.py
+
+Cada escenario recorre un dia de trabajo usando SOLO pantallas y dialogos (no los
+controladores): crear producto, meter mercancia, registrar un cliente, vender a credito,
+cobrar un abono, devolver, anotar en la caja. Despues se comprueba en la base que cada
+cifra quedo donde debia. Los dialogos modales se contestan con un "guion": una funcion
+que llena los campos y pulsa Guardar, igual que una persona. Si aparece un dialogo que
+ningun guion espera, la prueba falla (no se queda esperando).
+
+Ademas deja una captura PNG de cada pantalla con datos en la carpeta indicada por
+DM_CAPTURAS (si existe), para mirar el aspecto.
+
+LO QUE ESTO NO VERIFICA: la impresion real ni la vista previa en PDF.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+from pathlib import Path
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+
+import _arnes as arnes
+from _arnes import arrancar_base, casi, revisar
+
+_ruta = Path(__file__).with_name("interfaz.py")
+_spec = importlib.util.spec_from_file_location("dm_tests_interfaz", _ruta)
+ui = importlib.util.module_from_spec(_spec)
+sys.modules["dm_tests_interfaz"] = ui
+_spec.loader.exec_module(ui)
+
+GUIONES: list = []
+
+
+def _instalar_guiones() -> None:
+    """QDialog.exec() ejecuta el siguiente guion en vez de abrir una ventana que espere."""
+    from PySide6.QtWidgets import QDialog
+
+    def _exec(self):
+        if not GUIONES:
+            raise AssertionError(f"aparecio un dialogo que ninguna prueba esperaba: {type(self).__name__}")
+        GUIONES.pop(0)(self)
+        return self.result()
+
+    QDialog.exec = _exec
+
+
+def responder_preguntas(si: bool) -> None:
+    from PySide6.QtWidgets import QMessageBox
+
+    boton = QMessageBox.StandardButton.Yes if si else QMessageBox.StandardButton.No
+    QMessageBox.question = staticmethod(lambda *a, **k: (ui.AVISOS.append(("pregunta", *[x for x in a if isinstance(x, str)][:2])) or boton))
+
+
+def captura(ventana, nombre: str) -> None:
+    carpeta = os.environ.get("DM_CAPTURAS")
+    if carpeta:
+        Path(carpeta).mkdir(parents=True, exist_ok=True)
+        ventana.grab().save(str(Path(carpeta) / f"{nombre}.png"))
+
+
+def _clientes() -> list[tuple[int, str]]:
+    from controllers.cliente_controller import ClienteController
+
+    return [(c.id, c.nombre) for c in ClienteController().listar()]
+
+
+def _abrir():
+    arrancar_base()
+    app, v = ui._ventana()
+    _instalar_guiones()
+    responder_preguntas(True)
+    return app, v
+
+
+def _pagina(v, clave: str):
+    v.mostrar(clave)
+    ui.asentar()
+    return v.paginas.currentWidget()
+
+
+def _sin_avisos_de_error(contexto: str) -> None:
+    malos = [a for a in ui.AVISOS if a[0] in ("aviso", "error")]
+    revisar(not malos, f"{contexto}: sin avisos de error al usuario ({malos[:2]})")
+    revisar(not ui.ERRORES, f"{contexto}: sin excepciones ni tareas fallidas ({ui.ERRORES[:2]})")
+
+
+# ============================================================ H1
+def escenario_h1():
+    """Un dia completo: producto, mercancia, cliente, venta a credito, abono, devolucion y caja."""
+    app, v = _abrir()
+
+    # --- Inventario: crear el producto desde el dialogo
+    inv = _pagina(v, "inventario")
+
+    def nuevo_producto(d):
+        d.codigo.setText("ARR")
+        d.nombre.setText("Arroz Diana 500 g")
+        d.precio.setValue(3800)
+        d.unidad.setCurrentIndex(max(0, d.unidad.findText("unidad")))
+        d.minimo.setValue(5)
+        d.stock_inicial.setValue(10)
+        d._guardar()
+
+    GUIONES.append(nuevo_producto)
+    inv._nuevo()
+    ui.asentar()
+    from controllers.producto_controller import ProductoController
+
+    prods = ProductoController().listar_dict()
+    revisar(len(prods) == 1 and prods[0]["nombre"] == "Arroz Diana 500 g" and prods[0]["stock"] == 10,
+            f"el producto creado desde la pantalla queda con su stock inicial ({[(p['nombre'], p['stock']) for p in prods]})")
+    arroz = prods[0]
+
+    # --- entra mercancia (+20) y se ajusta al conteo real (28)
+    def ingreso(d):
+        d.cantidad.setValue(20)
+        d.motivo.setPlainText("compra a proveedor")
+        d._registrar()
+
+    GUIONES.append(ingreso)
+    inv._ingreso(arroz)
+    arroz = ProductoController().listar_dict()[0]
+    revisar(arroz["stock"] == 30, f"entran 20 y el stock es 30 ({arroz['stock']})")
+
+    def ajuste(d):
+        d.cantidad.setValue(28)
+        d.motivo.setPlainText("conteo del sabado")
+        d._registrar()
+
+    GUIONES.append(ajuste)
+    inv._ajuste(arroz)
+    arroz = ProductoController().listar_dict()[0]
+    revisar(arroz["stock"] == 28, f"el ajuste al conteo deja el stock en 28 ({arroz['stock']})")
+    from controllers.inventario_controller import InventarioController
+
+    movs = InventarioController().listar_movimientos(arroz["id"])
+    revisar(len(movs) >= 3, f"y el libro de movimientos tiene saldo inicial, entrada y ajuste ({len(movs)})")
+    captura(v, "inventario")
+
+    # --- Clientes: registrar a Ana
+    cli_pag = _pagina(v, "clientes")
+
+    def nuevo_cliente(d):
+        d.nombre.setText("Ana Perez")
+        d.telefono.setText("3001234567")
+        d._guardar()
+
+    GUIONES.append(nuevo_cliente)
+    cli_pag._nuevo()
+    ui.asentar()
+    revisar(any(n == "Ana Perez" for _, n in _clientes()), "el cliente creado desde la pantalla existe")
+    ana_id = next(i for i, n in _clientes() if n == "Ana Perez")
+    captura(v, "clientes")
+
+    # --- Vender: 5 arroces a credito (paga 10.000, debe 9.000)
+    ven = _pagina(v, "vender")
+    revisar(ui.esperar(lambda: len(ven._catalogo) == 1 and ven._clientes_cargados), "Vender carga catalogo y clientes")
+    ven._cambiar_modo("cliente")
+    ven._poblar_combo_cliente()
+    ven._cliente.setCurrentIndex(ven._cliente.findData(ana_id))
+    revisar(ven._cliente.currentData() == ana_id, "se elige a Ana en la lista de clientes")
+    ven._agregar(ven._catalogo[0])
+    ven._lineas[0].cant.setValue(5)
+    ven._efectivo.setValue(10000)
+    revisar(ven._total() == 19000, f"el total es 19.000 ({ven._total()})")
+    captura(v, "vender_credito")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    QTest.mouseClick(ven._btn_cobrar, Qt.MouseButton.LeftButton)
+    ui.asentar()
+
+    from controllers.deuda_controller import DeudaController
+
+    deudores = DeudaController().listar_deudores()
+    revisar(len(deudores) == 1 and casi(deudores[0]["monto"], 9000, 0.5), f"Ana queda debiendo 9.000 ({deudores})")
+    revisar(ProductoController().listar_dict()[0]["stock"] == 23, "el stock baja de 28 a 23")
+
+    # --- Fiado: Ana abona 4.000 desde el abono rapido
+    responder_preguntas(False)                        # no pedir el recibo (necesita el motor de PDF)
+    fia = _pagina(v, "fiado")
+
+    def abono(d):
+        d.monto.setValue(4000)
+        d.accept()
+
+    GUIONES.append(abono)
+    fia._abono_rapido(DeudaController().listar_deudores()[0])
+    ui.asentar()
+    d = DeudaController().listar_deudores()
+    revisar(len(d) == 1 and casi(d[0]["monto"], 5000, 0.5), f"tras abonar 4.000 debe 5.000 ({d})")
+    captura(v, "fiado")
+
+    # --- Facturas: devolver 2 arroces (7.600): paga los 5.000 de deuda y 2.600 se reembolsan
+    responder_preguntas(True)
+    fac = _pagina(v, "facturas")
+    ui.esperar(lambda: len(fac.tabla._todo) >= 1)
+    venta = next(f for f in fac.tabla._todo if f["tipo"] == "venta")
+    revisar(casi(venta["pendiente"], 5000, 0.5), f"la factura muestra 5.000 pendientes ({venta['pendiente']})")
+
+    def devolver(dlg):
+        revisar(ui.esperar(lambda: len(dlg._spins) == 1), "el dialogo de devolucion carga las lineas de la venta")
+        dlg._spins[0].setValue(2)
+        dlg._motivo.setText("empaque roto")
+        dlg._danado.setChecked(False)
+        dlg._confirmar()
+
+    GUIONES.append(devolver)
+    fac._devolver(venta)
+    ui.asentar()
+    revisar(DeudaController().listar_deudores() == [], "la devolucion borra la deuda de Ana")
+    revisar(ProductoController().listar_dict()[0]["stock"] == 25, "y el arroz devuelto vuelve al inventario (23 + 2 = 25)")
+    from database.db import SessionLocal
+    from models.devolucion import Devolucion
+
+    with SessionLocal() as s:
+        devs = s.query(Devolucion).all()
+        revisar(len(devs) == 1 and casi(devs[0].valor, 7600, 0.5), "queda UNA devolucion de 7.600")
+        revisar(casi(devs[0].aplicado_a_deuda, 5000, 0.5) and casi(devs[0].reembolso, 2600, 0.5),
+                f"5.000 bajan la deuda y 2.600 son reembolso ({devs[0].aplicado_a_deuda}, {devs[0].reembolso})")
+    fac.refrescar()
+    ui.asentar()
+    captura(v, "facturas")
+
+    # --- Caja: anotar la salida del reembolso
+    caj = _pagina(v, "caja")
+
+    def reembolso_caja(dlg):
+        dlg.concepto.setText("Reembolso a Ana por devolucion")
+        dlg.monto.setValue(2600)
+        dlg._guardar()
+
+    GUIONES.append(reembolso_caja)
+    caj._nuevo("sale")
+    ui.asentar()
+    from controllers.caja_controller import CajaController
+
+    ap = CajaController().listar()
+    revisar(len(ap) == 1 and ap[0]["tipo"] == "sale" and casi(ap[0]["monto"], 2600, 0.5), f"el apunte queda en la libreta ({ap})")
+    captura(v, "caja")
+
+    # --- Historial y panel de inicio muestran lo ocurrido
+    _pagina(v, "historial")
+    captura(v, "historial")
+    _pagina(v, "inicio")
+    captura(v, "inicio")
+    from controllers.dashboard_controller import DashboardController
+
+    r = DashboardController().resumen()
+    revisar(r["devuelto_mes"]["monto"] == 7600, f"el panel muestra 7.600 devueltos ({r['devuelto_mes']})")
+    revisar(not GUIONES, f"se usaron todos los dialogos esperados (sobran {len(GUIONES)})")
+    _sin_avisos_de_error("el dia completo")
+    v.close()
+    ui.asentar()
+
+
+# ============================================================ H2
+def escenario_h2():
+    """Datos malos o incompletos en los dialogos: avisa con claridad y NO guarda nada."""
+    app, v = _abrir()
+    from controllers.producto_controller import ProductoController
+
+    ProductoController().crear("DUP", "Existente", 1000, 5, "unidad", 1, None, None, [])
+    antes_prod = len(ProductoController().listar_dict())
+
+    inv = _pagina(v, "inventario")
+
+    def sin_nombre(d):
+        d.codigo.setText("X1")
+        d.nombre.setText("   ")
+        d.precio.setValue(500)
+        d._guardar()
+        d.reject()
+
+    def codigo_repetido(d):
+        d.codigo.setText("DUP")
+        d.nombre.setText("Otro producto")
+        d.precio.setValue(500)
+        d._guardar()
+        d.reject()
+
+    ui.AVISOS.clear()
+    GUIONES.extend([sin_nombre, codigo_repetido])
+    inv._nuevo()
+    avisos1 = list(ui.AVISOS)
+    inv._nuevo()
+    avisos2 = list(ui.AVISOS)[len(avisos1):]
+    revisar(any(a[0] == "aviso" for a in avisos1), f"producto sin nombre: avisa ({avisos1[:1]})")
+    revisar(any(a[0] == "aviso" for a in avisos2), f"codigo repetido: avisa ({avisos2[:1]})")
+    revisar(len(ProductoController().listar_dict()) == antes_prod, "y no se guardo ninguno de los dos")
+
+    cli = _pagina(v, "clientes")
+    ui.AVISOS.clear()
+
+    def sin_telefono(d):
+        d.nombre.setText("Sin Telefono")
+        d._guardar()
+        d.reject()
+
+    def reparto_sin_direccion(d):
+        d.nombre.setText("Reparto")
+        d.telefono.setText("300")
+        d.es_reparto.setChecked(True)
+        d._guardar()
+        d.reject()
+
+    GUIONES.extend([sin_telefono, reparto_sin_direccion])
+    cli._nuevo()
+    cli._nuevo()
+    revisar(len([a for a in ui.AVISOS if a[0] == "aviso"]) == 2, f"cliente sin telefono y reparto sin direccion avisan ({ui.AVISOS[:2]})")
+    nombres = [n for _, n in _clientes()]
+    revisar("Sin Telefono" not in nombres and "Reparto" not in nombres, "y no se creo ningun cliente")
+
+    # vender a credito sin elegir cliente
+    ven = _pagina(v, "vender")
+    ui.esperar(lambda: ven._clientes_cargados and len(ven._catalogo) >= 1)
+    ven._agregar(ven._catalogo[0])
+    ven._efectivo.setValue(0)
+    ui.AVISOS.clear()
+    ven._cobrar()
+    ui.asentar()
+    from database.db import SessionLocal
+    from models.venta import Venta
+
+    with SessionLocal() as s:
+        revisar(s.query(Venta).count() == 0, "deber sin elegir cliente: no registra la venta")
+    revisar(any(a[0] == "info" for a in ui.AVISOS), f"y explica que falta el cliente ({ui.AVISOS[:1]})")
+
+    # caja: apunte sin concepto
+    caj = _pagina(v, "caja")
+    ui.AVISOS.clear()
+
+    def sin_concepto(d):
+        d.concepto.setText("")
+        d.monto.setValue(100)
+        d._guardar()
+        d.reject()
+
+    GUIONES.append(sin_concepto)
+    caj._nuevo("entra")
+    from controllers.caja_controller import CajaController
+
+    revisar(CajaController().listar() == [] and any(a[0] == "aviso" for a in ui.AVISOS), "apunte sin concepto: avisa y no se guarda")
+    revisar(not GUIONES, f"se usaron todos los dialogos esperados (sobran {len(GUIONES)})")
+    revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    v.close()
+    ui.asentar()
+
+
+# ============================================================ H3
+def escenario_h3():
+    """Borrar: lo que tiene historial se protege y lo que no, se borra."""
+    app, v = _abrir()
+    from controllers.cliente_controller import ClienteController
+    from controllers.producto_controller import ProductoController
+    from controllers.venta_controller import VentaController
+
+    pc = ProductoController()
+    pc.crear("V", "Vendido", 1000, 50, "unidad", 1, None, None, [])
+    pc.crear("L", "Libre", 1000, 50, "unidad", 1, None, None, [])
+    deudor = ClienteController().crear({"nombre": "Con Deuda", "telefono": "1"})["id"]
+    libre = ClienteController().crear({"nombre": "Sin Nada", "telefono": "2"})["id"]
+    vendido = next(p for p in pc.listar_dict() if p["codigo"] == "V")
+    VentaController().crear_venta_directa(deudor, 0, 0, [
+        {"producto_id": vendido["id"], "cantidad": 3, "precio_unitario": 1000, "factor_presentacion": 1}])
+
+    cli = _pagina(v, "clientes")
+    ui.AVISOS.clear()
+    cli._borrar({"id": deudor, "nombre": "Con Deuda"})
+    ui.asentar()
+    revisar(any(a[0] == "aviso" for a in ui.AVISOS), f"borrar a quien debe: se protege y explica ({ui.AVISOS[-1:]})")
+    cli._borrar({"id": libre, "nombre": "Sin Nada"})
+    ui.asentar()
+    ids = [i for i, _ in _clientes()]
+    revisar(deudor in ids and libre not in ids, "el deudor sigue y el cliente sin historial se borro")
+
+    inv = _pagina(v, "inventario")
+    ui.AVISOS.clear()
+    inv._borrar(vendido)
+    ui.asentar()
+    revisar(any(a[0] == "aviso" for a in ui.AVISOS) and any(p["codigo"] == "V" for p in pc.listar_dict()),
+            "borrar un producto ya vendido: se protege")
+    libre_p = next(p for p in pc.listar_dict() if p["codigo"] == "L")
+    inv._borrar(libre_p)
+    ui.asentar()
+    revisar(not any(p["codigo"] == "L" for p in pc.listar_dict()), "el producto sin ventas se borra")
+
+    responder_preguntas(False)
+    inv._borrar(next(p for p in pc.listar_dict() if p["codigo"] == "V"))
+    revisar(any(p["codigo"] == "V" for p in pc.listar_dict()), "contestar «No» a la pregunta no borra nada")
+    revisar(not ui.ERRORES, f"sin excepciones ({ui.ERRORES[:2]})")
+    v.close()
+    ui.asentar()
+
+
+# ============================================================ H4
+def escenario_h4():
+    """Dos avisos verdes separados en el tiempo: el segundo no falla porque el primero ya desaparecio."""
+    app, v = _abrir()
+    v.avisar("Primer aviso", "ok")
+    # el aviso dura 3,2 s y se desvanece; se acorta para no esperar tanto
+    for w in list(v._gestor_avisos._vivos):
+        w._desaparecer()
+    ui.esperar(lambda: False, 0.6)                   # deja correr el desvanecido y el deleteLater
+    ui.asentar()
+    try:
+        v.avisar("Segundo aviso", "ok")
+        fallo = None
+    except RuntimeError as e:
+        fallo = str(e)
+    revisar(fallo is None, f"un aviso nuevo despues de que el anterior desaparecio no revienta ({fallo})")
+    revisar(len(v._gestor_avisos._vivos) == 1, f"y la lista solo conserva el aviso vivo ({len(v._gestor_avisos._vivos)})")
+    v.close()
+    ui.asentar()
+
+
+# ============================================================ H5
+def escenario_h5():
+    """Varios avisos a la vez se apilan sin taparse entre si (ni quedar fuera de la ventana)."""
+    app, v = _abrir()
+    v.resize(1180, 760)
+    for i in range(4):
+        v.avisar(f"Aviso numero {i + 1} con un texto un poco largo para que ocupe mas de una linea", "ok")
+    ui.esperar(lambda: False, 0.5)                    # que terminen de moverse
+    vivos = [w for w in v._gestor_avisos._vivos if w.isVisible()]
+    revisar(len(vivos) == 3, f"de 4 avisos seguidos quedan 3 a la vista (el mas viejo se retira) ({len(vivos)})")
+    cajas = [w.geometry() for w in vivos]
+    choques = [(i, j) for i in range(len(cajas)) for j in range(i + 1, len(cajas)) if cajas[i].intersects(cajas[j])]
+    revisar(not choques, f"ningun aviso tapa a otro ({choques})")
+    revisar(all(c.top() >= 0 for c in cajas), f"y todos caben dentro de la ventana (el mas alto empieza en y={min(c.top() for c in cajas)})")
+    v.close()
+    ui.asentar()
+
+
+ESCENARIOS = {
+    "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
+    "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
+    "h3": ("H3  Borrar: protege lo que tiene historial", escenario_h3),
+    "h4": ("H4  Avisos verdes consecutivos", escenario_h4),
+    "h5": ("H5  Avisos simultaneos sin taparse", escenario_h5),
+}
+
+if __name__ == "__main__":
+    arnes.ejecutar(__file__, ESCENARIOS, "FUNCIONAL - un dia de trabajo por la interfaz")

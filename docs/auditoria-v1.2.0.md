@@ -10,7 +10,7 @@ Base de datos real del usuario: **no se tocó** (se comprobó su tamaño y fecha
 pasaban), un CI que no compilaba `facturas/` ni `tests/`, ninguna prueba de interfaz, migraciones,
 respaldos, actualizador ni impresión, y sin forma de corregir una factura mal hecha.
 
-**Estado final.** 16 suites, **925 verificaciones, 0 fallos** (190 s, `python tests/todo.py`);
+**Estado final.** 17 suites, **972 verificaciones, 0 fallos** (256 s, `python tests/todo.py`);
 `ruff`, `bandit` (media/alta), `pip-audit` y `compileall -W error` limpios; el programa se compila
 desde un checkout limpio (ejecutable 402 MB, actualizador 281 MB, instalador 125 MB), el `.exe` abre,
 y el instalador se ejecutó de verdad (instalar, abrir, desinstalar sin perder datos, reinstalar).
@@ -64,6 +64,8 @@ Cada uno se **reprodujo con una prueba antes de corregirlo** y la prueba quedó 
 | 32 | B | `openpyxl` y `bcrypt` fijados en `requirements.txt` y **nunca importados** | Quitados; dependencias de ejecución y de empaquetado separadas | — |
 | 33 | B | 14 imports sin usar, `zip` sin `strict`, `raise` sin `from`, escapes inválidos en cadenas (SyntaxWarning) | `ruff` configurado y limpio | CI |
 | 34 | B | `tests/contrato.py` dejaba 6 carpetas temporales por ejecución | Las borra | — |
+| 35 | M | **Los avisos verdes reventaban** (`RuntimeError: _Toast already deleted`) al mostrar uno nuevo después de que otro se desvaneciera (~3,5 s); abortaba el resto del manejador (p. ej. refrescar la pantalla). `interfaz/widgets/aviso.py` | Se descartan los avisos ya destruidos (`shiboken6.isValid`) | `funcional` H4 |
+| 36 | B | Varios avisos a la vez se tapaban entre sí y podían salirse de la ventana | Apilado desde abajo con reacomodo, máximo 3 a la vez | `funcional` H5 |
 
 Además se **verificó sin hallar defectos**: atomicidad de ventas y abonos ante excepciones, commit que
 falla y cierre del proceso con `os._exit` a mitad (T1, T2, T4, T5); migración de una base real de la
@@ -81,7 +83,7 @@ dashboard (K5); contenido, paginación (24/25/60 líneas) y escape de la factura
 
 ## C. Pruebas ejecutadas
 
-`python tests/todo.py` (cada escenario en su proceso, base temporal): **16 suites, 925 verificaciones, 0 fallos, 190 s**.
+`python tests/todo.py` (cada escenario en su proceso, base temporal): **17 suites, 972 verificaciones, 0 fallos, 256 s**.
 
 | Suite | Verificaciones | Suite | Verificaciones |
 |-------|---:|-------|---:|
