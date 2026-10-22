@@ -960,6 +960,39 @@ def escenario_h14():
     revisar(con.returncode == 0, f"con el arreglo, dos cambios de apariencia y basura en hilos de fondo no lo tumban (codigo {con.returncode} {con.stderr.strip()[-100:]})")
 
 
+# ============================================================ H15
+def escenario_h15():
+    """Al construir la ventana no aparece ninguna ventanita suelta (antes cada tabla parpadeaba como ventana propia)."""
+    ui._preparar_qt()
+    arrancar_base()
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from interfaz.ventana_principal import VentanaPrincipal
+
+    sueltas: list[str] = []
+
+    class Espia(QObject):
+        def eventFilter(self, obj, ev):  # noqa: N802
+            if ev.type() == QEvent.Type.Show and isinstance(obj, QWidget) and obj.isWindow() and not isinstance(obj, VentanaPrincipal):
+                sueltas.append(type(obj).__name__)
+            return False
+
+    espia = Espia()
+    QApplication.instance().installEventFilter(espia)
+    v = VentanaPrincipal()
+    ui.asentar()
+    revisar(not sueltas, f"construir la ventana no muestra ninguna ventana suelta ({len(sueltas)}: {sorted(set(sueltas))})")
+    v.show()
+    for pid in list(v._por_id):
+        v.mostrar(pid)
+        ui.asentar()
+    revisar(not sueltas, f"ni al recorrer los {len(v._por_id)} apartados ({len(sueltas)}: {sorted(set(sueltas))})")
+    QApplication.instance().removeEventFilter(espia)
+    v.close()
+    ui.asentar()
+
+
 ESCENARIOS = {
     "h1": ("H1  Un dia completo manejando solo la interfaz", escenario_h1),
     "h2": ("H2  Datos incompletos o repetidos: avisa y no guarda", escenario_h2),
@@ -975,6 +1008,7 @@ ESCENARIOS = {
     "h12": ("H12 Cambiar de apariencia en el momento", escenario_h12),
     "h13": ("H13 El recolector de basura solo corre en el hilo principal", escenario_h13),
     "h14": ("H14 Cambiar de apariencia no tumba el programa (regresion del fallo nativo)", escenario_h14),
+    "h15": ("H15 Ninguna ventana suelta parpadea al construir la ventana", escenario_h15),
 }
 
 if __name__ == "__main__":

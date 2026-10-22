@@ -10,7 +10,7 @@ Base de datos real del usuario: **no se tocó** (se comprobó su tamaño y fecha
 pasaban), un CI que no compilaba `facturas/` ni `tests/`, ninguna prueba de interfaz, migraciones,
 respaldos, actualizador ni impresión, y sin forma de corregir una factura mal hecha.
 
-**Estado final.** 17 suites, **1136 verificaciones, 0 fallos** (307 s, `python tests/todo.py`);
+**Estado final.** 17 suites, **1138 verificaciones, 0 fallos** (304 s, `python tests/todo.py`);
 `ruff`, `bandit` (media/alta), `pip-audit` y `compileall -W error` limpios; el programa se compila
 desde un checkout limpio (ejecutable 402 MB, actualizador 281 MB, instalador 125 MB), el `.exe` abre,
 y el instalador se ejecutó de verdad (instalar, abrir, desinstalar sin perder datos, reinstalar).
@@ -67,7 +67,7 @@ Cada uno se **reprodujo con una prueba antes de corregirlo** y la prueba quedó 
 | 35 | M | **Los avisos verdes reventaban** (`RuntimeError: _Toast already deleted`) al mostrar uno nuevo después de que otro se desvaneciera (~3,5 s); abortaba el resto del manejador (p. ej. refrescar la pantalla). `interfaz/widgets/aviso.py` | Se descartan los avisos ya destruidos (`shiboken6.isValid`) | `funcional` H4 |
 | 36 | B | Varios avisos a la vez se tapaban entre sí y podían salirse de la ventana | Apilado desde abajo con reacomodo, máximo 3 a la vez | `funcional` H5 |
 | 37 | A | **La aplicación se cerraba sola (fallo nativo, código 139)** tras cambiar la apariencia: la ventana descartada quedaba como basura cíclica de Python y el recolector la destruía desde un hilo de fondo (se vio en `fallo_nativo.log`: `Garbage-collecting` en el hilo que carga Inicio). Reproducido a propósito (3 de 3 caídas sin el arreglo, 0 de 3 con él). `interfaz/ventana_principal.py`, `interfaz/app.py` | Qt destruye la ventana vieja en el hilo de la interfaz (`WA_DeleteOnClose`) y el recolector automático solo corre en el hilo principal (temporizador) | `funcional` H13, H14 |
-| 38 | B | Al cambiar de apariencia se veía una ventanita fantasma con barra de título: la animación de Windows (la nueva crece, la vieja se encoge) | Se apagan las animaciones de ventana durante el cambio y se vuelven a encender | `funcional` H12 (parcial: la animación misma solo se ve en pantalla) |
+| 38 | M | **Ventanitas sueltas parpadeaban** al construir la ventana principal (al abrir DM y, más visible, al cambiar de apariencia): cada una de las 9 tablas se mostraba un instante como ventana propia con barra de título porque su `QStackedLayout` se creaba sin widget padre. `interfaz/widgets/tabla.py` (el primer diagnóstico, la animación de Windows, no era la causa principal; también se apagan esas animaciones durante el cambio) | El layout nace dentro de su contenedor | `funcional` H15 (antes: 9 ventanas sueltas; ahora: 0) |
 | 39 | B | Un cierre fatal no dejaba ninguna pista (no pasa por `sys.excepthook`) | `faulthandler` escribe la traza en `fallo_nativo.log` | `seguridad` X5 |
 
 Además se **verificó sin hallar defectos**: atomicidad de ventas y abonos ante excepciones, commit que
@@ -86,7 +86,7 @@ dashboard (K5); contenido, paginación (24/25/60 líneas) y escape de la factura
 
 ## C. Pruebas ejecutadas
 
-`python tests/todo.py` (cada escenario en su proceso, base temporal): **17 suites, 1136 verificaciones, 0 fallos, 307 s**.
+`python tests/todo.py` (cada escenario en su proceso, base temporal): **17 suites, 1138 verificaciones, 0 fallos, 304 s**.
 
 | Suite | Verificaciones | Suite | Verificaciones |
 |-------|---:|-------|---:|
