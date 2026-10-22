@@ -7,35 +7,52 @@ Uso:  self.window().avisar("Producto guardado")            # éxito
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer
-from PySide6.QtWidgets import QLabel, QGraphicsOpacityEffect, QWidget
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer
+from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QWidget
 from shiboken6 import isValid
 
 from interfaz import tema
 
-_COLORES = {
-    "ok": (tema.EXITO_FONDO, tema.EXITO),
-    "info": (tema.SUPERFICIE_2, tema.TEXTO),
-    "aviso": (tema.ADVERTENCIA_FONDO, tema.ADVERTENCIA),
-    "error": (tema.PELIGRO_FONDO, tema.PELIGRO),
+# tipo -> (símbolo, color del símbolo, fondo del círculo)
+_ESTILOS = {
+    "ok": ("✓", tema.EXITO, tema.EXITO_FONDO),
+    "info": ("i", tema.MARCA_CLARA, tema.MARCA_SUAVE),
+    "aviso": ("!", tema.ADVERTENCIA, tema.ADVERTENCIA_FONDO),
+    "error": ("×", tema.PELIGRO, tema.PELIGRO_FONDO),
 }
 
-
+ANCHO_AVISO = 340
 MAXIMO_SIMULTANEOS = 3
 
 
-class _Toast(QLabel):
+class _Toast(QFrame):
     def __init__(self, texto: str, tipo: str, parent: QWidget):
-        super().__init__(texto, parent)
-        fondo, color = _COLORES.get(tipo, _COLORES["info"])
+        super().__init__(parent)
+        simbolo, color, fondo = _ESTILOS.get(tipo, _ESTILOS["info"])
+        self.setObjectName("aviso")
         self.setStyleSheet(
-            f"background: {fondo}; color: {color}; border: 1px solid {color};"
-            f"border-radius: 10px; padding: 12px 16px; font-weight: 600;")
-        self.setWordWrap(True)
-        self.setMaximumWidth(360)
-        self.adjustSize()
+            f"QFrame#aviso {{ background: {tema.SUPERFICIE_2}; border: 1px solid {tema.BORDE_FUERTE};"
+            f"border-radius: 16px; }}")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 12, 18, 12)
+        lay.setSpacing(12)
+        icono = QLabel(simbolo)
+        icono.setFixedSize(30, 30)
+        icono.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icono.setStyleSheet(f"background: {fondo}; color: {color}; border: 1px solid {color};"
+                            "border-radius: 15px; font-size: 13pt; font-weight: 700;")
+        lay.addWidget(icono, 0, Qt.AlignmentFlag.AlignTop)
+        self._texto = QLabel(texto)
+        self._texto.setWordWrap(True)
+        self._texto.setStyleSheet("background: transparent; border: none; font-weight: 600;")
+        lay.addWidget(self._texto, 1)
+        self.setFixedWidth(ANCHO_AVISO)
+        self.setFixedHeight(max(54, lay.heightForWidth(ANCHO_AVISO)))
         self._efecto = QGraphicsOpacityEffect(self)
         self.setGraphicsEffect(self._efecto)
+
+    def text(self) -> str:
+        return self._texto.text()
 
     def aparecer_en(self, x: int, y: int, ms_visible: int = 3200) -> None:
         self.y_final = y                      # donde se queda; mientras se mueve, y() no sirve para apilar
