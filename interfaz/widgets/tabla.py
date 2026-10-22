@@ -243,7 +243,10 @@ class TablaLista(QWidget):
         lay.addWidget(self.busqueda)
 
         # --- tabla y estado vacío, apilados ---
-        self._pila = QStackedLayout()
+        cont = QWidget()
+        # El layout nace dentro de su widget: sin padre, `addWidget` mostraba la tabla como una ventana suelta
+        # (un parpadeo con barra de título) hasta que se le asignaba su sitio.
+        self._pila = QStackedLayout(cont)
         self._modelo = _Modelo(columnas)
         self.tabla = QTableView()
         self.tabla.setModel(self._modelo)
@@ -308,8 +311,6 @@ class TablaLista(QWidget):
             cv.addStretch(1)
         self._pila.addWidget(self._vacio)
 
-        cont = QWidget()
-        cont.setLayout(self._pila)
         lay.addWidget(cont, 1)
 
         pie = QLabel("")
